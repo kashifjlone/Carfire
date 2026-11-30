@@ -22,7 +22,7 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
 
   const togglePublication = async (vehicleId: string, currentStatus: string) => {
     const nextStatus = currentStatus === "published" ? "draft" : "published";
-    
+
     // Optimistic UI update
     setVehicles((prev) =>
       prev.map((v) => (v.id === vehicleId ? { ...v, publication_status: nextStatus } : v))
@@ -151,11 +151,10 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                   {/* Publication Status Badge */}
                   <td className="py-4 px-4">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${
-                        v.publication_status === "published"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${v.publication_status === "published"
                           ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
                           : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
-                      }`}
+                        }`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"}`} />
                       <span>{v.publication_status}</span>
