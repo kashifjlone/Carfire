@@ -7,6 +7,7 @@ import {
   CreditCard,
   Globe,
   FileCheck,
+  UserCheck,
   Settings,
   ExternalLink,
   Shield,
@@ -64,6 +65,14 @@ export default function AdminLayout({
           >
             <Users className="w-4 h-4 text-indigo-400" />
             <span>Leads & CRM</span>
+          </Link>
+
+          <Link
+            href="/admin/team"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
+          >
+            <UserCheck className="w-4 h-4 text-purple-400" />
+            <span>Team & Staff</span>
           </Link>
 
           <Link
