@@ -26,3 +26,4 @@
 | TEAM-01 | Multi-Branch Staff Management & RBAC | §11 Phase 5, §2.4 | verified | /admin/team, 5 roles, branch scoping, invite flow, 5 unit + 3 E2E tests passing | 2026-11-30 |
 | PPSR-01 | PPSR & NEVDIS Government Title Search | §11 Phase 5, §11 | verified | VIN check, 1-click search on inventory, official certificate modal, 4 unit + 1 E2E tests passing | 2026-11-30 |
 | ACCT-01 | Motor Dealer Accounting & Xero/MYOB Export | §11 Phase 5, §11 | verified | /admin/accounting, ATO Margin Scheme (s 75-10), BAS 1A, ATO Tax Invoice, Xero & MYOB CSV, 5 unit + 3 E2E tests passing | 2026-11-30 |
+| TRK-B | Commercial Pilot Dealer Onboarding & Outreach Kit | §11 Track B, §12 | verified | docs/DEALER_OUTREACH_PLAYBOOK.md (ACMA compliance, phone & WhatsApp scripts), docs/LEGACY_DMS_MIGRATION_SOP.md (EasyCars/AutoGate/Virtual Yard CSV mapping), docs/DEALER_DEMO_SCRIPT.md (15-min demo & objection handling) | 2026-11-30 |
