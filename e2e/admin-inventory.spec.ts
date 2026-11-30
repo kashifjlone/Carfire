@@ -47,4 +47,27 @@ test.describe("Dealer Admin: Inventory & Stock Management", () => {
     await toggleBtn.click();
     await expect(firstRow).toContainText("draft");
   });
+
+  test("runs 1-click PPSR search and displays official government search certificate", async ({ page }) => {
+    await page.goto("/admin/inventory");
+
+    // Click PPSR trigger on first vehicle row
+    const firstRow = page.locator("tbody tr").first();
+    const ppsrBtn = firstRow.locator("button:has-text('Clear Title'), button:has-text('Run PPSR Check')").first();
+    await expect(ppsrBtn).toBeVisible();
+    await ppsrBtn.click();
+
+    // Verify PPSR Search Certificate Modal
+    await expect(page.locator("h2:has-text('PPSR Search Certificate')")).toBeVisible();
+    await expect(page.locator("text=Clear Title Guaranteed")).toBeVisible();
+    await expect(page.locator("text=Stolen Vehicle Register:")).toBeVisible();
+    await expect(page.locator("text=NOT REPORTED STOLEN")).toBeVisible();
+    await expect(page.locator("text=Written-Off Register (WOVR):")).toBeVisible();
+    await expect(page.locator("text=NO RECORD")).toBeVisible();
+    await expect(page.locator("button:has-text('Print Official Certificate')")).toBeVisible();
+
+    // Close certificate modal
+    await page.locator("button:has-text('Close')").click();
+    await expect(page.locator("h2:has-text('PPSR Search Certificate')")).not.toBeVisible();
+  });
 });
