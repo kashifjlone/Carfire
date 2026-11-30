@@ -23,3 +23,6 @@
 | COMP-01 | State Compliance Forms & Dealings Book | §11 Phase 4, §7.1 | verified | NSW Form 1, VIC Form 2, QLD Form 5, Dealings Register, 19/19 Playwright tests passing | 2026-11-27 |
 | TRD-01 | Online Trade-In Appraisal Widget & CRM Alert | §11 Phase 4, §2.4 | verified | 2-step VDP Trade-In widget, changeover price, CRM lead ingestion, 20/20 Playwright tests passing | 2026-11-27 |
 | DEP-01 | Production Deployment & Containerization | §11 Phase 4, §10 | verified | Live on Vercel: https://carfire-australia.vercel.app/, Supabase Sydney (ap-southeast-2) connected, 20/20 Playwright pass | 2026-11-27 |
+| TEAM-01 | Multi-Branch Staff Management & RBAC | §11 Phase 5, §2.4 | verified | /admin/team, 5 roles, branch scoping, invite flow, 5 unit + 3 E2E tests passing | 2026-11-30 |
+| PPSR-01 | PPSR & NEVDIS Government Title Search | §11 Phase 5, §11 | verified | VIN check, 1-click search on inventory, official certificate modal, 4 unit + 1 E2E tests passing | 2026-11-30 |
+| ACCT-01 | Motor Dealer Accounting & Xero/MYOB Export | §11 Phase 5, §11 | verified | /admin/accounting, ATO Margin Scheme (s 75-10), BAS 1A, ATO Tax Invoice, Xero & MYOB CSV, 5 unit + 3 E2E tests passing | 2026-11-30 |
