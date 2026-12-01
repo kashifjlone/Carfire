@@ -60,3 +60,24 @@ During the upcoming strategy review, evaluate the following monetization options
    * Use ACMA-compliant calling windows and WhatsApp templates (`docs/DEALER_OUTREACH_PLAYBOOK.md`) to contact independent NSW / VIC / QLD used-car yards.
    * Run 15-minute live demos on `https://carfire-australia.vercel.app/` and onboard 3–5 yards onto 14-day cardless free trials with assisted CSV stock migration.
 
+---
+
+## 📌 Paid External APIs (Stripe AU Live & Twilio AU SMS)
+
+### 1. Trigger for Activation
+* **Decision:** Do **not** purchase or wire **Stripe Australia Live** or **Twilio AU (`+61`) SMS** keys yet. Activate them only when the **first paying dealer** converts from the 14-day cardless trial.
+* **Code Readiness:** Both adapters (`src/lib/billing/stripe-adapter.ts`, `/api/webhooks/stripe`, and `src/lib/crm/sms-actions.ts`) are already built and running in safe sandbox mode.
+
+### 2. Keys to Add Later (Vercel Environment Variables)
+1. **Stripe Australia (Live Mode — AUD + 10% GST):**
+   * `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+   * `STRIPE_SECRET_KEY`
+   * `STRIPE_WEBHOOK_SECRET` (point Stripe webhook to `https://<domain>/api/webhooks/stripe`)
+2. **Twilio Australia (Two-Way SMS + Spam Act STOP):**
+   * `TWILIO_ACCOUNT_SID`
+   * `TWILIO_AUTH_TOKEN`
+   * `TWILIO_FROM_NUMBER` (Australian `+61` mobile/sender number)
+3. **Production Admin Auth Enforcement:**
+   * Set `ENFORCE_ADMIN_AUTH=true` in Vercel when switching from public demo mode to private per-dealer logins.
+
+
