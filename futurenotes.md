@@ -1,6 +1,6 @@
 # Future Notes & Strategic Backlog
 **Project:** Carfire Australia (Multi-Tenant Used-Car Dealership SaaS)  
-**Last Updated:** 30 November 2026
+**Last Updated:** 1 December 2026
 
 ---
 
@@ -42,3 +42,21 @@ During the upcoming strategy review, evaluate the following monetization options
 
 ### 4. Review Trigger
 * Revisit this discussion after gathering usage data from the first 5 pilot dealerships in Sydney / Melbourne.
+
+---
+
+## 📌 Track B: Business, Legal & Commercial Pilot Launch
+
+### 1. Current Status
+* **Technical Platform (Track C):** Phases 1–7, Live Deployment, and Self-Serve Onboarding (`ONB-01`) are complete.
+* **Commercial Kit:** Outreach Playbook (`docs/DEALER_OUTREACH_PLAYBOOK.md`), Legacy DMS Migration SOP (`docs/LEGACY_DMS_MIGRATION_SOP.md`), and 15-Minute Demo Script (`docs/DEALER_DEMO_SCRIPT.md`) are ready.
+
+### 2. Action Items (To Discuss & Execute Later)
+1. **Australian Entity & Domain Setup:**
+   * Confirm Australian Pty Ltd structure / ABN with resident director (Co-founder).
+   * Register `.com.au` auDA domain (e.g. `carfire.com.au`) using Australian ABN.
+   * Set up Stripe Australia account (AUD payouts + 10% GST tax invoices).
+2. **Pilot Dealer Recruitment (3–5 Design Partners):**
+   * Use ACMA-compliant calling windows and WhatsApp templates (`docs/DEALER_OUTREACH_PLAYBOOK.md`) to contact independent NSW / VIC / QLD used-car yards.
+   * Run 15-minute live demos on `https://carfire-australia.vercel.app/` and onboard 3–5 yards onto 14-day cardless free trials with assisted CSV stock migration.
+
