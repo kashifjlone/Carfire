@@ -33,7 +33,10 @@ export async function sendLeadNotificationEmail(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        sender: { name: "Carfire Australia", email: "leads@carfire.com.au" },
+        sender: {
+          name: "Carfire Australia",
+          email: process.env.BREVO_SENDER_EMAIL || "leads@carfire.com.au",
+        },
         to: [{ email: params.toEmail, name: params.dealerName }],
         subject: `New Buyer Enquiry: ${params.vehicleTitle} (${params.buyerName})`,
         textContent: `Buyer: ${params.buyerName}\nVehicle: ${params.vehicleTitle}\n\n${params.message}`,
