@@ -37,6 +37,25 @@ export function buildVehicleMediaKey({
 }
 
 /**
+ * Server-construct private storage keys for customer trade-in photos (ADR-34).
+ * Protects customer number plates and appraisal photos from public CDN exposure.
+ * Pattern: private/dealerships/{dealership_id}/trade-ins/{appraisal_id}/{slot}.{ext}
+ */
+export function buildTradeInPhotoKey({
+  dealershipId,
+  appraisalId,
+  slot,
+  extension = "webp",
+}: {
+  dealershipId: string;
+  appraisalId: string;
+  slot: "front" | "rear" | "interior" | "odometer";
+  extension?: string;
+}): string {
+  return `private/dealerships/${dealershipId}/trade-ins/${appraisalId}/${slot}.${extension}`;
+}
+
+/**
  * Generate a short-lived presigned upload URL for direct client-to-R2/S3 upload
  */
 export async function createPresignedUploadUrl({

@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Phone, Mail, Car, Clock, MessageSquare, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Phone, Mail, Car, Camera, Lock } from "lucide-react";
 import { updateLeadStageAction } from "@/lib/crm/actions";
+
+export interface TradeInPhotoAttachment {
+  slot: "front" | "rear" | "interior" | "odometer";
+  key: string;
+  previewUrl?: string;
+}
 
 export interface LeadItem {
   id: string;
@@ -14,6 +20,7 @@ export interface LeadItem {
   stage: "new" | "contacted" | "test_drive_booked" | "negotiating" | "won" | "lost";
   createdAt: string;
   message?: string;
+  tradeInPhotos?: TradeInPhotoAttachment[];
 }
 
 const STAGES: Array<{ key: LeadItem["stage"]; label: string; color: string }> = [
@@ -96,6 +103,37 @@ export function LeadsKanban({ initialLeads, dealershipId }: { initialLeads: Lead
                   {lead.message && (
                     <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 text-[11px] text-slate-600 dark:text-slate-400 italic mb-3 line-clamp-2">
                       &quot;{lead.message}&quot;
+                    </div>
+                  )}
+
+                  {lead.tradeInPhotos && lead.tradeInPhotos.length > 0 && (
+                    <div className="mb-3 p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                        <span className="inline-flex items-center gap-1">
+                          <Camera className="w-3 h-3 text-blue-600" />
+                          <span>{lead.tradeInPhotos.length} Trade-In Photo(s)</span>
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-emerald-600">
+                          <Lock className="w-2.5 h-2.5" />
+                          Private R2
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {lead.tradeInPhotos.map((p) => (
+                          <div
+                            key={p.slot}
+                            title={`${p.slot.toUpperCase()} (${p.key})`}
+                            className="aspect-square rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden relative flex items-center justify-center border border-slate-300 dark:border-slate-600"
+                          >
+                            {p.previewUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={p.previewUrl} alt={`Trade-in ${p.slot}`} className="w-full h-full object-cover" />
+                            ) : (
+                              <span className="text-[9px] font-bold uppercase text-slate-500">{p.slot}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 

@@ -4,6 +4,13 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { addGlobalLead } from "@/lib/crm/leads-store";
 import { estimateTradeInValuation } from "./valuation";
+import { generateTradeInPhotoPresign, TRADE_IN_PHOTO_SLOTS, type TradeInPresignResult } from "./photo-upload";
+
+const TradeInPhotoRefSchema = z.object({
+  slot: z.enum(TRADE_IN_PHOTO_SLOTS),
+  key: z.string().startsWith("private/dealerships/", "Trade-in photos must use private R2 prefix"),
+  previewUrl: z.string().optional(),
+});
 
 const TradeInInputSchema = z.object({
   dealershipId: z.string().default("00000000-0000-0000-0000-000000000001"),
@@ -20,8 +27,13 @@ const TradeInInputSchema = z.object({
   odometerKm: z.number().int().positive("Odometer reading must be greater than 0"),
   condition: z.enum(["excellent", "good", "fair", "poor"]),
   comments: z.string().max(500).optional(),
+  photos: z.array(TradeInPhotoRefSchema).max(4).optional(),
   honeypot: z.string().max(0, "Spam detected"), // Anti-spam honeypot
 });
+
+export async function createTradeInPhotoPresignAction(rawInput: unknown): Promise<TradeInPresignResult> {
+  return generateTradeInPhotoPresign(rawInput);
+}
 
 export type TradeInInput = z.infer<typeof TradeInInputSchema>;
 
@@ -54,6 +66,9 @@ export async function submitTradeInAction(rawInput: unknown): Promise<TradeInVal
     condition: data.condition,
   });
 
+  const photoCount = data.photos?.length || 0;
+  const photoSuffix = photoCount > 0 ? ` [${photoCount} private trade-in photo(s) attached]` : "";
+
   // Ingest into CRM lead stream
   addGlobalLead({
     id: `lead-trd-${Date.now()}`,
@@ -64,7 +79,8 @@ export async function submitTradeInAction(rawInput: unknown): Promise<TradeInVal
     source: "Trade-In Request",
     stage: "new",
     createdAt: "Just now",
-    message: `Trade-in enquiry for ${data.vehicleTitle}. Odometer: ${data.odometerKm.toLocaleString()} km, Condition: ${data.condition.toUpperCase()}. Estimated range: $${valuation.minAud.toLocaleString()} - $${valuation.maxAud.toLocaleString()} AUD.`,
+    message: `Trade-in enquiry for ${data.vehicleTitle}. Odometer: ${data.odometerKm.toLocaleString()} km, Condition: ${data.condition.toUpperCase()}. Estimated range: $${valuation.minAud.toLocaleString()} - $${valuation.maxAud.toLocaleString()} AUD.${photoSuffix}`,
+    tradeInPhotos: data.photos,
   });
 
   try {
