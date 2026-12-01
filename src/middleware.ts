@@ -15,6 +15,24 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, { status: 308 });
   }
 
+  // Optional production admin auth gate (enabled via ENFORCE_ADMIN_AUTH=true)
+  if (
+    process.env.ENFORCE_ADMIN_AUTH === "true" &&
+    request.nextUrl.pathname.startsWith("/admin")
+  ) {
+    const hasDemoCookie = request.cookies.get("carfire_demo_session")?.value === "1";
+    const hasSupabaseCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+
+    if (!hasDemoCookie && !hasSupabaseCookie) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("next", request.nextUrl.pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+  }
+
   // Forward normalised host header to Server Components & Route Handlers
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-forwarded-host", host);

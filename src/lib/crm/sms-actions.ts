@@ -62,6 +62,38 @@ export async function sendLeadSmsAction(rawInput: unknown): Promise<SmsActionRes
   }
 
   const compliantBody = appendSpamActFooter(message);
+
+  // Live Twilio AU REST dispatch when credentials are configured
+  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+  const twilioFrom = process.env.TWILIO_FROM_NUMBER;
+
+  if (
+    twilioSid &&
+    twilioToken &&
+    twilioFrom &&
+    !twilioSid.includes("mock") &&
+    !twilioSid.includes("your_")
+  ) {
+    try {
+      const form = new URLSearchParams({
+        To: phoneE164,
+        From: twilioFrom,
+        Body: compliantBody,
+      });
+      await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${twilioSid}:${twilioToken}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+      });
+    } catch {
+      // Preserve thread recording even if network call fails
+    }
+  }
+
   appendSmsMessage({
     id: `sms-out-${Date.now()}`,
     leadId,

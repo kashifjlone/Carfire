@@ -144,13 +144,16 @@ export default function AdminLayout({
         </nav>
 
         {/* Footer Account Status */}
-        <div className="p-4 border-t border-slate-800 text-xs text-slate-400">
+        <div className="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-2">
           <div className="flex items-center gap-2">
             <Shield className="w-3.5 h-3.5 text-blue-400" />
             <span>Role: Dealership Owner</span>
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            Australian B2B SaaS • v2.3
+          <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <span>Australian B2B SaaS • v2.3</span>
+            <Link href="/login" className="text-blue-400 hover:underline font-semibold">
+              Account
+            </Link>
           </div>
         </div>
       </aside>
