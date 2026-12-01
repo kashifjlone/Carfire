@@ -70,4 +70,24 @@ test.describe("Dealer Admin: Inventory & Stock Management", () => {
     await page.locator("button:has-text('Close')").click();
     await expect(page.locator("h2:has-text('PPSR Search Certificate')")).not.toBeVisible();
   });
+
+  test("opens Printable Windscreen Window Card with QR code and state selector", async ({ page }) => {
+    await page.goto("/admin/inventory");
+
+    const firstRow = page.locator("tbody tr").first();
+    await firstRow.locator("button:has-text('Window Card')").click();
+
+    await expect(page.locator("h2:has-text('Printable Windscreen Window Card')")).toBeVisible();
+    await expect(page.locator("text=ACL Single Price • Drive Away")).toBeVisible();
+    await expect(page.locator("text=NSW Fair Trading • Form 5 Dealer's Notice (Windscreen)")).toBeVisible();
+    await expect(page.locator("[data-testid='window-card-qr'] svg")).toBeVisible();
+
+    // Switch state to QLD and verify Form 12 notice
+    await page.locator("select[aria-label='Jurisdiction State']").selectOption("QLD");
+    await expect(page.locator("text=QLD Office of Fair Trading • Form 12 Statutory Notice")).toBeVisible();
+
+    // Close modal
+    await page.locator("button[aria-label='Close Window Card']").click();
+    await expect(page.locator("h2:has-text('Printable Windscreen Window Card')")).not.toBeVisible();
+  });
 });

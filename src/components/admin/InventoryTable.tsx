@@ -6,8 +6,9 @@ import type { Vehicle } from "@/lib/types/inventory";
 import { setVehiclePublicationStatusAction } from "@/lib/inventory/actions";
 import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
+import { WindowCardModal } from "@/components/admin/WindowCardModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
-import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2 } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode } from "lucide-react";
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
@@ -18,6 +19,7 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [activeCertificate, setActiveCertificate] = useState<PpsrCertificate | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
+  const [windowCardVehicle, setWindowCardVehicle] = useState<Vehicle | null>(null);
   const [checkingVin, setCheckingVin] = useState<string | null>(null);
 
   const togglePublication = async (vehicleId: string, currentStatus: string) => {
@@ -152,8 +154,8 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                   <td className="py-4 px-4">
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${v.publication_status === "published"
-                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                          : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
+                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
+                        : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
                         }`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"}`} />
@@ -164,6 +166,14 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                   {/* Actions */}
                   <td className="py-4 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => setWindowCardVehicle(v)}
+                        title="Print Windscreen Window Card"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-xs font-semibold transition"
+                      >
+                        <QrCode className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Window Card</span>
+                      </button>
                       <button
                         onClick={() => togglePublication(v.id, v.publication_status)}
                         title={v.publication_status === "published" ? "Unpublish" : "Publish Online"}
@@ -189,6 +199,13 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
         certificate={activeCertificate}
         isOpen={isCertModalOpen}
         onClose={() => setIsCertModalOpen(false)}
+      />
+
+      {/* Printable Windscreen Window Card Modal */}
+      <WindowCardModal
+        vehicle={windowCardVehicle}
+        isOpen={Boolean(windowCardVehicle)}
+        onClose={() => setWindowCardVehicle(null)}
       />
     </div>
   );
