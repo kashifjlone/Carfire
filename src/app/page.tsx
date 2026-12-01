@@ -109,6 +109,13 @@ export default function MarketingLandingPage() {
                   Live
                 </span>
               </Link>
+
+              <Link
+                href="/onboarding"
+                className="w-full sm:w-auto px-6 py-4 rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-bold text-base transition flex items-center justify-center gap-2"
+              >
+                <span>3-Step ABN Setup</span>
+              </Link>
             </div>
 
             {/* Key Trust Signals */}
