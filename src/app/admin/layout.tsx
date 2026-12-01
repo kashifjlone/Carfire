@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import {
   Car,
+  Clock,
   FileSpreadsheet,
   Users,
   CreditCard,
@@ -50,6 +51,14 @@ export default function AdminLayout({
           >
             <Car className="w-4 h-4 text-blue-400" />
             <span>Inventory</span>
+          </Link>
+
+          <Link
+            href="/admin/ageing"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
+          >
+            <Clock className="w-4 h-4 text-rose-400" />
+            <span>Stock Ageing</span>
           </Link>
 
           <Link

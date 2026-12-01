@@ -1,5 +1,9 @@
 import type { Vehicle } from "@/lib/types/inventory";
 
+function daysAgoIso(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export const SAMPLE_VEHICLES: Vehicle[] = [
   {
     id: "v-1",
@@ -26,8 +30,8 @@ export const SAMPLE_VEHICLES: Vehicle[] = [
     statutory_warranty_class: "nsw_standard",
     niche_attributes: {},
     public_description: "Immaculate condition 2021 Toyota RAV4 GXL AWD Hybrid. Full dealer logbook service history.",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    created_at: daysAgoIso(14),
+    updated_at: daysAgoIso(14),
   },
   {
     id: "v-2",
@@ -53,8 +57,8 @@ export const SAMPLE_VEHICLES: Vehicle[] = [
     statutory_warranty_class: "nsw_standard",
     niche_attributes: {},
     public_description: "Popular economical 2020 Hyundai i30 Active hatch. NSW statutory warranty included.",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    created_at: daysAgoIso(38),
+    updated_at: daysAgoIso(38),
   },
   {
     id: "v-3",
@@ -80,7 +84,7 @@ export const SAMPLE_VEHICLES: Vehicle[] = [
     statutory_warranty_class: "nsw_standard",
     niche_attributes: {},
     public_description: "Heavy duty 4x4 dual cab ute.",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    created_at: daysAgoIso(67),
+    updated_at: daysAgoIso(67),
   },
 ];

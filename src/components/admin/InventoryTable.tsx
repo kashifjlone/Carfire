@@ -8,6 +8,7 @@ import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { WindowCardModal } from "@/components/admin/WindowCardModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
+import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
 import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode } from "lucide-react";
 
 interface InventoryTableProps {
@@ -152,15 +153,32 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
 
                   {/* Publication Status Badge */}
                   <td className="py-4 px-4">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${v.publication_status === "published"
-                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                        : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
-                        }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"}`} />
-                      <span>{v.publication_status}</span>
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${v.publication_status === "published"
+                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
+                          : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
+                          }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"}`} />
+                        <span>{v.publication_status}</span>
+                      </span>
+                      {(() => {
+                        const days = calculateDaysInYard(v.created_at);
+                        const bucket = classifyAgeingBucket(days);
+                        const pillColor =
+                          bucket === "critical"
+                            ? "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                            : bucket === "aged" || bucket === "watch"
+                            ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                            : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                        return (
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${pillColor}`}>
+                            {days}d in yard
+                          </span>
+                        );
+                      })()}
+                    </div>
                   </td>
 
                   {/* Actions */}
