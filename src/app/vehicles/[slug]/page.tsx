@@ -15,7 +15,14 @@ interface VdpPageProps {
   params: Promise<{ slug: string }>;
 }
 
-async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDetail; config: any } | null> {
+interface StorefrontConfig {
+  name: string;
+  phone: string;
+  whatsapp_number: string;
+  licences: Array<{ type: string; number: string; jurisdiction: string }>;
+}
+
+async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDetail; config: StorefrontConfig } | null> {
   const headerStore = await headers();
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
   const supabase = await createClient();

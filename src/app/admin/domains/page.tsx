@@ -11,7 +11,7 @@ export default async function AdminDomainsPage() {
       <div>
         <h1 className="text-2xl font-black tracking-tight">Custom Domains & Edge Routing</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Manage your dealership's primary custom domain, DNS verification tokens, and automatic SSL certificates.
+          Manage your dealership&apos;s primary custom domain, DNS verification tokens, and automatic SSL certificates.
         </p>
       </div>
 

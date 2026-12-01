@@ -95,7 +95,7 @@ export function LeadsKanban({ initialLeads, dealershipId }: { initialLeads: Lead
 
                   {lead.message && (
                     <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 text-[11px] text-slate-600 dark:text-slate-400 italic mb-3 line-clamp-2">
-                      "{lead.message}"
+                      &quot;{lead.message}&quot;
                     </div>
                   )}
 

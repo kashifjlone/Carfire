@@ -162,7 +162,7 @@ export function TradeInAppraisalWidget({
               </label>
               <select
                 value={regoState}
-                onChange={(e) => setRegoState(e.target.value as any)}
+                onChange={(e) => setRegoState(e.target.value as "NSW" | "VIC" | "QLD" | "SA" | "WA" | "TAS" | "ACT" | "NT")}
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="NSW">NSW (New South Wales)</option>

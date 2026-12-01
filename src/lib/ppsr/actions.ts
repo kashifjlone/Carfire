@@ -73,10 +73,11 @@ export async function runVehiclePpsrCheckAction(rawInput: unknown): Promise<Ppsr
       message: `PPSR & NEVDIS Title Search Certificate generated: ${certificate.certificateNumber}`,
       certificate,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to execute PPSR search";
     return {
       success: false,
-      error: err.message || "Failed to execute PPSR search",
+      error: message,
     };
   }
 }
