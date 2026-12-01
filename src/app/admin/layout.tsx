@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Car,
   Clock,
+  Share2,
   FileSpreadsheet,
   Users,
   CreditCard,
@@ -115,6 +116,14 @@ export default function AdminLayout({
           >
             <FileCheck className="w-4 h-4 text-emerald-400" />
             <span>Compliance & Register</span>
+          </Link>
+
+          <Link
+            href="/admin/syndication"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
+          >
+            <Share2 className="w-4 h-4 text-sky-400" />
+            <span>Portal Feeds</span>
           </Link>
 
           <div className="pt-4 pb-1">

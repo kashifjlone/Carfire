@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Phone, Mail, Car, Camera, Lock } from "lucide-react";
+import { Phone, Mail, Car, Camera, Lock, MessageSquare } from "lucide-react";
 import { updateLeadStageAction } from "@/lib/crm/actions";
+import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 
 export interface TradeInPhotoAttachment {
   slot: "front" | "rear" | "interior" | "odometer";
@@ -33,6 +34,7 @@ const STAGES: Array<{ key: LeadItem["stage"]; label: string; color: string }> = 
 
 export function LeadsKanban({ initialLeads, dealershipId }: { initialLeads: LeadItem[]; dealershipId: string }) {
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
+  const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
 
   const handleStageChange = async (leadId: string, newStage: LeadItem["stage"]) => {
     // Optimistic UI update
@@ -137,9 +139,16 @@ export function LeadsKanban({ initialLeads, dealershipId }: { initialLeads: Lead
                     </div>
                   )}
 
-                  {/* Stage Advance Selector */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs">
-                    <span className="text-[10px] text-slate-400">Move to:</span>
+                  {/* Stage Advance & Two-Way SMS */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSmsLead(lead)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold text-[11px] hover:bg-blue-100 transition"
+                    >
+                      <MessageSquare className="w-3 h-3" />
+                      <span>SMS</span>
+                    </button>
                     <select
                       value={lead.stage}
                       onChange={(e) => handleStageChange(lead.id, e.target.value as LeadItem["stage"])}
@@ -164,6 +173,12 @@ export function LeadsKanban({ initialLeads, dealershipId }: { initialLeads: Lead
           </div>
         );
       })}
+
+      <LeadSmsModal
+        lead={smsLead}
+        isOpen={Boolean(smsLead)}
+        onClose={() => setSmsLead(null)}
+      />
     </div>
   );
 }
