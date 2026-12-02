@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
@@ -119,6 +120,15 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           ))}
         </div>
       </main>
+
+      <footer className="border-t border-slate-200 dark:border-slate-800 py-6 mt-12 text-center text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-center gap-4">
+          <span>{config.name} • {licence?.jurisdiction || "NSW"} {licence?.number || "MD089123"}</span>
+          <Link href="/privacy" className="text-blue-600 hover:underline font-semibold">
+            Privacy Policy &amp; APP 8 Notice
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

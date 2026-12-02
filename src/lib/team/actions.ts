@@ -10,6 +10,7 @@ import {
   removeGlobalStaffMember,
 } from "./team-store";
 import type { StaffMember, StaffRole, StaffStatus } from "@/lib/types/team";
+import { requireTenantRole } from "@/lib/auth/rbac";
 
 const InviteStaffSchema = z.object({
   dealershipId: z.string().default("11111111-1111-1111-1111-111111111111"),
@@ -40,6 +41,10 @@ export async function inviteStaffMemberAction(rawInput: unknown): Promise<TeamAc
   }
 
   const data = parsed.data;
+  const rbac = await requireTenantRole(["owner", "admin"], data.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
   const currentMembers = getGlobalStaffMembers();
 
   // Prevent duplicate email invitations

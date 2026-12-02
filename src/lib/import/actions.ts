@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { requireTenantRole } from "@/lib/auth/rbac";
 import { generateVehicleSlug } from "@/lib/validations/vehicle";
 import type { ParsedCsvRow } from "./csv-parser";
 
@@ -27,6 +28,16 @@ export async function commitCsvImportAction(params: {
       importedCount: 0,
       persistedToDb: false,
       error: "No valid vehicles to import.",
+    };
+  }
+
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
+  if (!rbac.authorized) {
+    return {
+      success: false,
+      importedCount: 0,
+      persistedToDb: false,
+      error: rbac.error || "Forbidden",
     };
   }
 

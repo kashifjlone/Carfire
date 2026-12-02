@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { requireTenantRole } from "@/lib/auth/rbac";
 import { VehicleFormSchema, generateVehicleSlug } from "@/lib/validations/vehicle";
 import { buildVehicleMediaKey, createPresignedUploadUrl } from "@/lib/storage/s3";
 import type { PublicationStatus, Availability } from "@/lib/types/inventory";
@@ -26,6 +27,12 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
   }
 
   const data = parseResult.data;
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
+  if (!rbac.authorized || !rbac.context) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+  const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
+
   const slug = generateVehicleSlug({
     year: data.year,
     make: data.make,
@@ -73,13 +80,14 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
     };
   }
 
-  // 2. Insert financial figures into public.vehicle_private (if provided)
+  // 2. Insert financial figures into public.vehicle_private (Owner/Admin/Manager only)
   if (
-    data.purchasePriceCents !== undefined ||
-    data.reconditioningCostCents !== undefined ||
-    data.otherCostsCents !== undefined ||
-    data.targetMarginCents !== undefined ||
-    data.internalNotes
+    canWritePrivateFinancials &&
+    (data.purchasePriceCents !== undefined ||
+      data.reconditioningCostCents !== undefined ||
+      data.otherCostsCents !== undefined ||
+      data.targetMarginCents !== undefined ||
+      data.internalNotes)
   ) {
     const { error: privateError } = await supabase
       .from("vehicle_private")
