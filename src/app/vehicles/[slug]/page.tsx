@@ -3,13 +3,17 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { fetchStorefrontVehicleBySlug } from "@/lib/supabase/queries";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
+import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { FinanceCalculator } from "@/components/storefront/FinanceCalculator";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { TradeInAppraisalWidget } from "@/components/storefront/TradeInAppraisalWidget";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
 import { Shield, CheckCircle2, AlertCircle, Phone } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 interface VdpPageProps {
   params: Promise<{ slug: string }>;
@@ -36,13 +40,17 @@ async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDet
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],
   };
 
-  // 2. Fetch vehicle details via public allowlist RPC
-  const { data: vehicleData, error } = await supabase.rpc("public_vehicle_by_slug", {
+  // 2. Fetch vehicle details via public allowlist RPC, or host-resolved service query
+  const { data: rpcVehicleData, error } = await supabase.rpc("public_vehicle_by_slug", {
     p_host: host,
     p_slug: slug,
   });
 
-  if (error || !vehicleData) {
+  const resolvedVehicle =
+    (!error && rpcVehicleData ? (rpcVehicleData as PublicVehicleDetail) : null) ||
+    (await fetchStorefrontVehicleBySlug(host, slug));
+
+  if (!resolvedVehicle) {
     // Mock sample vehicle for local preview if DB is not connected yet
     return {
       config,
@@ -83,7 +91,7 @@ async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDet
     };
   }
 
-  return { vehicle: vehicleData as PublicVehicleDetail, config };
+  return { vehicle: resolvedVehicle, config };
 }
 
 export async function generateMetadata({ params }: VdpPageProps): Promise<Metadata> {
@@ -158,10 +166,16 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Column: Gallery & Details */}
           <div className="lg:col-span-2 space-y-8">
-            {/* Gallery Placeholder / Cover */}
-            <div className="aspect-[16/10] bg-slate-200 dark:bg-slate-800 rounded-3xl overflow-hidden flex items-center justify-center text-slate-400">
-              <span className="text-sm font-medium">High-Resolution Photo Gallery</span>
-            </div>
+            {/* Vehicle Photo Gallery (Cloudflare R2 + Placeholder Fallback) */}
+            <VehicleGallery
+              title={title}
+              media={vehicle.media || []}
+              publicBaseUrl={
+                process.env.R2_PUBLIC_DOMAIN ||
+                process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+                "https://pub-63a8a4aa02e140bd903f7f2775c72a3f.r2.dev"
+              }
+            />
 
             {/* Vehicle Header */}
             <div>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0f172a"/>
+  <rect x="40" y="40" width="720" height="420" rx="24" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+  <path d="M220 295h360l-34-85c-8-18-24-30-44-30H298c-20 0-36 12-44 30l-34 85z" fill="#334155"/>
+  <rect x="190" y="285" width="420" height="55" rx="16" fill="#2563eb"/>
+  <circle cx="270" cy="345" r="34" fill="#0f172a" stroke="#94a3b8" stroke-width="8"/>
+  <circle cx="530" cy="345" r="34" fill="#0f172a" stroke="#94a3b8" stroke-width="8"/>
+  <text x="400" y="415" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="18" font-weight="600">
+    Carfire Australia • Photos Coming Soon
+  </text>
+</svg>

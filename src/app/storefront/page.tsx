@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { fetchStorefrontCatalogByHost } from "@/lib/supabase/queries";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
@@ -15,6 +16,8 @@ interface StorefrontPageProps {
     q?: string;
   }>;
 }
+
+export const dynamic = "force-dynamic";
 
 export default async function StorefrontCatalogPage({ searchParams }: StorefrontPageProps) {
   const query = await searchParams;
@@ -30,8 +33,8 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],
   };
 
-  // 2. Query published vehicles via allowlisted security-definer RPC
-  const { data: vehiclesData } = await supabase.rpc("public_vehicles", {
+  // 2. Query published vehicles via allowlisted security-definer RPC, or host-resolved service query
+  const { data: rpcVehiclesData } = await supabase.rpc("public_vehicles", {
     p_host: host,
     p_body: query.body || null,
     p_transmission: query.transmission || null,
@@ -40,8 +43,23 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
     p_offset: 0,
   });
 
+  const liveCatalog =
+    (Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
+      ? (rpcVehiclesData as PublicVehicleSummary[])
+      : null) ||
+    (await fetchStorefrontCatalogByHost(host, {
+      body: query.body,
+      transmission: query.transmission,
+      sort: query.sort,
+    }));
+
+  const r2PublicDomain =
+    process.env.R2_PUBLIC_DOMAIN ||
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+    "https://pub-63a8a4aa02e140bd903f7f2775c72a3f.r2.dev";
+
   // Mock sample catalog for local preview if DB is fresh
-  const vehicles: PublicVehicleSummary[] = (vehiclesData as PublicVehicleSummary[]) || [
+  const vehicles: PublicVehicleSummary[] = liveCatalog || [
     {
       id: "mock-1",
       slug: "2021-toyota-rav4-gxl-s1042",
@@ -116,7 +134,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         {/* Vehicle Catalog Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {vehicles.map((v) => (
-            <VehicleCard key={v.id} vehicle={v} />
+            <VehicleCard key={v.id} vehicle={v} r2PublicDomain={r2PublicDomain} />
           ))}
         </div>
       </main>

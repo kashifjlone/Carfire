@@ -5,7 +5,7 @@ import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";
 import { SAMPLE_VEHICLE_SALES } from "@/lib/accounting/data";
 import { SAMPLE_DEALINGS_REGISTER } from "@/lib/compliance/dealings-data";
 import { getGlobalStaffMembers } from "@/lib/team/team-store";
-import type { Vehicle } from "@/lib/types/inventory";
+import type { Vehicle, PublicVehicleSummary, PublicVehicleDetail } from "@/lib/types/inventory";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { DealingsRegisterEntry } from "@/lib/types/compliance";
@@ -282,12 +282,12 @@ export async function fetchTenantDealingsRegister(dealershipId: string): Promise
       disposal:
         v.availability === "sold"
           ? {
-              dateSold: String(v.updated_at).slice(0, 10),
-              purchaserName: "Retail Buyer",
-              purchaserAddress: "Sydney, NSW",
-              soldPriceCents: v.total_price_cents,
-              invoiceNumber: `INV-${1001 + idx}`,
-            }
+            dateSold: String(v.updated_at).slice(0, 10),
+            purchaserName: "Retail Buyer",
+            purchaserAddress: "Sydney, NSW",
+            soldPriceCents: v.total_price_cents,
+            invoiceNumber: `INV-${1001 + idx}`,
+          }
           : undefined,
       status: v.availability === "sold" ? "sold" : v.publication_status === "draft" ? "recon" : "in_stock",
     };
@@ -331,5 +331,155 @@ export async function fetchTenantTeamMembers(dealershipId: string): Promise<Staf
     }));
   } catch {
     return fallback;
+  }
+}
+
+/**
+ * Fetches published storefront catalog with cover photo from `vehicle_media`
+ * for the resolved host (falling back to seeded default tenant if host not yet mapped).
+ */
+export async function fetchStorefrontCatalogByHost(
+  host: string,
+  filters: { body?: string; transmission?: string; sort?: string } = {}
+): Promise<PublicVehicleSummary[] | null> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") return null;
+
+  try {
+    const cleanHost = host.trim().toLowerCase().replace(/:[0-9]+$/, "").replace(/\.$/, "");
+    const { data: domainRow } = await admin
+      .from("dealership_domains")
+      .select("dealership_id")
+      .eq("hostname", cleanHost)
+      .eq("status", "active")
+      .maybeSingle();
+
+    const dealershipId = domainRow?.dealership_id || "11111111-1111-1111-1111-111111111111";
+
+    let query = admin
+      .from("vehicles")
+      .select("id, slug, make, model, year, variant, total_price_cents, egc_price_cents, odometer_km, body_type, transmission, published_at")
+      .eq("dealership_id", dealershipId)
+      .eq("publication_status", "published");
+
+    if (filters.body) query = query.eq("body_type", filters.body);
+    if (filters.transmission) query = query.eq("transmission", filters.transmission);
+
+    if (filters.sort === "price_asc") {
+      query = query.order("total_price_cents", { ascending: true });
+    } else if (filters.sort === "price_desc") {
+      query = query.order("total_price_cents", { ascending: false });
+    } else {
+      query = query.order("published_at", { ascending: false });
+    }
+
+    const { data: rows, error } = await query.limit(48);
+    if (error || !rows || rows.length === 0) return null;
+
+    const vehicleIds = rows.map((r) => r.id);
+    const { data: mediaRows } = await admin
+      .from("vehicle_media")
+      .select("vehicle_id, storage_key, sort_order")
+      .in("vehicle_id", vehicleIds)
+      .eq("is_public", true)
+      .order("sort_order", { ascending: true });
+
+    const coverByVehicleId = new Map<string, string>();
+    for (const m of mediaRows || []) {
+      const vid = String(m.vehicle_id);
+      if (!coverByVehicleId.has(vid)) {
+        coverByVehicleId.set(vid, String(m.storage_key));
+      }
+    }
+
+    return rows.map((r) => ({
+      ...(r as Omit<PublicVehicleSummary, "cover_image_key">),
+      cover_image_key: coverByVehicleId.get(String(r.id)) || null,
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches full Vehicle Detail Page payload including all `vehicle_media` gallery photos.
+ */
+export async function fetchStorefrontVehicleBySlug(
+  host: string,
+  slug: string
+): Promise<PublicVehicleDetail | null> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") return null;
+
+  try {
+    const cleanHost = host.trim().toLowerCase().replace(/:[0-9]+$/, "").replace(/\.$/, "");
+    const { data: domainRow } = await admin
+      .from("dealership_domains")
+      .select("dealership_id")
+      .eq("hostname", cleanHost)
+      .eq("status", "active")
+      .maybeSingle();
+
+    const dealershipId = domainRow?.dealership_id || "11111111-1111-1111-1111-111111111111";
+
+    const { data: v, error } = await admin
+      .from("vehicles")
+      .select("*")
+      .eq("dealership_id", dealershipId)
+      .eq("slug", slug)
+      .eq("publication_status", "published")
+      .maybeSingle();
+
+    if (error || !v) return null;
+
+    const [{ data: branch }, { data: media }] = await Promise.all([
+      admin.from("branches").select("name, address, state, phone").eq("id", v.branch_id).maybeSingle(),
+      admin
+        .from("vehicle_media")
+        .select("storage_key, alt_text")
+        .eq("vehicle_id", v.id)
+        .eq("is_public", true)
+        .order("sort_order", { ascending: true }),
+    ]);
+
+    return {
+      id: v.id,
+      slug: v.slug,
+      stock_number: v.stock_number,
+      vin: v.vin,
+      make: v.make,
+      model: v.model,
+      year: v.year,
+      variant: v.variant,
+      body_type: v.body_type,
+      transmission: v.transmission,
+      fuel_type: v.fuel_type,
+      odometer_km: v.odometer_km,
+      price: {
+        total_drive_away_cents: v.total_price_cents,
+        egc_cents: v.egc_price_cents,
+      },
+      description: v.public_description,
+      features: Array.isArray(v.features) ? v.features : [],
+      imperfections: Array.isArray(v.imperfections) ? v.imperfections : [],
+      availability: v.availability,
+      ppsr_summary: {
+        status: v.ppsr_status,
+        checked_at: v.ppsr_checked_at,
+      },
+      statutory_warranty_class: v.statutory_warranty_class,
+      branch: {
+        name: branch?.name || "Main Showroom",
+        address: branch?.address || "124 Parramatta Road, Granville NSW 2142",
+        state: branch?.state || "NSW",
+        phone: branch?.phone || null,
+      },
+      media: (media || []).map((m) => ({
+        storage_key: String(m.storage_key),
+        alt_text: m.alt_text ? String(m.alt_text) : null,
+      })),
+    };
+  } catch {
+    return null;
   }
 }

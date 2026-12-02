@@ -4,11 +4,26 @@ import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
 import { Gauge } from "lucide-react";
 
-export function VehicleCard({ vehicle }: { vehicle: PublicVehicleSummary }) {
+export function VehicleCard({
+  vehicle,
+  r2PublicDomain,
+}: {
+  vehicle: PublicVehicleSummary;
+  r2PublicDomain?: string;
+}) {
   const title = `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.variant || ""}`.trim();
+  const baseDomain = (
+    r2PublicDomain ||
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+    process.env.R2_PUBLIC_DOMAIN ||
+    "https://pub-63a8a4aa02e140bd903f7f2775c72a3f.r2.dev"
+  ).replace(/\/+$/, "");
+
   const coverUrl = vehicle.cover_image_key
-    ? `${process.env.R2_PUBLIC_DOMAIN || "https://media.platform.com.au"}/${vehicle.cover_image_key}`
-    : "/images/placeholder-car.webp";
+    ? vehicle.cover_image_key.startsWith("http")
+      ? vehicle.cover_image_key
+      : `${baseDomain}/${vehicle.cover_image_key}`
+    : "/images/placeholder-car.svg";
 
   return (
     <Link
