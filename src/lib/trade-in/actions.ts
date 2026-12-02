@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { addGlobalLead } from "@/lib/crm/leads-store";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { estimateTradeInValuation } from "./valuation";
 import { generateTradeInPhotoPresign, TRADE_IN_PHOTO_SLOTS, type TradeInPresignResult } from "./photo-upload";
 
@@ -28,6 +29,7 @@ const TradeInInputSchema = z.object({
   condition: z.enum(["excellent", "good", "fair", "poor"]),
   comments: z.string().max(500).optional(),
   photos: z.array(TradeInPhotoRefSchema).max(4).optional(),
+  turnstileToken: z.string().optional(),
   honeypot: z.string().max(0, "Spam detected"), // Anti-spam honeypot
 });
 
@@ -58,6 +60,17 @@ export async function submitTradeInAction(rawInput: unknown): Promise<TradeInVal
   }
 
   const data = parsed.data;
+
+  // Verify Turnstile token when provided by client widget
+  if (data.turnstileToken) {
+    const turnstileRes = await verifyTurnstileToken({ token: data.turnstileToken });
+    if (!turnstileRes.success) {
+      return {
+        success: false,
+        error: turnstileRes.error || "Anti-spam verification failed. Please try again.",
+      };
+    }
+  }
 
   // Calculate valuation
   const valuation = estimateTradeInValuation({

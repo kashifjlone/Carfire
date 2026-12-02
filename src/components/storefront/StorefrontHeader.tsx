@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Phone, MapPin, Car } from "lucide-react";
+import { Phone, Car } from "lucide-react";
 
 interface StorefrontHeaderProps {
   dealershipName: string;

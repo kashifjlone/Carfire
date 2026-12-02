@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   inviteStaffMemberAction,
   updateStaffRoleAction,
   toggleStaffStatusAction,
-  removeStaffMemberAction,
 } from "@/lib/team/actions";
 import { getGlobalStaffMembers } from "@/lib/team/team-store";
 

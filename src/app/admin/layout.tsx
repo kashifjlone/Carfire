@@ -11,10 +11,8 @@ import {
   FileCheck,
   UserCheck,
   Landmark,
-  Settings,
   ExternalLink,
   Shield,
-  Layers,
   ChevronRight,
 } from "lucide-react";
 

@@ -1,7 +1,6 @@
 import React from "react";
 import { SAAS_PLANS } from "@/lib/billing/stripe";
-import { formatAud } from "@/lib/utils";
-import { Check, CreditCard, Download, ShieldCheck, Zap, FileText } from "lucide-react";
+import { Check, CreditCard, Download, ShieldCheck, FileText } from "lucide-react";
 
 export default function AdminBillingPage() {
   const currentPlan = SAAS_PLANS[0]; // Starter Plan

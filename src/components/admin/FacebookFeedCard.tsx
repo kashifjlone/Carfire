@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Share2, Copy, Check, ExternalLink, Sparkles, ShieldCheck } from "lucide-react";
+import { Copy, Check, ExternalLink, Sparkles, ShieldCheck } from "lucide-react";
 
 export function FacebookFeedCard() {
   const [copied, setCopied] = useState(false);

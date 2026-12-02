@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, Printer, Download, CheckCircle2, FileText, Building2 } from "lucide-react";
+import { X, Printer } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 

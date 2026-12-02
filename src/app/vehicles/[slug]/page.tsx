@@ -9,7 +9,7 @@ import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { TradeInAppraisalWidget } from "@/components/storefront/TradeInAppraisalWidget";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
-import { Shield, CheckCircle2, AlertCircle, Phone, Calendar, Gauge, Fuel } from "lucide-react";
+import { Shield, CheckCircle2, AlertCircle, Phone } from "lucide-react";
 
 interface VdpPageProps {
   params: Promise<{ slug: string }>;

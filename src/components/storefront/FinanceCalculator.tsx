@@ -11,7 +11,7 @@ interface FinanceCalculatorProps {
 
 export function FinanceCalculator({ totalPriceCents, onEnquireClick }: FinanceCalculatorProps) {
   const [depositCents, setDepositCents] = useState<number>(Math.round(totalPriceCents * 0.1)); // 10% default deposit
-  const [interestRate, setInterestRate] = useState<number>(8.5); // 8.5% p.a. default
+  const [interestRate] = useState<number>(8.5); // 8.5% p.a. default
   const [termYears, setTermYears] = useState<number>(5); // 5 years default
   const [frequency, setFrequency] = useState<"weekly" | "fortnightly" | "monthly">("weekly");
 

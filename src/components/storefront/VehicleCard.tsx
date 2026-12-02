@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
-import { Shield, Gauge, Fuel } from "lucide-react";
+import { Gauge } from "lucide-react";
 
 export function VehicleCard({ vehicle }: { vehicle: PublicVehicleSummary }) {
   const title = `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.variant || ""}`.trim();
@@ -17,6 +17,7 @@ export function VehicleCard({ vehicle }: { vehicle: PublicVehicleSummary }) {
     >
       {/* Cover Photo */}
       <div className="relative aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={coverUrl}
           alt={title}

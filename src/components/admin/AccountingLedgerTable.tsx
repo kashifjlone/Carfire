@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, FileSpreadsheet, FileText, Search, Filter, Printer, ExternalLink } from "lucide-react";
+import { Download, FileText, Search } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import { generateXeroInvoicesCsv, generateMyobInvoicesCsv } from "@/lib/accounting/calculator";
 import { TaxInvoiceModal } from "./TaxInvoiceModal";

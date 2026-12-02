@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Eye, LayoutDashboard, Sparkles, ExternalLink } from "lucide-react";
+import { Eye, LayoutDashboard } from "lucide-react";
 
 export function InteractiveDemoBar() {
   return (

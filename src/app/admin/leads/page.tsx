@@ -1,6 +1,5 @@
 import React from "react";
 import { LeadsKanban, type LeadItem } from "@/components/admin/LeadsKanban";
-import { Users, Clock, CheckCircle2, TrendingUp } from "lucide-react";
 import { getGlobalLeads } from "@/lib/crm/leads-store";
 
 export const dynamic = "force-dynamic";

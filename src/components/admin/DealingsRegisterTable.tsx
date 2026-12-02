@@ -2,15 +2,9 @@
 
 import React, { useState } from "react";
 import {
-  FileText,
   Printer,
   Download,
   Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  Car,
-  FileCheck,
 } from "lucide-react";
 import type { DealingsRegisterEntry } from "@/lib/types/compliance";
 import { formatAud, formatKm } from "@/lib/utils";

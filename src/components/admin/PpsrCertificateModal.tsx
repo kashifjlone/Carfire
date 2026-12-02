@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, ShieldCheck, AlertTriangle, Printer, Download, CheckCircle2, FileText, Ban } from "lucide-react";
+import { X, ShieldCheck, AlertTriangle, Printer, CheckCircle2 } from "lucide-react";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 
 interface PpsrCertificateModalProps {

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Plus, FileSpreadsheet, Search, Filter } from "lucide-react";
+import { Plus, FileSpreadsheet } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import { FacebookFeedCard } from "@/components/admin/FacebookFeedCard";

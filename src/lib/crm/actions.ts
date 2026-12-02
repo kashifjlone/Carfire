@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { GeneralEnquirySchema, FinanceEnquirySchema, TradeInRequestSchema } from "@/lib/validations/forms";
+import { GeneralEnquirySchema } from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
 
@@ -61,7 +61,7 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
   const supabase = await createClient();
 
   // (a) Record raw immutable enquiry
-  const { data: inq, error: inqError } = await supabase
+  const { error: inqError } = await supabase
     .from("inquiries")
     .insert({
       dealership_id: data.dealershipId,

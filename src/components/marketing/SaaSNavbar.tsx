@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Car, Menu, X, ArrowRight, ShieldCheck } from "lucide-react";
+import { Car, Menu, X, ArrowRight } from "lucide-react";
 
 interface SaaSNavbarProps {
   onOpenTrial: (planName?: string) => void;

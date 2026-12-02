@@ -8,20 +8,12 @@ import {
   Zap,
   PhoneCall,
   CheckCircle2,
-  XCircle,
   ArrowRight,
-  UploadCloud,
   FileSpreadsheet,
-  Layers,
   ChevronDown,
   Sparkles,
-  DollarSign,
-  Share2,
-  Clock,
-  HelpCircle,
 } from "lucide-react";
 import { SAAS_PLANS } from "@/lib/billing/stripe";
-import { formatAud } from "@/lib/utils";
 import { InteractiveDemoBar } from "@/components/marketing/InteractiveDemoBar";
 import { SaaSNavbar } from "@/components/marketing/SaaSNavbar";
 import { TrialSignupModal } from "@/components/marketing/TrialSignupModal";

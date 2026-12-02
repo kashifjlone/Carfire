@@ -12,8 +12,6 @@ import {
   Clock,
   Ban,
   Trash2,
-  MoreVertical,
-  Loader2,
 } from "lucide-react";
 import {
   updateStaffRoleAction,

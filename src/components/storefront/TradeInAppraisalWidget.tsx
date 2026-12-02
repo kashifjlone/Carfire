@@ -16,6 +16,7 @@ import { formatAud } from "@/lib/utils";
 import { createTradeInPhotoPresignAction, submitTradeInAction } from "@/lib/trade-in/actions";
 import { estimateTradeInValuation } from "@/lib/trade-in/valuation";
 import type { TradeInPhotoSlot } from "@/lib/trade-in/photo-upload";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 const PHOTO_SLOT_LABELS: Array<{ slot: TradeInPhotoSlot; label: string }> = [
   { slot: "front", label: "Front Exterior" },
@@ -49,8 +50,8 @@ export function TradeInAppraisalWidget({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [comments, setComments] = useState("");
   const [honeypot, setHoneypot] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -170,8 +171,8 @@ export function TradeInAppraisalWidget({
       year: Number(year),
       odometerKm: Number(odometerKm),
       condition,
-      comments,
       photos: attachedPhotos,
+      turnstileToken: turnstileToken || undefined,
       honeypot,
     });
 
@@ -521,6 +522,11 @@ export function TradeInAppraisalWidget({
               })}
             </div>
           </div>
+
+          <TurnstileWidget
+            onToken={(tok) => setTurnstileToken(tok)}
+            onExpire={() => setTurnstileToken("")}
+          />
 
           {errorMessage && (
             <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">

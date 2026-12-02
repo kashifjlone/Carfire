@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { GeneralEnquirySchema, FinanceEnquirySchema, TradeInRequestSchema } from "../validations/forms";
+import { GeneralEnquirySchema, TradeInRequestSchema } from "../validations/forms";
 
 describe("Public Lead Forms Validation", () => {
   const validUuid = "123e4567-e89b-12d3-a456-426614174000";

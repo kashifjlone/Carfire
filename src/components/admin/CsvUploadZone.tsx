@@ -9,7 +9,8 @@ interface CsvUploadZoneProps {
   branchId: string;
 }
 
-export function CsvUploadZone({ dealershipId, branchId }: CsvUploadZoneProps) {
+export function CsvUploadZone(_props: CsvUploadZoneProps) {
+  void _props;
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [dryRunResult, setDryRunResult] = useState<CsvImportDryRunResult | null>(null);

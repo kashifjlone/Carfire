@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, UserPlus, Shield, Building2, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { X, UserPlus, Shield, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { inviteStaffMemberAction } from "@/lib/team/actions";
 import { ROLE_PERMISSIONS, type StaffRole } from "@/lib/types/team";
 

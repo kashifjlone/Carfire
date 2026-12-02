@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Users, UserPlus, Shield, Building2, CheckCircle2, Clock } from "lucide-react";
+import { Users, UserPlus, Shield, CheckCircle2, Clock } from "lucide-react";
 import { TeamMembersTable } from "./TeamMembersTable";
 import { InviteStaffModal } from "./InviteStaffModal";
 import type { StaffMember } from "@/lib/types/team";
@@ -11,7 +11,7 @@ interface TeamManagementViewProps {
 }
 
 export function TeamManagementView({ initialMembers }: TeamManagementViewProps) {
-  const [members, setMembers] = useState<StaffMember[]>(initialMembers);
+  const [members] = useState<StaffMember[]>(initialMembers);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
   // Derived KPIs

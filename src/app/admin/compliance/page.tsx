@@ -1,5 +1,5 @@
 import React from "react";
-import { ShieldCheck, FileCheck, BookOpen, AlertCircle } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { SAMPLE_DEALINGS_REGISTER } from "@/lib/compliance/dealings-data";
 import { DealingsRegisterTable } from "@/components/admin/DealingsRegisterTable";
 

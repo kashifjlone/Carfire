@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Plus, DollarSign, ShieldAlert, Sparkles } from "lucide-react";
+import { X, Plus, DollarSign, ShieldAlert } from "lucide-react";
 import { createVehicleAction } from "@/lib/inventory/actions";
 import type { BodyType, Transmission, FuelType, PublicationStatus } from "@/lib/types/inventory";
 
@@ -41,7 +41,7 @@ export function AddVehicleModal({
   // Private Financials (Field-level isolated)
   const [purchasePriceDollars, setPurchasePriceDollars] = useState<number | "">("");
   const [reconditioningCostDollars, setReconditioningCostDollars] = useState<number | "">("");
-  const [internalNotes, setInternalNotes] = useState("");
+  const [internalNotes] = useState("");
 
   if (!isOpen) return null;
 
