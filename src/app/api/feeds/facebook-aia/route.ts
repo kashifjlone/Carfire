@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { generateFacebookAiaXml } from "@/lib/feeds/facebook-aia";
-import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
+import { fetchPublishedVehiclesByHost } from "@/lib/supabase/queries";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const host = request.headers.get("x-tenant-host") || request.headers.get("host") || "localhost:3000";
   const protocol = host.includes("localhost") ? "http" : "https";
   const siteUrl = `${protocol}://${host}`;
 
+  const { vehicles, dealershipName } = await fetchPublishedVehiclesByHost(host);
+
   const xmlContent = generateFacebookAiaXml({
-    vehicles: SAMPLE_VEHICLES,
+    vehicles,
     siteUrl,
-    dealershipName: "Peninsula Motor Group",
+    dealershipName,
   });
 
   return new NextResponse(xmlContent, {

@@ -1,12 +1,18 @@
 import React from "react";
 import { SAAS_PLANS } from "@/lib/billing/stripe";
 import { Check, CreditCard, Download, ShieldCheck, FileText } from "lucide-react";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantVehicles } from "@/lib/supabase/queries";
 
-export default function AdminBillingPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AdminBillingPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const { vehicles } = await fetchTenantVehicles(ctx.dealershipId);
   const currentPlan = SAAS_PLANS[0]; // Starter Plan
-  const currentVehicleCount = 21;
+  const currentVehicleCount = vehicles.filter((v) => v.publication_status === "published").length;
   const maxVehicles = currentPlan.maxVehicles;
-  const capacityPct = Math.round((currentVehicleCount / maxVehicles) * 100);
+  const capacityPct = Math.min(100, Math.round((currentVehicleCount / maxVehicles) * 100));
 
   // Sample Australian Tax Invoices
   const sampleInvoices = [

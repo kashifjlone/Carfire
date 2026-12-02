@@ -1,7 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { requireTenantRole } from "@/lib/auth/rbac";
 import { GeneralEnquirySchema } from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
@@ -57,8 +60,8 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
     };
   }
 
-  // 4. Ingest into CRM (Inquiries -> Customers -> Leads)
-  const supabase = await createClient();
+  // 4. Ingest into CRM (Inquiries -> Customers -> Leads) via service-role (anon has zero base-table grants)
+  const supabase = createServiceRoleClient() || (await createClient());
 
   // (a) Record raw immutable enquiry
   const { error: inqError } = await supabase
@@ -134,6 +137,12 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
     }
   }
 
+  try {
+    revalidatePath("/admin/leads");
+  } catch {
+    // Non-blocking outside request context
+  }
+
   return {
     success: true,
     message: "Thank you! Your enquiry has been received. Our team will contact you shortly.",
@@ -152,7 +161,12 @@ export async function updateLeadStageAction({
   leadId: string;
   stage: "new" | "contacted" | "test_drive_booked" | "negotiating" | "won" | "lost";
 }): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
 
   const { error } = await supabase
     .from("leads")

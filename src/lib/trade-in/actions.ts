@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { addGlobalLead } from "@/lib/crm/leads-store";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { estimateTradeInValuation } from "./valuation";
@@ -14,7 +15,7 @@ const TradeInPhotoRefSchema = z.object({
 });
 
 const TradeInInputSchema = z.object({
-  dealershipId: z.string().default("00000000-0000-0000-0000-000000000001"),
+  dealershipId: z.string().default("11111111-1111-1111-1111-111111111111"),
   vehicleTitle: z.string().min(1),
   stockNumber: z.string().optional(),
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -81,20 +82,114 @@ export async function submitTradeInAction(rawInput: unknown): Promise<TradeInVal
 
   const photoCount = data.photos?.length || 0;
   const photoSuffix = photoCount > 0 ? ` [${photoCount} private trade-in photo(s) attached]` : "";
+  const tradeInSummary = `Trade-in enquiry for ${data.vehicleTitle}. Odometer: ${data.odometerKm.toLocaleString()} km, Condition: ${data.condition.toUpperCase()}. Estimated range: $${valuation.minAud.toLocaleString()} - $${valuation.maxAud.toLocaleString()} AUD.${photoSuffix}`;
 
-  // Ingest into CRM lead stream
-  addGlobalLead({
-    id: `lead-trd-${Date.now()}`,
-    name: data.name,
-    email: data.email,
-    phone: data.phone,
-    vehicleTitle: `Trade-In: ${data.year} ${data.make} ${data.model} (Rego: ${data.rego} ${data.regoState})`,
-    source: "Trade-In Request",
-    stage: "new",
-    createdAt: "Just now",
-    message: `Trade-in enquiry for ${data.vehicleTitle}. Odometer: ${data.odometerKm.toLocaleString()} km, Condition: ${data.condition.toUpperCase()}. Estimated range: $${valuation.minAud.toLocaleString()} - $${valuation.maxAud.toLocaleString()} AUD.${photoSuffix}`,
-    tradeInPhotos: data.photos,
-  });
+  // Persist to Supabase CRM & trade_in_requests when service-role client is available
+  const admin = createServiceRoleClient();
+  let persistedToDb = false;
+
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      const normalizedEmail = data.email.toLowerCase().trim();
+      const { data: existingCustomer } = await admin
+        .from("customers")
+        .select("id")
+        .eq("dealership_id", data.dealershipId)
+        .eq("email", normalizedEmail)
+        .maybeSingle();
+
+      let customerId = existingCustomer?.id || null;
+      if (!customerId) {
+        const { data: newCustomer } = await admin
+          .from("customers")
+          .insert({
+            dealership_id: data.dealershipId,
+            name: data.name,
+            email: normalizedEmail,
+            phone: data.phone,
+          })
+          .select("id")
+          .single();
+        customerId = newCustomer?.id || null;
+      }
+
+      if (customerId) {
+        await admin.from("inquiries").insert({
+          dealership_id: data.dealershipId,
+          source: "trade_in_form",
+          payload: {
+            name: data.name,
+            email: normalizedEmail,
+            phone: data.phone,
+            rego: data.rego.toUpperCase(),
+            regoState: data.regoState,
+            make: data.make,
+            model: data.model,
+            year: data.year,
+            odometerKm: data.odometerKm,
+            condition: data.condition,
+            vehicleTitle: data.vehicleTitle,
+            photos: data.photos || [],
+            valuation,
+          },
+        });
+
+        await admin.from("trade_in_requests").insert({
+          dealership_id: data.dealershipId,
+          customer_id: customerId,
+          rego: data.rego.toUpperCase(),
+          rego_state: data.regoState,
+          make: data.make,
+          model: data.model,
+          year: data.year,
+          odometer_km: data.odometerKm,
+          condition: data.condition,
+          status: "pending",
+        });
+
+        const { data: leadRow } = await admin
+          .from("leads")
+          .insert({
+            dealership_id: data.dealershipId,
+            customer_id: customerId,
+            stage: "new",
+          })
+          .select("id")
+          .single();
+
+        if (leadRow?.id) {
+          await admin.from("lead_activities").insert({
+            dealership_id: data.dealershipId,
+            lead_id: leadRow.id,
+            activity_type: "note",
+            details: {
+              note: tradeInSummary,
+              photos: data.photos || [],
+            },
+          });
+        }
+        persistedToDb = true;
+      }
+    } catch (err) {
+      console.error("Failed to persist trade-in to Supabase:", err);
+    }
+  }
+
+  if (!persistedToDb) {
+    // Fallback in-memory lead stream for local/test environments
+    addGlobalLead({
+      id: `lead-trd-${Date.now()}`,
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      vehicleTitle: `Trade-In: ${data.year} ${data.make} ${data.model} (Rego: ${data.rego} ${data.regoState})`,
+      source: "Trade-In Request",
+      stage: "new",
+      createdAt: "Just now",
+      message: tradeInSummary,
+      tradeInPhotos: data.photos,
+    });
+  }
 
   try {
     revalidatePath("/admin/leads");

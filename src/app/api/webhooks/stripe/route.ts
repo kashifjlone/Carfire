@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyStripeWebhookSignature } from "@/lib/billing/stripe-adapter";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
@@ -23,6 +24,27 @@ export async function POST(request: NextRequest) {
 
     const eventType = event.type || "unknown";
     const dealershipId = event.data?.object?.metadata?.dealership_id || null;
+
+    if (dealershipId && process.env.NODE_ENV !== "test") {
+      const admin = createServiceRoleClient();
+      if (admin) {
+        let nextStatus: "active" | "past_due" | "canceled" | null = null;
+        if (eventType === "checkout.session.completed" || eventType === "invoice.paid") {
+          nextStatus = "active";
+        } else if (eventType === "invoice.payment_failed") {
+          nextStatus = "past_due";
+        } else if (eventType === "customer.subscription.deleted") {
+          nextStatus = "canceled";
+        }
+
+        if (nextStatus) {
+          await admin
+            .from("dealerships")
+            .update({ subscription_status: nextStatus })
+            .eq("id", dealershipId);
+        }
+      }
+    }
 
     return NextResponse.json(
       {

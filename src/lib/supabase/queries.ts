@@ -309,26 +309,50 @@ export async function fetchTenantTeamMembers(dealershipId: string): Promise<Staf
     const { data, error } = await admin
       .from("memberships")
       .select("user_id, role, status, all_branches, created_at")
-      .eq("dealership_id", dealershipId);
+      .eq("dealership_id", dealershipId)
+      .order("created_at", { ascending: true });
 
     if (error || !data || data.length === 0) {
       return fallback;
     }
 
-    return data.map((m: Record<string, unknown>, idx: number) => ({
-      id: String(m.user_id),
-      userId: String(m.user_id),
-      name: idx === 0 ? "Dealership Owner" : `Staff Member ${idx + 1}`,
-      email: `staff-${idx + 1}@dealership.com.au`,
-      phone: "0412 000 000",
-      role: (m.role as StaffRole) || "sales",
-      status: (m.status as StaffMember["status"]) || "active",
-      allBranches: Boolean(m.all_branches),
-      branches: [],
-      joinedAt: String(m.created_at).slice(0, 10),
-      lastActive: "Recently",
-      dealershipId,
-    }));
+    const enriched = await Promise.all(
+      data.map(async (m: Record<string, unknown>, idx: number) => {
+        const userId = String(m.user_id);
+        let name = idx === 0 ? "Dealership Owner" : `Staff Member ${idx + 1}`;
+        let email = `staff-${idx + 1}@dealership.com.au`;
+        let phone = "0412 000 000";
+
+        try {
+          const { data: userRes } = await admin.auth.admin.getUserById(userId);
+          if (userRes?.user) {
+            const meta = (userRes.user.user_metadata || {}) as Record<string, unknown>;
+            name = String(meta.full_name || meta.name || userRes.user.email?.split("@")[0] || name);
+            email = userRes.user.email || email;
+            phone = String(meta.phone || userRes.user.phone || phone);
+          }
+        } catch {
+          // Non-blocking fallback if auth lookup unavailable
+        }
+
+        return {
+          id: userId,
+          userId,
+          name,
+          email,
+          phone,
+          role: (m.role as StaffRole) || "sales",
+          status: (m.status as StaffMember["status"]) || "active",
+          allBranches: Boolean(m.all_branches),
+          branches: [],
+          joinedAt: String(m.created_at).slice(0, 10),
+          lastActive: m.status === "invited" ? "Invitation Pending" : "Recently",
+          dealershipId,
+        };
+      })
+    );
+
+    return enriched;
   } catch {
     return fallback;
   }
