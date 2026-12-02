@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { isValidAustralianVin, performPpsrAndNevdisSearch } from "./verifier";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 
 const RunPpsrCheckSchema = z.object({
@@ -61,6 +62,19 @@ export async function runVehiclePpsrCheckAction(rawInput: unknown): Promise<Ppsr
 
     // Cache certificate by VIN
     globalForPpsr.ppsrCertificatesCache?.set(data.vin.toUpperCase(), certificate);
+
+    // Persist PPSR status & timestamp to public.vehicles when DB is connected
+    const admin = createServiceRoleClient();
+    if (admin && process.env.NODE_ENV !== "test") {
+      const dbPpsrStatus = certificate.hasFinancialEncumbrance ? "interest_registered" : "clear";
+      await admin
+        .from("vehicles")
+        .update({
+          ppsr_status: dbPpsrStatus,
+          ppsr_checked_at: new Date().toISOString().slice(0, 10),
+        })
+        .eq("vin", data.vin.toUpperCase());
+    }
 
     try {
       revalidatePath("/admin/inventory");

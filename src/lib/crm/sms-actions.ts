@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import {
   appendSmsMessage,
   appendSpamActFooter,
@@ -25,12 +26,91 @@ export interface SmsActionResult {
   thread?: SmsMessage[];
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function persistSmsActivityToDb(params: {
+  leadId: string;
+  direction: "outbound" | "inbound";
+  phoneE164: string;
+  body: string;
+  optedOut?: boolean;
+}) {
+  if (!UUID_REGEX.test(params.leadId) || process.env.NODE_ENV === "test") return;
+  const admin = createServiceRoleClient();
+  if (!admin) return;
+
+  try {
+    const { data: lead } = await admin
+      .from("leads")
+      .select("dealership_id")
+      .eq("id", params.leadId)
+      .maybeSingle();
+
+    if (lead?.dealership_id) {
+      await admin.from("lead_activities").insert({
+        dealership_id: lead.dealership_id,
+        lead_id: params.leadId,
+        activity_type: "note",
+        details: {
+          channel: "sms",
+          direction: params.direction,
+          phoneE164: params.phoneE164,
+          body: params.body,
+          optedOut: Boolean(params.optedOut),
+        },
+      });
+    }
+  } catch {
+    // Non-blocking DB activity log
+  }
+}
+
 export async function getLeadSmsThreadAction(leadId: string, rawPhone?: string): Promise<SmsActionResult> {
   const phoneE164 = rawPhone ? normaliseAuMobileToE164(rawPhone) : null;
+  let thread = getSmsThread(leadId);
+  let dbOptedOut = false;
+
+  if (UUID_REGEX.test(leadId) && process.env.NODE_ENV !== "test") {
+    const admin = createServiceRoleClient();
+    if (admin) {
+      try {
+        const { data: rows } = await admin
+          .from("lead_activities")
+          .select("id, details, created_at")
+          .eq("lead_id", leadId)
+          .order("created_at", { ascending: true });
+
+        if (rows && rows.length > 0) {
+          const smsRows = rows
+            .map((r) => ({ id: r.id, createdAt: r.created_at, details: r.details as Record<string, unknown> }))
+            .filter((r) => r.details?.channel === "sms");
+
+          if (smsRows.length > 0) {
+            thread = smsRows.map((r) => ({
+              id: String(r.id),
+              leadId,
+              direction: r.details.direction === "inbound" ? "inbound" : "outbound",
+              phoneE164: String(r.details.phoneE164 || phoneE164 || ""),
+              body: String(r.details.body || ""),
+              timestamp: new Date(String(r.createdAt)).toLocaleTimeString("en-AU", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+              status: r.details.direction === "inbound" ? "received" : "sent",
+            }));
+            dbOptedOut = smsRows.some((r) => Boolean(r.details.optedOut));
+          }
+        }
+      } catch {
+        // Fallback to in-memory thread
+      }
+    }
+  }
+
   return {
     success: true,
-    optedOut: phoneE164 ? isPhoneOptedOut(phoneE164) : false,
-    thread: getSmsThread(leadId),
+    optedOut: dbOptedOut || (phoneE164 ? isPhoneOptedOut(phoneE164) : false),
+    thread,
   };
 }
 
@@ -104,6 +184,13 @@ export async function sendLeadSmsAction(rawInput: unknown): Promise<SmsActionRes
     status: "sent",
   });
 
+  await persistSmsActivityToDb({
+    leadId,
+    direction: "outbound",
+    phoneE164,
+    body: compliantBody,
+  });
+
   return {
     success: true,
     optedOut: false,
@@ -140,6 +227,14 @@ export async function simulateInboundSmsReplyAction(params: {
   if (isStop) {
     markPhoneOptedOut(phoneE164);
   }
+
+  await persistSmsActivityToDb({
+    leadId: params.leadId,
+    direction: "inbound",
+    phoneE164,
+    body: trimmed,
+    optedOut: isStop,
+  });
 
   return {
     success: true,

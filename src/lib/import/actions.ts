@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { generateVehicleSlug } from "@/lib/validations/vehicle";
+import { rehostExternalPhoto } from "./photo-worker";
 import type { ParsedCsvRow } from "./csv-parser";
 
 export interface CsvCommitResult {
@@ -79,9 +80,10 @@ export async function commitCsvImportAction(params: {
   }));
 
   try {
-    const { error } = await admin
+    const { data: upsertedVehicles, error } = await admin
       .from("vehicles")
-      .upsert(records, { onConflict: "dealership_id,vin" });
+      .upsert(records, { onConflict: "dealership_id,vin" })
+      .select("id, vin");
 
     if (error) {
       return {
@@ -90,6 +92,48 @@ export async function commitCsvImportAction(params: {
         persistedToDb: false,
         error: error.message,
       };
+    }
+
+    // Re-host external CSV photoUrls to R2 (SSRF-safe) when R2 credentials are configured
+    const hasR2 =
+      Boolean(process.env.R2_ACCESS_KEY_ID) &&
+      !String(process.env.R2_ACCESS_KEY_ID).includes("mock") &&
+      Boolean(upsertedVehicles?.length);
+
+    if (hasR2 && upsertedVehicles) {
+      const vinToId = new Map<string, string>(
+        upsertedVehicles.map((v: { id: string; vin: string }) => [v.vin, v.id])
+      );
+
+      for (const row of params.rows) {
+        const vehicleId = vinToId.get(row.vin);
+        if (!vehicleId || !row.photoUrls || row.photoUrls.length === 0) continue;
+
+        const targetUrls = row.photoUrls.slice(0, 6);
+        const rehosted = await Promise.all(
+          targetUrls.map((sourceUrl) =>
+            rehostExternalPhoto({
+              dealershipId: params.dealershipId,
+              vehicleId,
+              sourceUrl,
+            })
+          )
+        );
+
+        const mediaRows = rehosted
+          .filter((r) => r.success && r.storageKey)
+          .map((r, idx) => ({
+            dealership_id: params.dealershipId,
+            vehicle_id: vehicleId,
+            storage_key: r.storageKey!,
+            sort_order: idx,
+            is_public: true,
+          }));
+
+        if (mediaRows.length > 0) {
+          await admin.from("vehicle_media").insert(mediaRows);
+        }
+      }
     }
 
     try {
