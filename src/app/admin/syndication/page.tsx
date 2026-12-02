@@ -1,9 +1,14 @@
 import React from "react";
 import { PortalSyndicationHub } from "@/components/admin/PortalSyndicationHub";
-import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantVehicles } from "@/lib/supabase/queries";
 
-export default function AdminSyndicationPage() {
-  const publishedCount = SAMPLE_VEHICLES.filter((v) => v.publication_status === "published").length;
+export const dynamic = "force-dynamic";
+
+export default async function AdminSyndicationPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const { vehicles } = await fetchTenantVehicles(ctx.dealershipId);
+  const publishedCount = vehicles.filter((v) => v.publication_status === "published").length;
 
   return (
     <div className="space-y-6">

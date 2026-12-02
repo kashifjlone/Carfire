@@ -1,9 +1,14 @@
 import React from "react";
 import { StockAgeingDashboard } from "@/components/admin/StockAgeingDashboard";
-import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
-import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantAgeingData } from "@/lib/supabase/queries";
 
-export default function AdminStockAgeingPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AdminStockAgeingPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const { vehicles, privateCostMap } = await fetchTenantAgeingData(ctx.dealershipId);
+
   return (
     <div className="space-y-6">
       <div>
@@ -14,8 +19,8 @@ export default function AdminStockAgeingPage() {
       </div>
 
       <StockAgeingDashboard
-        vehicles={SAMPLE_VEHICLES}
-        privateCostMap={SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS}
+        vehicles={vehicles}
+        privateCostMap={privateCostMap}
       />
     </div>
   );

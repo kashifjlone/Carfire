@@ -1,10 +1,14 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
-import { SAMPLE_DEALINGS_REGISTER } from "@/lib/compliance/dealings-data";
 import { DealingsRegisterTable } from "@/components/admin/DealingsRegisterTable";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantDealingsRegister } from "@/lib/supabase/queries";
 
-export default function AdminCompliancePage() {
-  const entries = SAMPLE_DEALINGS_REGISTER;
+export const dynamic = "force-dynamic";
+
+export default async function AdminCompliancePage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const entries = await fetchTenantDealingsRegister(ctx.dealershipId);
 
   const inStockCount = entries.filter((e) => e.status === "in_stock").length;
   const reconCount = entries.filter((e) => e.status === "recon").length;

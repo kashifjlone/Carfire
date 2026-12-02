@@ -2,13 +2,15 @@ import React from "react";
 import { formatAud } from "@/lib/utils";
 import { DollarSign, Landmark, TrendingUp, Receipt, ShieldCheck } from "lucide-react";
 import { AccountingLedgerTable } from "@/components/admin/AccountingLedgerTable";
-import { SAMPLE_VEHICLE_SALES } from "@/lib/accounting/data";
 import { calculateAccountingSummary } from "@/lib/accounting/calculator";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantAccountingSales } from "@/lib/supabase/queries";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminAccountingPage() {
-  const sales = SAMPLE_VEHICLE_SALES;
+export default async function AdminAccountingPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const sales = await fetchTenantAccountingSales(ctx.dealershipId);
   const metrics = calculateAccountingSummary(sales);
 
   return (

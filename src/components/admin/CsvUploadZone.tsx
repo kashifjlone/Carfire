@@ -3,14 +3,14 @@
 import React, { useState } from "react";
 import { UploadCloud, CheckCircle2, AlertTriangle, FileText, ArrowRight, Loader2 } from "lucide-react";
 import { parseAndValidateVehicleCsv, type CsvImportDryRunResult } from "@/lib/import/csv-parser";
+import { commitCsvImportAction } from "@/lib/import/actions";
 
 interface CsvUploadZoneProps {
   dealershipId: string;
   branchId: string;
 }
 
-export function CsvUploadZone(_props: CsvUploadZoneProps) {
-  void _props;
+export function CsvUploadZone({ dealershipId, branchId }: CsvUploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [dryRunResult, setDryRunResult] = useState<CsvImportDryRunResult | null>(null);
@@ -55,14 +55,24 @@ export function CsvUploadZone(_props: CsvUploadZoneProps) {
     if (!dryRunResult || dryRunResult.validRows.length === 0) return;
     setIsImporting(true);
 
-    // Simulated batch import process
-    setTimeout(() => {
-      setIsImporting(false);
-      setImportSuccessMessage(
-        `Successfully imported ${dryRunResult.validRows.length} vehicles into inventory! Photo re-hosting worker has been queued.`
-      );
-      setDryRunResult(null);
-    }, 1200);
+    const res = await commitCsvImportAction({
+      dealershipId,
+      branchId,
+      rows: dryRunResult.validRows,
+    });
+
+    setIsImporting(false);
+    if (!res.success) {
+      alert(res.error || "Failed to import CSV rows.");
+      return;
+    }
+
+    setImportSuccessMessage(
+      `Successfully imported ${res.importedCount} vehicles into ${
+        res.persistedToDb ? "live Supabase inventory" : "staging inventory"
+      }!`
+    );
+    setDryRunResult(null);
   };
 
   return (

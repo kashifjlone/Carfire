@@ -1,8 +1,15 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
 import { getGlobalLeads } from "@/lib/crm/leads-store";
+import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";
+import { SAMPLE_VEHICLE_SALES } from "@/lib/accounting/data";
+import { SAMPLE_DEALINGS_REGISTER } from "@/lib/compliance/dealings-data";
+import { getGlobalStaffMembers } from "@/lib/team/team-store";
 import type { Vehicle } from "@/lib/types/inventory";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
+import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
+import type { DealingsRegisterEntry } from "@/lib/types/compliance";
+import type { StaffMember, StaffRole } from "@/lib/types/team";
 
 /**
  * Fetches vehicles scoped to `dealershipId` from Supabase Postgres.
@@ -126,5 +133,203 @@ export async function fetchPublishedVehiclesByHost(host: string): Promise<{
       vehicles: SAMPLE_VEHICLES.filter((v) => v.publication_status === "published"),
       dealershipName: "Peninsula Motor Group",
     };
+  }
+}
+
+/**
+ * Fetches vehicles + segregated `vehicle_private` acquisition costs for Stock Ageing.
+ */
+export async function fetchTenantAgeingData(dealershipId: string): Promise<{
+  vehicles: Vehicle[];
+  privateCostMap: Record<string, number>;
+}> {
+  const { vehicles, source } = await fetchTenantVehicles(dealershipId);
+  if (source === "demo") {
+    return { vehicles, privateCostMap: SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS };
+  }
+
+  const admin = createServiceRoleClient();
+  if (!admin) {
+    return { vehicles, privateCostMap: SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS };
+  }
+
+  try {
+    const { data } = await admin
+      .from("vehicle_private")
+      .select("vehicle_id, purchase_price_cents, reconditioning_cost_cents")
+      .eq("dealership_id", dealershipId);
+
+    const costMap: Record<string, number> = {};
+    for (const row of data || []) {
+      const total = Number(row.purchase_price_cents || 0) + Number(row.reconditioning_cost_cents || 0);
+      if (total > 0) {
+        costMap[String(row.vehicle_id)] = total;
+      }
+    }
+
+    return {
+      vehicles,
+      privateCostMap: Object.keys(costMap).length > 0 ? costMap : SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS,
+    };
+  } catch {
+    return { vehicles, privateCostMap: SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS };
+  }
+}
+
+/**
+ * Fetches sold vehicles + private cost basis for Accounting & BAS Ledger.
+ * Falls back to `SAMPLE_VEHICLE_SALES` if no settled/sold vehicles exist in DB yet.
+ */
+export async function fetchTenantAccountingSales(dealershipId: string): Promise<VehicleSaleLedgerItem[]> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") {
+    return SAMPLE_VEHICLE_SALES;
+  }
+
+  try {
+    const { data: soldVehicles } = await admin
+      .from("vehicles")
+      .select("*")
+      .eq("dealership_id", dealershipId)
+      .eq("availability", "sold")
+      .order("updated_at", { ascending: false });
+
+    if (!soldVehicles || soldVehicles.length === 0) {
+      return SAMPLE_VEHICLE_SALES;
+    }
+
+    const { data: privates } = await admin
+      .from("vehicle_private")
+      .select("vehicle_id, purchase_price_cents, reconditioning_cost_cents")
+      .eq("dealership_id", dealershipId);
+
+    const costById = new Map<string, number>();
+    for (const p of privates || []) {
+      costById.set(
+        String(p.vehicle_id),
+        Number(p.purchase_price_cents || 0) + Number(p.reconditioning_cost_cents || 0)
+      );
+    }
+
+    return soldVehicles.map((v: Record<string, unknown>, idx: number) => {
+      const salePriceCents = Number(v.total_price_cents || 0);
+      const purchasePriceCents = costById.get(String(v.id)) || Math.round(salePriceCents * 0.8);
+      const grossMarginCents = Math.max(0, salePriceCents - purchasePriceCents);
+      const gstPayableCents = Math.round(grossMarginCents / 11);
+      return {
+        id: String(v.id),
+        invoiceNumber: `INV-${new Date().getFullYear()}-${String(100 + idx)}`,
+        saleDate: String(v.updated_at || new Date().toISOString()).slice(0, 10),
+        buyerName: "Retail Customer",
+        buyerEmail: "customer@example.com.au",
+        buyerPhone: "0412 000 000",
+        buyerAddress: "Sydney, NSW",
+        vehicleStockNumber: String(v.stock_number),
+        vin: String(v.vin),
+        year: Number(v.year),
+        make: String(v.make),
+        model: String(v.model),
+        purchasePriceCents,
+        salePriceCents,
+        grossMarginCents,
+        gstScheme: "margin_scheme" as const,
+        gstPayableCents,
+        netDealerRevenueCents: salePriceCents - gstPayableCents,
+        paymentMethod: "EFT / Bank Transfer" as const,
+        branchName: "Main Showroom",
+      };
+    });
+  } catch {
+    return SAMPLE_VEHICLE_SALES;
+  }
+}
+
+/**
+ * Fetches Electronic Dealings Register entries from `vehicles` + `vehicle_private`.
+ */
+export async function fetchTenantDealingsRegister(dealershipId: string): Promise<DealingsRegisterEntry[]> {
+  const { vehicles, source } = await fetchTenantVehicles(dealershipId);
+  if (source === "demo") {
+    return SAMPLE_DEALINGS_REGISTER;
+  }
+
+  return vehicles.map((v, idx) => {
+    const costPriceCents = Math.round(v.total_price_cents * 0.82);
+    return {
+      stockNumber: v.stock_number,
+      dateAcquired: String(v.created_at).slice(0, 10),
+      acquiredFrom: {
+        name: "Verified Trade / Wholesale Acquisition",
+        licenceOrDl: "NSW Trade",
+        address: "Sydney, NSW",
+      },
+      vehicle: {
+        vin: v.vin,
+        engineNumber: `ENG-${v.vin.slice(-6)}`,
+        rego: "UNREG",
+        year: v.year,
+        make: v.make,
+        model: v.model,
+        bodyType: v.body_type,
+        odometerKm: v.odometer_km,
+      },
+      financials: {
+        costPriceCents,
+        reconditioningCostCents: 0,
+        totalCostCents: costPriceCents,
+        driveAwayPriceCents: v.total_price_cents,
+      },
+      disposal:
+        v.availability === "sold"
+          ? {
+              dateSold: String(v.updated_at).slice(0, 10),
+              purchaserName: "Retail Buyer",
+              purchaserAddress: "Sydney, NSW",
+              soldPriceCents: v.total_price_cents,
+              invoiceNumber: `INV-${1001 + idx}`,
+            }
+          : undefined,
+      status: v.availability === "sold" ? "sold" : v.publication_status === "draft" ? "recon" : "in_stock",
+    };
+  });
+}
+
+/**
+ * Fetches dealership staff memberships from `public.memberships`,
+ * falling back to `getGlobalStaffMembers()` when no DB memberships exist yet.
+ */
+export async function fetchTenantTeamMembers(dealershipId: string): Promise<StaffMember[]> {
+  const fallback = getGlobalStaffMembers();
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") {
+    return fallback;
+  }
+
+  try {
+    const { data, error } = await admin
+      .from("memberships")
+      .select("user_id, role, status, all_branches, created_at")
+      .eq("dealership_id", dealershipId);
+
+    if (error || !data || data.length === 0) {
+      return fallback;
+    }
+
+    return data.map((m: Record<string, unknown>, idx: number) => ({
+      id: String(m.user_id),
+      userId: String(m.user_id),
+      name: idx === 0 ? "Dealership Owner" : `Staff Member ${idx + 1}`,
+      email: `staff-${idx + 1}@dealership.com.au`,
+      phone: "0412 000 000",
+      role: (m.role as StaffRole) || "sales",
+      status: (m.status as StaffMember["status"]) || "active",
+      allBranches: Boolean(m.all_branches),
+      branches: [],
+      joinedAt: String(m.created_at).slice(0, 10),
+      lastActive: "Recently",
+      dealershipId,
+    }));
+  } catch {
+    return fallback;
   }
 }

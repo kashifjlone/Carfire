@@ -1,10 +1,14 @@
 import React from "react";
 import { CsvUploadZone } from "@/components/admin/CsvUploadZone";
 import { FileCheck, Shield, Zap } from "lucide-react";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 
-export default function AdminImportPage() {
-  const dealershipId = "11111111-1111-1111-1111-111111111111";
-  const branchId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+export const dynamic = "force-dynamic";
+
+export default async function AdminImportPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const dealershipId = ctx.dealershipId;
+  const branchId = ctx.branchId;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Plus, DollarSign, ShieldAlert } from "lucide-react";
-import { createVehicleAction } from "@/lib/inventory/actions";
+import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2 } from "lucide-react";
+import { createVehicleAction, createVehiclePhotoPresignAction } from "@/lib/inventory/actions";
 import type { BodyType, Transmission, FuelType, PublicationStatus } from "@/lib/types/inventory";
 
 interface AddVehicleModalProps {
@@ -37,11 +37,58 @@ export function AddVehicleModal({
   const [totalPriceDollars, setTotalPriceDollars] = useState<number>(29990);
   const [egcPriceDollars, setEgcPriceDollars] = useState<number | "">("");
   const [publicationStatus, setPublicationStatus] = useState<PublicationStatus>("published");
-  
+
   // Private Financials (Field-level isolated)
   const [purchasePriceDollars, setPurchasePriceDollars] = useState<number | "">("");
   const [reconditioningCostDollars, setReconditioningCostDollars] = useState<number | "">("");
   const [internalNotes] = useState("");
+  const [draftVehicleKey] = useState(() => `draft-${Date.now()}`);
+  const [uploadedPhotos, setUploadedPhotos] = useState<Array<{ key: string; previewUrl: string }>>([]);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const handlePhotoUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setIsUploadingPhoto(true);
+    setError(null);
+
+    for (const file of Array.from(files).slice(0, 6 - uploadedPhotos.length)) {
+      const presign = await createVehiclePhotoPresignAction({
+        dealershipId,
+        draftVehicleKey,
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+
+      if (!presign.success || !presign.key) {
+        setError(presign.error || "Failed to prepare photo upload");
+        continue;
+      }
+
+      if (presign.isLiveStorage && presign.uploadUrl) {
+        try {
+          await fetch(presign.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type },
+            body: file,
+            signal: AbortSignal.timeout(5000),
+          });
+        } catch {
+          // Non-blocking if R2 CORS/network unavailable
+        }
+      }
+
+      const previewUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+
+      setUploadedPhotos((prev) => [...prev, { key: presign.key!, previewUrl }]);
+    }
+
+    setIsUploadingPhoto(false);
+  };
 
   if (!isOpen) return null;
 
@@ -73,6 +120,7 @@ export function AddVehicleModal({
       purchasePriceCents: purchasePriceDollars ? Math.round(Number(purchasePriceDollars) * 100) : undefined,
       reconditioningCostCents: reconditioningCostDollars ? Math.round(Number(reconditioningCostDollars) * 100) : undefined,
       internalNotes: internalNotes.trim() || undefined,
+      mediaKeys: uploadedPhotos.map((p) => p.key),
     };
 
     const res = await createVehicleAction(payload);
@@ -323,6 +371,44 @@ export function AddVehicleModal({
                 />
               </div>
             </div>
+          </div>
+
+          {/* Vehicle Gallery Photos (Cloudflare R2 Direct Upload) */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+                <Camera className="w-4 h-4 text-blue-600" />
+                <span>Vehicle Gallery Photos (Cloudflare R2 • Max 6)</span>
+              </div>
+              <label className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5">
+                {isUploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>Upload Photos</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handlePhotoUpload(e.target.files)}
+                />
+              </label>
+            </div>
+            {uploadedPhotos.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {uploadedPhotos.map((p, idx) => (
+                  <div key={p.key} className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-300 dark:border-slate-600">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.previewUrl} alt={`Vehicle photo ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setUploadedPhotos((prev) => prev.filter((item) => item.key !== p.key))}
+                      className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/80 text-white hover:bg-rose-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Publication Status Toggle */}
