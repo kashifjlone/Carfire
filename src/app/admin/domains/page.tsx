@@ -1,9 +1,13 @@
 import React from "react";
 import { getDealershipDomainsAction } from "@/lib/domains/actions";
 import { DomainManager } from "@/components/admin/DomainManager";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminDomainsPage() {
-  const dealershipId = "00000000-0000-0000-0000-000000000001";
+  const ctx = await getAuthenticatedTenantContext();
+  const dealershipId = ctx.dealershipId;
   const initialDomains = await getDealershipDomainsAction(dealershipId);
 
   return (

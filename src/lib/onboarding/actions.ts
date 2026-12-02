@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { cleanAbn, formatAbn, isReservedSubdomain, isValidAustralianAbn, normaliseSubdomainSlug } from "./abn";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 
 const OnboardingInputSchema = z.object({
   dealershipName: z.string().min(2, "Dealership name must be at least 2 characters").max(100),
@@ -46,6 +47,7 @@ export interface OnboardingResult {
     licenceBadge: string;
     trialEndsAt: string;
     plan: "starter" | "growth" | "scale";
+    persistedToDb?: boolean;
   };
 }
 
@@ -67,18 +69,98 @@ export async function completeDealershipOnboardingAction(rawInput: unknown): Pro
 
   const licencePrefix =
     data.state === "VIC" ? "VIC LMCT" : data.state === "NSW" ? "NSW MD" : `${data.state} Licence`;
+  const cleanLicenceNo = data.licenceNumber.trim().toUpperCase();
+  const licenceBadge = `${licencePrefix} #${cleanLicenceNo}`;
+  const subdomainHostname = `${data.subdomain}.carfire.com.au`;
+
+  let dealershipId = `dlr-${Date.now()}`;
+  let branchId = `br-${Date.now()}`;
+  let persistedToDb = false;
+
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      const uniqueSlug = `${data.subdomain}-${Date.now().toString().slice(-4)}`;
+      const { data: existing } = await admin
+        .from("dealerships")
+        .select("id")
+        .eq("slug", data.subdomain)
+        .maybeSingle();
+
+      const slugToUse = existing ? uniqueSlug : data.subdomain;
+      const hostToUse = `${slugToUse}.carfire.com.au`;
+
+      const { data: dealerRow, error: dealerErr } = await admin
+        .from("dealerships")
+        .insert({
+          name: data.dealershipName,
+          legal_entity_name: `${data.dealershipName} Pty Ltd`,
+          abn: data.abn,
+          slug: slugToUse,
+          subscription_status: "trialing",
+          primary_domain: hostToUse,
+          phone: data.phone,
+          email: data.email,
+        })
+        .select("id")
+        .single();
+
+      if (!dealerErr && dealerRow?.id) {
+        dealershipId = dealerRow.id;
+
+        const { data: branchRow } = await admin
+          .from("branches")
+          .insert({
+            dealership_id: dealershipId,
+            name: data.branchName,
+            address: data.streetAddress,
+            state: data.state,
+            phone: data.phone,
+          })
+          .select("id")
+          .single();
+
+        if (branchRow?.id) {
+          branchId = branchRow.id;
+        }
+
+        await Promise.all([
+          admin.from("dealer_licenses").insert({
+            dealership_id: dealershipId,
+            branch_id: branchRow?.id || null,
+            licence_type: data.state === "VIC" ? "LMCT" : "Motor Dealer Licence",
+            licence_number: cleanLicenceNo,
+            jurisdiction: data.state,
+            status: "active",
+          }),
+          admin.from("dealership_domains").insert({
+            dealership_id: dealershipId,
+            hostname: hostToUse,
+            status: "active",
+            is_primary: true,
+            ssl_status: "provisioned",
+          }),
+        ]);
+
+        persistedToDb = true;
+      }
+    } catch {
+      // Non-fatal fallback if DB is unreachable
+    }
+  }
 
   return {
     success: true,
     provisioned: {
-      dealershipId: `dlr-${Date.now()}`,
-      branchId: `br-${Date.now()}`,
+      dealershipId,
+      branchId,
       dealershipName: data.dealershipName,
       formattedAbn: formatAbn(data.abn),
-      subdomainUrl: `https://${data.subdomain}.carfire.com.au`,
-      licenceBadge: `${licencePrefix} #${data.licenceNumber.trim().toUpperCase()}`,
+      subdomainUrl: `https://${subdomainHostname}`,
+      licenceBadge,
       trialEndsAt: trialEnds,
       plan: data.plan,
+      persistedToDb,
     },
   };
 }

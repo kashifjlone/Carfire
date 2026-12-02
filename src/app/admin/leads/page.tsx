@@ -1,12 +1,14 @@
 import React from "react";
-import { LeadsKanban, type LeadItem } from "@/components/admin/LeadsKanban";
-import { getGlobalLeads } from "@/lib/crm/leads-store";
+import { LeadsKanban } from "@/components/admin/LeadsKanban";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { fetchTenantLeads } from "@/lib/supabase/queries";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminLeadsPage() {
-  const dealershipId = "11111111-1111-1111-1111-111111111111";
-  const sampleLeads: LeadItem[] = getGlobalLeads();
+export default async function AdminLeadsPage() {
+  const ctx = await getAuthenticatedTenantContext();
+  const { leads: sampleLeads } = await fetchTenantLeads(ctx.dealershipId);
+  const dealershipId = ctx.dealershipId;
 
   return (
     <div className="space-y-6">
