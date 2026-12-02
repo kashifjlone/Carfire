@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus, FileSpreadsheet } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
@@ -21,6 +22,7 @@ export function InventoryPageClient({
   branchId,
   dataSource,
 }: InventoryPageClientProps) {
+  const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const totalCount = initialVehicles.length;
@@ -38,11 +40,10 @@ export function InventoryPageClient({
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-black tracking-tight">Stock Inventory</h1>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                dataSource === "supabase"
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${dataSource === "supabase"
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
                   : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-              }`}
+                }`}
             >
               {dataSource === "supabase" ? "Live DB" : "Demo"}
             </span>
@@ -98,7 +99,11 @@ export function InventoryPageClient({
       <FacebookFeedCard />
 
       {/* Inventory Table */}
-      <InventoryTable initialVehicles={initialVehicles} dealershipId={dealershipId} />
+      <InventoryTable
+        key={initialVehicles.map((v) => v.id).join(",")}
+        initialVehicles={initialVehicles}
+        dealershipId={dealershipId}
+      />
 
       {/* Add Vehicle Modal */}
       <AddVehicleModal
@@ -106,6 +111,7 @@ export function InventoryPageClient({
         branchId={branchId}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
+        onVehicleAdded={() => router.refresh()}
       />
     </div>
   );

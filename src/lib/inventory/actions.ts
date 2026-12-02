@@ -41,7 +41,7 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
     stockNumber: data.stockNumber,
   });
 
-  const supabase = await createClient();
+  const supabase = createServiceRoleClient() || (await createClient());
 
   // 1. Insert vehicle into public.vehicles
   const { data: vehicle, error: vehicleError } = await supabase
@@ -167,9 +167,9 @@ export async function createVehiclePhotoPresignAction(params: {
 
   const isLiveStorage = Boolean(
     process.env.R2_ACCOUNT_ID &&
-      process.env.R2_ACCESS_KEY_ID &&
-      !process.env.R2_ACCESS_KEY_ID.includes("mock") &&
-      !process.env.R2_ACCOUNT_ID.includes("placeholder")
+    process.env.R2_ACCESS_KEY_ID &&
+    !process.env.R2_ACCESS_KEY_ID.includes("mock") &&
+    !process.env.R2_ACCOUNT_ID.includes("placeholder")
   );
 
   // Also ensure admin client reference stays available for future server-side media operations
@@ -194,7 +194,11 @@ export async function updateVehicleAction(
   }
 
   const data = parseResult.data;
-  const supabase = await createClient();
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+  const supabase = createServiceRoleClient() || (await createClient());
 
   const { error: vehicleError } = await supabase
     .from("vehicles")
@@ -261,7 +265,11 @@ export async function setVehiclePublicationStatusAction({
   vehicleId: string;
   status: PublicationStatus;
 }): Promise<ActionResult> {
-  const supabase = await createClient();
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+  const supabase = createServiceRoleClient() || (await createClient());
 
   const { error } = await supabase
     .from("vehicles")
@@ -293,7 +301,11 @@ export async function setVehicleAvailabilityAction({
   vehicleId: string;
   availability: Availability;
 }): Promise<ActionResult> {
-  const supabase = await createClient();
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+  const supabase = createServiceRoleClient() || (await createClient());
 
   const { error } = await supabase
     .from("vehicles")
