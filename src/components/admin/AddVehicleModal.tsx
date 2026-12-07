@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2 } from "lucide-react";
 import {
+  cleanupUnsavedMediaAction,
   createVehicleAction,
   getVehicleEditDetailsAction,
   updateVehicleAction,
@@ -148,6 +149,14 @@ export function AddVehicleModal({
     setIsUploadingPhoto(false);
   };
 
+  const handleCancel = () => {
+    const unsavedKeys = uploadedPhotos.filter((p) => !p.id).map((p) => p.key);
+    if (unsavedKeys.length > 0) {
+      void cleanupUnsavedMediaAction({ dealershipId, keys: unsavedKeys });
+    }
+    onClose();
+  };
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -208,7 +217,8 @@ export function AddVehicleModal({
             </h2>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleCancel}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
           >
             <X className="w-5 h-5" />
@@ -466,6 +476,8 @@ export function AddVehicleModal({
                       onClick={() => {
                         if (p.id) {
                           setRemovedMediaIds((prev) => [...prev, p.id!]);
+                        } else {
+                          void cleanupUnsavedMediaAction({ dealershipId, keys: [p.key] });
                         }
                         setUploadedPhotos((prev) => prev.filter((item) => item.key !== p.key));
                       }}
@@ -499,7 +511,7 @@ export function AddVehicleModal({
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancel}
               className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:text-slate-900 dark:hover:text-white transition"
             >
               Cancel

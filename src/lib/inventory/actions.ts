@@ -421,6 +421,50 @@ export async function deleteVehicleAction(params: {
 }
 
 /**
+ * Server Action: Delete newly uploaded R2 photos if the user removes them or cancels before saving
+ */
+export async function cleanupUnsavedMediaAction(params: {
+  dealershipId: string;
+  keys: string[];
+}): Promise<ActionResult> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+
+  const expectedPrefix = `dealerships/${params.dealershipId}/vehicles/`;
+  const candidateKeys = (params.keys || []).filter(
+    (k) => typeof k === "string" && k.startsWith(expectedPrefix)
+  );
+  if (candidateKeys.length === 0) {
+    return { success: true };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
+  const { data: linkedRows } = await supabase
+    .from("vehicle_media")
+    .select("storage_key")
+    .in("storage_key", candidateKeys);
+
+  const linkedSet = new Set((linkedRows || []).map((r: { storage_key: string }) => r.storage_key));
+  const unsavedOnly = candidateKeys.filter((k) => !linkedSet.has(k));
+
+  if (
+    unsavedOnly.length > 0 &&
+    process.env.R2_ACCESS_KEY_ID &&
+    !process.env.R2_ACCESS_KEY_ID.includes("mock")
+  ) {
+    await Promise.allSettled(
+      unsavedOnly.map((key) =>
+        s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: key }))
+      )
+    );
+  }
+
+  return { success: true };
+}
+
+/**
  * Server Action: Change publication status (draft/published/archived)
  */
 export async function setVehiclePublicationStatusAction({
