@@ -2,7 +2,10 @@ import React from "react";
 import { formatAud } from "@/lib/utils";
 import { DollarSign, Landmark, TrendingUp, Receipt, ShieldCheck } from "lucide-react";
 import { AccountingLedgerTable } from "@/components/admin/AccountingLedgerTable";
+import { FinanceOperationsPanel } from "@/components/admin/FinanceOperationsPanel";
 import { calculateAccountingSummary } from "@/lib/accounting/calculator";
+import { calculateTrueNetProfitCents } from "@/lib/accounting/finance-types";
+import { fetchFinanceOperationsAction } from "@/lib/accounting/ledger-actions";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantAccountingSales } from "@/lib/supabase/queries";
 
@@ -10,8 +13,18 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminAccountingPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const sales = await fetchTenantAccountingSales(ctx.dealershipId);
+  const [sales, financeOps] = await Promise.all([
+    fetchTenantAccountingSales(ctx.dealershipId),
+    fetchFinanceOperationsAction(ctx.dealershipId),
+  ]);
   const metrics = calculateAccountingSummary(sales);
+  const totalExpensesCents = financeOps.expenses.reduce((acc, e) => acc + e.amountCents, 0);
+  const totalCommissionsCents = financeOps.commissions.reduce((acc, c) => acc + c.commissionCents, 0);
+  const trueNetProfitCents = calculateTrueNetProfitCents({
+    grossDealerProfitCents: metrics.totalNetProfitCents,
+    totalExpensesCents,
+    totalCommissionsCents,
+  });
 
   return (
     <div className="space-y-6">
@@ -89,6 +102,23 @@ export default async function AdminAccountingPage() {
 
       {/* Ledger Table */}
       <AccountingLedgerTable sales={sales} />
+
+      {/* True Net Profit Summary Banner */}
+      <div className="p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div>
+          <div className="text-slate-400 uppercase font-bold tracking-wider text-[10px]">
+            True Net Profit (After Yard Overheads &amp; Commissions)
+          </div>
+          <div className="text-xl font-black text-emerald-400 mt-0.5">{formatAud(trueNetProfitCents)}</div>
+        </div>
+        <div className="flex gap-6 text-slate-300">
+          <span>Overheads: <strong className="text-rose-400">-{formatAud(totalExpensesCents)}</strong></span>
+          <span>Commissions: <strong className="text-indigo-400">-{formatAud(totalCommissionsCents)}</strong></span>
+        </div>
+      </div>
+
+      {/* Yard Expenses, Holding Deposits & Commissions */}
+      <FinanceOperationsPanel dealershipId={ctx.dealershipId} initialData={financeOps} />
     </div>
   );
 }
