@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -188,7 +189,10 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 {title}
               </h1>
               <p className="text-sm text-slate-500">
-                Located at: {vehicle.branch.name} ({vehicle.branch.address})
+                Located at: {vehicle.branch.name} ({vehicle.branch.address}) •{" "}
+                <Link href={`/passport/${vehicle.slug}`} className="text-blue-600 hover:underline font-semibold">
+                  View QR Vehicle Passport
+                </Link>
               </p>
             </div>
 

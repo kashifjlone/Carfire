@@ -16,6 +16,7 @@ export interface WindowCardData {
   formTitle: string;
   licenceLabel: string;
   vdpUrl: string;
+  passportUrl: string;
   warranty: StatutoryWarrantyResult;
   ppsrBuyerCopy: string;
   hasClearPpsr: boolean;
@@ -30,6 +31,15 @@ export function buildVehicleVdpUrl(slug: string, baseUrl: string = DEFAULT_BASE_
   const cleanBase = baseUrl.replace(/\/+$/, "");
   const cleanSlug = slug.replace(/^\/+/, "");
   return `${cleanBase}/vehicles/${cleanSlug}`;
+}
+
+/**
+ * Builds the public QR Vehicle Passport URL for windscreen scan verification.
+ */
+export function buildVehiclePassportUrl(slug: string, baseUrl: string = DEFAULT_BASE_URL): string {
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const cleanSlug = slug.replace(/^\/+/, "");
+  return `${cleanBase}/passport/${cleanSlug}`;
 }
 
 /**
@@ -88,6 +98,7 @@ export function buildWindowCardData(
     formTitle: formTitleByState[dealer.state],
     licenceLabel: `${licencePrefixByState[dealer.state]} #${dealer.licenceNumber}`,
     vdpUrl: buildVehicleVdpUrl(vehicle.slug, dealer.baseUrl),
+    passportUrl: buildVehiclePassportUrl(vehicle.slug, dealer.baseUrl),
     warranty,
     ppsrBuyerCopy,
     hasClearPpsr,
