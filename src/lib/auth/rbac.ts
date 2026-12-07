@@ -18,6 +18,13 @@ export function evaluateTenantRbac(params: {
 }): RbacCheckResult {
   const { context, allowedRoles, requestedDealershipId } = params;
 
+  if (context.isSupportView) {
+    return {
+      authorized: false,
+      error: "Read-only Support View active: mutations are disabled (ADR-40).",
+    };
+  }
+
   // Prevent client-supplied tenant ID spoofing for authenticated sessions
   if (
     context.isAuthenticated &&

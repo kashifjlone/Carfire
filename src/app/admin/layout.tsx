@@ -1,5 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import {
   Car,
   Clock,
@@ -16,11 +18,13 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const ctx = await getAuthenticatedTenantContext();
+
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col md:flex-row text-slate-900 dark:text-slate-100">
       {/* Sidebar Navigation */}
@@ -31,11 +35,11 @@ export default function AdminLayout({
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
               <Car className="w-5 h-5" />
             </div>
-            <span>AutoSaaS DMS</span>
+            <span>Carfire DMS</span>
           </div>
           <div className="mt-3 bg-slate-800/80 rounded-xl p-2.5 border border-slate-700/60 flex items-center justify-between">
             <div className="overflow-hidden">
-              <div className="text-xs font-bold text-white truncate">Peninsula Motor Group</div>
+              <div className="text-xs font-bold text-white truncate">{ctx.dealershipName}</div>
               <div className="text-[10px] text-slate-400">NSW MD #089123</div>
             </div>
             <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Active Subscription" />
@@ -158,6 +162,21 @@ export default function AdminLayout({
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col overflow-y-auto">
+        {ctx.isSupportView && (
+          <div className="bg-amber-500 text-slate-950 px-6 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <span>
+              Read-Only Support View Active ({ctx.dealershipName}) — Changes are disabled (15-min audited session).
+            </span>
+            <form action={exitReadOnlySupportViewAction}>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded-lg bg-slate-950 text-white hover:bg-slate-800 transition"
+              >
+                Exit Support View
+              </button>
+            </form>
+          </div>
+        )}
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <span>Branch: <strong>Main Showroom (Granville, NSW)</strong></span>

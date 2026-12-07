@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { getActiveSupportView } from "@/lib/super-admin/auth";
 import type { StaffRole } from "@/lib/types/team";
 
 export interface AuthenticatedTenantContext {
@@ -9,6 +10,7 @@ export interface AuthenticatedTenantContext {
   dealershipName: string;
   role: StaffRole;
   isAuthenticated: boolean;
+  isSupportView?: boolean;
   source: "supabase" | "demo";
 }
 
@@ -28,6 +30,39 @@ const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
  * Falls back to the seeded demo tenant when no real user session is present.
  */
 export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTenantContext> {
+  const supportView = await getActiveSupportView();
+  if (supportView) {
+    const admin = createServiceRoleClient();
+    let branchId = DEMO_TENANT_CONTEXT.branchId;
+    let dealershipName = supportView.dealershipName;
+
+    if (admin && process.env.NODE_ENV !== "test") {
+      const [{ data: dealer }, { data: branch }] = await Promise.all([
+        admin.from("dealerships").select("name").eq("id", supportView.dealershipId).maybeSingle(),
+        admin
+          .from("branches")
+          .select("id")
+          .eq("dealership_id", supportView.dealershipId)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (dealer?.name) dealershipName = dealer.name;
+      if (branch?.id) branchId = branch.id;
+    }
+
+    return {
+      userId: "super-admin-support-view",
+      dealershipId: supportView.dealershipId,
+      branchId,
+      dealershipName,
+      role: "viewer",
+      isAuthenticated: true,
+      isSupportView: true,
+      source: admin ? "supabase" : "demo",
+    };
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   if (!url || url.includes("mock-project")) {
     return DEMO_TENANT_CONTEXT;
