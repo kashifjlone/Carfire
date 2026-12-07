@@ -42,12 +42,11 @@ async function writePlatformAuditLog(params: {
   try {
     await admin.from("audit_logs").insert({
       dealership_id: params.dealershipId,
-      actor_user_id: params.actorUserId,
-      actor_role: "super_admin",
+      actor_id: params.actorUserId,
       action: params.action,
-      table_name: "dealerships",
-      record_id: params.dealershipId,
-      new_data: params.payload,
+      resource_type: "dealerships",
+      resource_id: params.dealershipId,
+      metadata: { actor_role: "super_admin", ...params.payload },
     });
   } catch {
     // Non-blocking audit log write

@@ -108,12 +108,11 @@ export async function updateStorefrontBrandingAction(
     try {
       await admin.from("audit_logs").insert({
         dealership_id: data.dealershipId,
-        actor_user_id: rbac.context.isAuthenticated ? rbac.context.userId : null,
-        actor_role: rbac.context.role,
+        actor_id: rbac.context.isAuthenticated ? rbac.context.userId : null,
         action: "storefront_branding_updated",
-        table_name: "dealerships",
-        record_id: data.dealershipId,
-        new_data: nextFlags.branding,
+        resource_type: "dealerships",
+        resource_id: data.dealershipId,
+        metadata: { actor_role: rbac.context.role, ...nextFlags.branding },
       });
     } catch {
       // Non-blocking audit log

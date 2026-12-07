@@ -139,6 +139,14 @@ export default async function AdminLayout({
           </Link>
 
           <Link
+            href="/admin/audit"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
+          >
+            <Shield className="w-4 h-4 text-slate-400" />
+            <span>Audit Logs</span>
+          </Link>
+
+          <Link
             href="/admin/compliance"
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
           >
