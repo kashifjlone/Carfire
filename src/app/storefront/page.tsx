@@ -7,6 +7,7 @@ import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
+import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
 
 interface StorefrontPageProps {
@@ -157,6 +158,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           <Link href="/privacy" className="text-blue-600 hover:underline font-semibold">
             Privacy Policy &amp; APP 8 Notice
           </Link>
+          <PoweredByCarfire />
         </div>
       </footer>
     </div>

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { fetchPublishedVehiclesByHost } from "@/lib/supabase/queries";
+import { AUSTRALIAN_CITY_SEO } from "@/lib/seo/cities";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let host = "carfire-australia.vercel.app";
@@ -36,11 +37,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     },
     {
+      url: `${baseUrl}/get-quote`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
       url: `${baseUrl}/privacy`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,
     },
+    ...AUSTRALIAN_CITY_SEO.map((c) => ({
+      url: `${baseUrl}/dealer-software/${c.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
   ];
 
   const vehicleRoutes: MetadataRoute.Sitemap = vehicles.map((v) => ({
