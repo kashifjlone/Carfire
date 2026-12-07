@@ -1,27 +1,48 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types/inventory";
-import { setVehiclePublicationStatusAction } from "@/lib/inventory/actions";
+import { deleteVehicleAction, setVehiclePublicationStatusAction } from "@/lib/inventory/actions";
 import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { WindowCardModal } from "@/components/admin/WindowCardModal";
+import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
-import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode, Pencil, Trash2 } from "lucide-react";
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
   dealershipId: string;
+  branchId?: string;
 }
 
-export function InventoryTable({ initialVehicles, dealershipId }: InventoryTableProps) {
+export function InventoryTable({ initialVehicles, dealershipId, branchId }: InventoryTableProps) {
+  const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [activeCertificate, setActiveCertificate] = useState<PpsrCertificate | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [windowCardVehicle, setWindowCardVehicle] = useState<Vehicle | null>(null);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [checkingVin, setCheckingVin] = useState<string | null>(null);
+
+  const handleDelete = async (v: Vehicle) => {
+    if (!window.confirm(`Delete ${v.year} ${v.make} ${v.model} (${v.stock_number})? This will also remove its photos.`)) {
+      return;
+    }
+    setDeletingId(v.id);
+    const res = await deleteVehicleAction({ dealershipId, vehicleId: v.id });
+    setDeletingId(null);
+    if (!res.success) {
+      alert("Failed to delete vehicle: " + (res.error || "Unknown error"));
+      return;
+    }
+    setVehicles((prev) => prev.filter((item) => item.id !== v.id));
+    router.refresh();
+  };
 
   const togglePublication = async (vehicleId: string, currentStatus: string) => {
     const nextStatus = currentStatus === "published" ? "draft" : "published";
@@ -170,8 +191,8 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                           bucket === "critical"
                             ? "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
                             : bucket === "aged" || bucket === "watch"
-                            ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                            : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                              ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                              : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
                         return (
                           <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${pillColor}`}>
                             {days}d in yard
@@ -184,6 +205,14 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                   {/* Actions */}
                   <td className="py-4 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => setEditingVehicle(v)}
+                        title="Edit Vehicle & Photos"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-xs font-semibold transition"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Edit</span>
+                      </button>
                       <button
                         onClick={() => setWindowCardVehicle(v)}
                         title="Print Windscreen Window Card"
@@ -201,6 +230,18 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
                           <EyeOff className="w-4 h-4 text-amber-600" />
                         ) : (
                           <Eye className="w-4 h-4 text-emerald-600" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(v)}
+                        disabled={deletingId === v.id}
+                        title="Delete Vehicle"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition disabled:opacity-50"
+                      >
+                        {deletingId === v.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
                         )}
                       </button>
                     </div>
@@ -224,6 +265,16 @@ export function InventoryTable({ initialVehicles, dealershipId }: InventoryTable
         vehicle={windowCardVehicle}
         isOpen={Boolean(windowCardVehicle)}
         onClose={() => setWindowCardVehicle(null)}
+      />
+
+      {/* Edit Vehicle & Media Modal */}
+      <AddVehicleModal
+        dealershipId={dealershipId}
+        branchId={editingVehicle?.branch_id || branchId || "22222222-2222-2222-2222-222222222222"}
+        isOpen={Boolean(editingVehicle)}
+        editingVehicle={editingVehicle}
+        onClose={() => setEditingVehicle(null)}
+        onVehicleAdded={() => router.refresh()}
       />
     </div>
   );

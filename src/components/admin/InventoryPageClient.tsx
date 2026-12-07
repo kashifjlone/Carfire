@@ -103,6 +103,7 @@ export function InventoryPageClient({
         key={initialVehicles.map((v) => v.id).join(",")}
         initialVehicles={initialVehicles}
         dealershipId={dealershipId}
+        branchId={branchId}
       />
 
       {/* Add Vehicle Modal */}

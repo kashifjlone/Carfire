@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2 } from "lucide-react";
-import { createVehicleAction } from "@/lib/inventory/actions";
-import type { BodyType, Transmission, FuelType, PublicationStatus } from "@/lib/types/inventory";
+import {
+  createVehicleAction,
+  getVehicleEditDetailsAction,
+  updateVehicleAction,
+} from "@/lib/inventory/actions";
+import type { BodyType, Transmission, FuelType, PublicationStatus, Vehicle } from "@/lib/types/inventory";
 
 interface AddVehicleModalProps {
   dealershipId: string;
@@ -11,6 +15,7 @@ interface AddVehicleModalProps {
   isOpen: boolean;
   onClose: () => void;
   onVehicleAdded?: () => void;
+  editingVehicle?: Vehicle | null;
 }
 
 export function AddVehicleModal({
@@ -19,6 +24,7 @@ export function AddVehicleModal({
   isOpen,
   onClose,
   onVehicleAdded,
+  editingVehicle = null,
 }: AddVehicleModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,8 +49,63 @@ export function AddVehicleModal({
   const [reconditioningCostDollars, setReconditioningCostDollars] = useState<number | "">("");
   const [internalNotes] = useState("");
   const [draftVehicleKey] = useState(() => `draft-${Date.now()}`);
-  const [uploadedPhotos, setUploadedPhotos] = useState<Array<{ key: string; previewUrl: string }>>([]);
+  const [uploadedPhotos, setUploadedPhotos] = useState<Array<{ id?: string; key: string; previewUrl: string }>>([]);
+  const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    setRemovedMediaIds([]);
+
+    if (editingVehicle) {
+      setVin(editingVehicle.vin);
+      setStockNumber(editingVehicle.stock_number);
+      setMake(editingVehicle.make);
+      setModel(editingVehicle.model);
+      setYear(editingVehicle.year);
+      setVariant(editingVehicle.variant || "");
+      setBodyType(editingVehicle.body_type);
+      setTransmission(editingVehicle.transmission);
+      setFuelType(editingVehicle.fuel_type);
+      setOdometerKm(editingVehicle.odometer_km);
+      setTotalPriceDollars(Math.round(editingVehicle.total_price_cents / 100));
+      setEgcPriceDollars(editingVehicle.egc_price_cents ? Math.round(editingVehicle.egc_price_cents / 100) : "");
+      setPublicationStatus(editingVehicle.publication_status);
+      setUploadedPhotos([]);
+      setPurchasePriceDollars("");
+      setReconditioningCostDollars("");
+
+      getVehicleEditDetailsAction({ dealershipId, vehicleId: editingVehicle.id }).then((res) => {
+        if (res.success && res.data) {
+          setUploadedPhotos(res.data.media);
+          if (typeof res.data.purchasePriceCents === "number") {
+            setPurchasePriceDollars(Math.round(res.data.purchasePriceCents / 100));
+          }
+          if (typeof res.data.reconditioningCostCents === "number") {
+            setReconditioningCostDollars(Math.round(res.data.reconditioningCostCents / 100));
+          }
+        }
+      });
+    } else {
+      setVin("");
+      setStockNumber("");
+      setMake("");
+      setModel("");
+      setYear(new Date().getFullYear());
+      setVariant("");
+      setBodyType("suv");
+      setTransmission("automatic");
+      setFuelType("petrol");
+      setOdometerKm(50000);
+      setTotalPriceDollars(29990);
+      setEgcPriceDollars("");
+      setPublicationStatus("published");
+      setPurchasePriceDollars("");
+      setReconditioningCostDollars("");
+      setUploadedPhotos([]);
+    }
+  }, [isOpen, editingVehicle, dealershipId]);
 
   const handlePhotoUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -117,14 +178,17 @@ export function AddVehicleModal({
       purchasePriceCents: purchasePriceDollars ? Math.round(Number(purchasePriceDollars) * 100) : undefined,
       reconditioningCostCents: reconditioningCostDollars ? Math.round(Number(reconditioningCostDollars) * 100) : undefined,
       internalNotes: internalNotes.trim() || undefined,
-      mediaKeys: uploadedPhotos.map((p) => p.key),
+      mediaKeys: uploadedPhotos.filter((p) => !p.id).map((p) => p.key),
+      removedMediaIds,
     };
 
-    const res = await createVehicleAction(payload);
+    const res = editingVehicle
+      ? await updateVehicleAction(editingVehicle.id, payload)
+      : await createVehicleAction(payload);
     setIsSubmitting(false);
 
     if (!res.success) {
-      setError(res.error || "Failed to create vehicle");
+      setError(res.error || (editingVehicle ? "Failed to update vehicle" : "Failed to create vehicle"));
     } else {
       if (onVehicleAdded) onVehicleAdded();
       onClose();
@@ -139,7 +203,9 @@ export function AddVehicleModal({
             <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-600">
               <Plus className="w-4 h-4" />
             </div>
-            <h2 className="text-xl font-bold">Add Vehicle to Inventory</h2>
+            <h2 className="text-xl font-bold">
+              {editingVehicle ? "Edit Vehicle Details" : "Add Vehicle to Inventory"}
+            </h2>
           </div>
           <button
             onClick={onClose}
@@ -397,7 +463,13 @@ export function AddVehicleModal({
                     <img src={p.previewUrl} alt={`Vehicle photo ${idx + 1}`} className="w-full h-full object-cover" />
                     <button
                       type="button"
-                      onClick={() => setUploadedPhotos((prev) => prev.filter((item) => item.key !== p.key))}
+                      onClick={() => {
+                        if (p.id) {
+                          setRemovedMediaIds((prev) => [...prev, p.id!]);
+                        }
+                        setUploadedPhotos((prev) => prev.filter((item) => item.key !== p.key));
+                      }}
+                      title="Remove photo"
                       className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/80 text-white hover:bg-rose-600"
                     >
                       <X className="w-3 h-3" />
@@ -437,7 +509,7 @@ export function AddVehicleModal({
               disabled={isSubmitting}
               className="px-6 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm disabled:opacity-50"
             >
-              {isSubmitting ? "Saving..." : "Add Vehicle"}
+              {isSubmitting ? "Saving..." : editingVehicle ? "Save Changes" : "Add Vehicle"}
             </button>
           </div>
         </form>

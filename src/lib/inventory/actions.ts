@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { VehicleFormSchema, generateVehicleSlug } from "@/lib/validations/vehicle";
-import { buildVehicleMediaKey, createPresignedUploadUrl } from "@/lib/storage/s3";
+import { BUCKET_NAME, buildVehicleMediaKey, createPresignedUploadUrl, s3Client } from "@/lib/storage/s3";
 import type { PublicationStatus, Availability } from "@/lib/types/inventory";
 
 export interface ActionResult<T = unknown> {
@@ -180,7 +181,68 @@ export async function createVehiclePhotoPresignAction(params: {
 }
 
 /**
- * Server Action: Update vehicle details and private financials
+ * Server Action: Load existing media and private financials for editing a vehicle
+ */
+export async function getVehicleEditDetailsAction(params: {
+  dealershipId: string;
+  vehicleId: string;
+}): Promise<
+  ActionResult<{
+    media: Array<{ id: string; key: string; previewUrl: string }>;
+    purchasePriceCents?: number | null;
+    reconditioningCostCents?: number | null;
+  }>
+> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized || !rbac.context) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
+  const baseDomain = (
+    process.env.R2_PUBLIC_DOMAIN ||
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+    "https://pub-63a8a4aa02e140bd903f7f2775c72a3f.r2.dev"
+  ).replace(/\/+$/, "");
+
+  const { data: mediaRows } = await supabase
+    .from("vehicle_media")
+    .select("id, storage_key, sort_order")
+    .eq("dealership_id", params.dealershipId)
+    .eq("vehicle_id", params.vehicleId)
+    .order("sort_order", { ascending: true });
+
+  const media = (mediaRows || []).map((m: { id: string; storage_key: string }) => ({
+    id: String(m.id),
+    key: String(m.storage_key),
+    previewUrl: String(m.storage_key).startsWith("http")
+      ? String(m.storage_key)
+      : `${baseDomain}/${m.storage_key}`,
+  }));
+
+  let purchasePriceCents: number | null | undefined;
+  let reconditioningCostCents: number | null | undefined;
+
+  if (["owner", "admin", "manager"].includes(rbac.context.role)) {
+    const { data: priv } = await supabase
+      .from("vehicle_private")
+      .select("purchase_price_cents, reconditioning_cost_cents")
+      .eq("dealership_id", params.dealershipId)
+      .eq("vehicle_id", params.vehicleId)
+      .maybeSingle();
+
+    purchasePriceCents = priv?.purchase_price_cents ?? null;
+    reconditioningCostCents = priv?.reconditioning_cost_cents ?? null;
+  }
+
+  return {
+    success: true,
+    data: { media, purchasePriceCents, reconditioningCostCents },
+  };
+}
+
+/**
+ * Server Action: Update vehicle details, private financials, and gallery media
  */
 export async function updateVehicleAction(
   vehicleId: string,
@@ -196,12 +258,13 @@ export async function updateVehicleAction(
 
   const data = parseResult.data;
   const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
-  if (!rbac.authorized) {
+  if (!rbac.authorized || !rbac.context) {
     return { success: false, error: rbac.error || "Unauthorized" };
   }
+  const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
   const supabase = createServiceRoleClient() || (await createClient());
 
-  const { error: vehicleError } = await supabase
+  const { data: updatedRow, error: vehicleError } = await supabase
     .from("vehicles")
     .update({
       branch_id: data.branchId,
@@ -223,35 +286,138 @@ export async function updateVehicleAction(
       imperfections: data.imperfections,
       public_description: data.publicDescription,
       statutory_warranty_class: data.statutoryWarrantyClass,
+      published_at: data.publicationStatus === "published" ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", vehicleId)
-    .eq("dealership_id", data.dealershipId);
+    .eq("dealership_id", data.dealershipId)
+    .select("slug")
+    .single();
 
   if (vehicleError) {
     return { success: false, error: vehicleError.message };
   }
 
   // Update private financials
-  const { error: privateError } = await supabase
-    .from("vehicle_private")
-    .upsert({
-      vehicle_id: vehicleId,
-      dealership_id: data.dealershipId,
-      purchase_price_cents: data.purchasePriceCents,
-      reconditioning_cost_cents: data.reconditioningCostCents,
-      other_costs_cents: data.otherCostsCents,
-      target_margin_cents: data.targetMarginCents,
-      internal_notes: data.internalNotes,
-      updated_at: new Date().toISOString(),
-    });
+  if (canWritePrivateFinancials) {
+    const { error: privateError } = await supabase
+      .from("vehicle_private")
+      .upsert({
+        vehicle_id: vehicleId,
+        dealership_id: data.dealershipId,
+        purchase_price_cents: data.purchasePriceCents,
+        reconditioning_cost_cents: data.reconditioningCostCents,
+        other_costs_cents: data.otherCostsCents,
+        target_margin_cents: data.targetMarginCents,
+        internal_notes: data.internalNotes,
+        updated_at: new Date().toISOString(),
+      });
 
-  if (privateError) {
-    console.error("Failed to update vehicle_private financials:", privateError);
+    if (privateError) {
+      console.error("Failed to update vehicle_private financials:", privateError);
+    }
   }
 
+  const rawObj = rawInput as { mediaKeys?: string[]; removedMediaIds?: string[] } | null;
+
+  // Remove deleted media rows (and best-effort delete from R2)
+  if (Array.isArray(rawObj?.removedMediaIds) && rawObj.removedMediaIds.length > 0) {
+    const { data: toDelete } = await supabase
+      .from("vehicle_media")
+      .select("id, storage_key")
+      .eq("dealership_id", data.dealershipId)
+      .eq("vehicle_id", vehicleId)
+      .in("id", rawObj.removedMediaIds);
+
+    await supabase
+      .from("vehicle_media")
+      .delete()
+      .eq("dealership_id", data.dealershipId)
+      .eq("vehicle_id", vehicleId)
+      .in("id", rawObj.removedMediaIds);
+
+    if (toDelete && process.env.R2_ACCESS_KEY_ID && !process.env.R2_ACCESS_KEY_ID.includes("mock")) {
+      await Promise.allSettled(
+        toDelete.map((m: { storage_key: string }) =>
+          s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: m.storage_key }))
+        )
+      );
+    }
+  }
+
+  // Attach any newly uploaded Cloudflare R2 media keys
+  if (Array.isArray(rawObj?.mediaKeys) && rawObj.mediaKeys.length > 0) {
+    const validKeys = rawObj.mediaKeys.filter((k) => typeof k === "string" && k.startsWith("dealerships/"));
+    if (validKeys.length > 0) {
+      const { data: existingMedia } = await supabase
+        .from("vehicle_media")
+        .select("sort_order")
+        .eq("vehicle_id", vehicleId)
+        .order("sort_order", { ascending: false })
+        .limit(1);
+
+      const startOrder = (existingMedia?.[0]?.sort_order ?? -1) + 1;
+      await supabase.from("vehicle_media").insert(
+        validKeys.map((storageKey, idx) => ({
+          dealership_id: data.dealershipId,
+          vehicle_id: vehicleId,
+          storage_key: storageKey,
+          sort_order: startOrder + idx,
+          is_public: true,
+        }))
+      );
+    }
+  }
+
+  revalidatePath("/admin/inventory");
   revalidatePath("/inventory");
+  revalidatePath("/storefront");
+  if (updatedRow?.slug) {
+    revalidatePath(`/vehicles/${updatedRow.slug}`);
+  }
   return { success: true, data: { id: vehicleId } };
+}
+
+/**
+ * Server Action: Delete a vehicle and its R2 media
+ */
+export async function deleteVehicleAction(params: {
+  dealershipId: string;
+  vehicleId: string;
+}): Promise<ActionResult> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
+  const { data: mediaRows } = await supabase
+    .from("vehicle_media")
+    .select("storage_key")
+    .eq("dealership_id", params.dealershipId)
+    .eq("vehicle_id", params.vehicleId);
+
+  const { error } = await supabase
+    .from("vehicles")
+    .delete()
+    .eq("id", params.vehicleId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  if (mediaRows && process.env.R2_ACCESS_KEY_ID && !process.env.R2_ACCESS_KEY_ID.includes("mock")) {
+    await Promise.allSettled(
+      mediaRows.map((m: { storage_key: string }) =>
+        s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: m.storage_key }))
+      )
+    );
+  }
+
+  revalidatePath("/admin/inventory");
+  revalidatePath("/storefront");
+  return { success: true };
 }
 
 /**
