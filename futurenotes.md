@@ -1,6 +1,6 @@
 # Future Notes & Strategic Backlog
 **Project:** Carfire Australia (Multi-Tenant Used-Car Dealership SaaS)  
-**Last Updated:** 1 December 2026
+**Last Updated:** 7 December 2026
 
 ---
 
@@ -79,5 +79,10 @@ During the upcoming strategy review, evaluate the following monetization options
    * `TWILIO_FROM_NUMBER` (Australian `+61` mobile/sender number)
 3. **Production Admin Auth Enforcement:**
    * Set `ENFORCE_ADMIN_AUTH=true` in Vercel when switching from public demo mode to private per-dealer logins.
+4. **Already Configured in `.env.local` (Sync to Vercel When Ready for Full Prod):**
+   * **Cloudflare Turnstile (Bot Protection):** `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
+   * **Upstash Redis (Distributed Rate Limiting):** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `RATE_LIMIT_HMAC_SECRET`
+   * **Brevo (Transactional Email):** `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`
+   * *(Note: Keep actual secret values in `.env.local` / Vercel Dashboard only — never commit raw keys to git.)*
 
 
