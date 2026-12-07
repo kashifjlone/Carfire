@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Shield,
   ChevronRight,
+  Palette,
 } from "lucide-react";
 
 export default async function AdminLayout({
@@ -127,6 +128,14 @@ export default async function AdminLayout({
           >
             <Globe className="w-4 h-4 text-cyan-400" />
             <span>Domains & DNS</span>
+          </Link>
+
+          <Link
+            href="/admin/settings"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
+          >
+            <Palette className="w-4 h-4 text-pink-400" />
+            <span>Storefront Branding</span>
           </Link>
 
           <Link

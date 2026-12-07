@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontCatalogByHost } from "@/lib/supabase/queries";
+import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
@@ -43,15 +44,22 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
     p_offset: 0,
   });
 
-  const liveCatalog =
-    (Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
-      ? (rpcVehiclesData as PublicVehicleSummary[])
-      : null) ||
-    (await fetchStorefrontCatalogByHost(host, {
-      body: query.body,
-      transmission: query.transmission,
-      sort: query.sort,
-    }));
+  const [liveCatalog, branding] = await Promise.all([
+    Promise.resolve(
+      Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
+        ? (rpcVehiclesData as PublicVehicleSummary[])
+        : null
+    ).then(
+      (rpc) =>
+        rpc ||
+        fetchStorefrontCatalogByHost(host, {
+          body: query.body,
+          transmission: query.transmission,
+          sort: query.sort,
+        })
+    ),
+    fetchStorefrontBrandingByHost(host),
+  ]);
 
   const r2PublicDomain =
     process.env.R2_PUBLIC_DOMAIN ||
@@ -116,13 +124,17 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         phone={config.phone}
         licenceNumber={licence?.number}
         state={licence?.jurisdiction}
+        primaryColor={branding.primaryColor}
+        accentColor={branding.accentColor}
+        logoUrl={branding.logoUrl}
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight">Our Quality Used Vehicles</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Browse our wide selection of certified used cars with clear titles and statutory guarantees.
+          <h1 className="text-3xl font-extrabold tracking-tight">{branding.heroHeadline}</h1>
+          <p className="text-sm text-slate-500 mt-1">{branding.heroSubheadline}</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mt-2">
+            Hours: {branding.openingHours}
           </p>
         </div>
 
