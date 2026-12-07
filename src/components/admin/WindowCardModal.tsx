@@ -15,6 +15,7 @@ import {
 import type { Vehicle } from "@/lib/types/inventory";
 import type { AustralianState } from "@/lib/types/compliance";
 import { buildWindowCardData, generateQrCodeSvg } from "@/lib/compliance/window-card";
+import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
 import { formatAud, formatKm } from "@/lib/utils";
 
 interface WindowCardModalProps {
@@ -269,6 +270,10 @@ export function WindowCardModal({ vehicle, isOpen, onClose }: WindowCardModalPro
               className="w-28 h-28 bg-white p-1.5 rounded-xl border border-slate-200 shrink-0 flex items-center justify-center"
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
+          </div>
+
+          <div className="text-center pt-1">
+            <PoweredByCarfire />
           </div>
         </div>
       </div>
