@@ -2,6 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 import {
   Car,
   Clock,
@@ -24,6 +26,20 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const ctx = await getAuthenticatedTenantContext();
+  let newLeadsCount = 0;
+
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    const { count } = await admin
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("dealership_id", ctx.dealershipId)
+      .eq("stage", "new");
+
+    if (typeof count === "number") {
+      newLeadsCount = count;
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col md:flex-row text-slate-900 dark:text-slate-100">
@@ -77,7 +93,8 @@ export default async function AdminLayout({
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
           >
             <Users className="w-4 h-4 text-indigo-400" />
-            <span>Leads & CRM</span>
+            <span>Leads &amp; CRM</span>
+            <NewLeadBadge initialCount={newLeadsCount} />
           </Link>
 
           <Link

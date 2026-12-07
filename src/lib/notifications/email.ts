@@ -6,15 +6,14 @@ export interface EmailDispatchResult {
 }
 
 /**
- * Dispatches transactional lead notification emails via Brevo v3 API.
+ * Shared Brevo v3 transactional email dispatcher.
  * Falls back to sandbox mode when BREVO_API_KEY is not configured.
  */
-export async function sendLeadNotificationEmail(params: {
+export async function sendTransactionalEmail(params: {
   toEmail: string;
-  dealerName: string;
-  buyerName: string;
-  vehicleTitle: string;
-  message: string;
+  toName: string;
+  subject: string;
+  textContent: string;
 }): Promise<EmailDispatchResult> {
   const brevoKey = process.env.BREVO_API_KEY;
   if (!brevoKey || brevoKey.includes("mock") || brevoKey.includes("your_")) {
@@ -37,9 +36,9 @@ export async function sendLeadNotificationEmail(params: {
           name: "Carfire Australia",
           email: process.env.BREVO_SENDER_EMAIL || "leads@carfire.com.au",
         },
-        to: [{ email: params.toEmail, name: params.dealerName }],
-        subject: `New Buyer Enquiry: ${params.vehicleTitle} (${params.buyerName})`,
-        textContent: `Buyer: ${params.buyerName}\nVehicle: ${params.vehicleTitle}\n\n${params.message}`,
+        to: [{ email: params.toEmail, name: params.toName }],
+        subject: params.subject,
+        textContent: params.textContent,
       }),
     });
 
@@ -56,4 +55,22 @@ export async function sendLeadNotificationEmail(params: {
       error: err instanceof Error ? err.message : "Brevo dispatch failed",
     };
   }
+}
+
+/**
+ * Dispatches transactional lead notification emails via Brevo v3 API.
+ */
+export async function sendLeadNotificationEmail(params: {
+  toEmail: string;
+  dealerName: string;
+  buyerName: string;
+  vehicleTitle: string;
+  message: string;
+}): Promise<EmailDispatchResult> {
+  return sendTransactionalEmail({
+    toEmail: params.toEmail,
+    toName: params.dealerName,
+    subject: `New Buyer Enquiry: ${params.vehicleTitle} (${params.buyerName})`,
+    textContent: `Buyer: ${params.buyerName}\nVehicle: ${params.vehicleTitle}\n\n${params.message}`,
+  });
 }
