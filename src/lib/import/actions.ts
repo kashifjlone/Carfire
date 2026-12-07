@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { generateVehicleSlug } from "@/lib/validations/vehicle";
+import { assertCanPublishVehicles } from "@/lib/billing/entitlements";
 import { rehostExternalPhoto } from "./photo-worker";
 import type { ParsedCsvRow } from "./csv-parser";
 
@@ -48,6 +49,19 @@ export async function commitCsvImportAction(params: {
       success: true,
       importedCount: params.rows.length,
       persistedToDb: false,
+    };
+  }
+
+  const quota = await assertCanPublishVehicles({
+    dealershipId: params.dealershipId,
+    incomingAdditionalPublished: params.rows.length,
+  });
+  if (!quota.allowed) {
+    return {
+      success: false,
+      importedCount: 0,
+      persistedToDb: false,
+      error: quota.error || "Published vehicle plan limit reached.",
     };
   }
 

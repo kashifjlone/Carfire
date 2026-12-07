@@ -38,10 +38,12 @@ export async function POST(request: NextRequest) {
         }
 
         if (nextStatus) {
-          await admin
-            .from("dealerships")
-            .update({ subscription_status: nextStatus })
-            .eq("id", dealershipId);
+          const planId = event.data?.object?.metadata?.plan_id;
+          const updates: Record<string, unknown> = { subscription_status: nextStatus };
+          if (planId && ["plan_starter", "plan_growth", "plan_scale"].includes(planId)) {
+            updates.plan_id = planId;
+          }
+          await admin.from("dealerships").update(updates).eq("id", dealershipId);
         }
       }
     }

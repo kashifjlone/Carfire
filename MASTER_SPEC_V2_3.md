@@ -771,6 +771,11 @@ PHASE 4: Scale & Expansion (Post-Launch)
 | **ADR-36** | Explicit public form pipeline (Zod, honeypot, Turnstile, Upstash, dedupe) | ✅ Decided | Multi-layer defence against spam and bot submissions. |
 | **ADR-37** | Apex / www canonical permanent redirect enforcement (308) | ✅ Decided | Prevents SEO duplication and ensures consistent SSL certificate binding. |
 | **ADR-38** | Active dealership validated in DAL session; UI switcher hidden for single-org | ✅ Decided | High security isolation in backend; clean, distraction-free UX in frontend. |
+| **ADR-39** | Server-enforced plan limits (`plan_id`, `maxVehicles`) & explicit tenant feature flags | ✅ Decided | Prevents free/starter tiers from exceeding published vehicle quotas or gated modules. |
+| **ADR-40** | Platform Super-Admin Console with audited read-only "View as Dealer" | ✅ Decided | Enables multi-tenant support, trial extensions, and manual billing flags without mutating dealer data. |
+| **ADR-41** | Bounded Storefront Branding (logo, hex color, hero, hours; zero raw HTML/CSS) | ✅ Decided | Allows dealer brand differentiation without XSS or layout-breaking custom code risks. |
+| **ADR-42** | Yard Overheads, Salesperson Commissions & Deal Price/Warranty Snapshots | ✅ Decided | Gives dealers true net profit visibility and immutable ACL s 48 dispute evidence. |
+| **ADR-43** | Programmatic City & Storefront Make/Model SEO + QR Buyer Passport | ✅ Decided | Drives organic dealer acquisition and buyer trust via live PPSR/ACL window-card links. |
 
 ---
 

@@ -7,6 +7,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { VehicleFormSchema, generateVehicleSlug } from "@/lib/validations/vehicle";
 import { BUCKET_NAME, buildVehicleMediaKey, createPresignedUploadUrl, s3Client } from "@/lib/storage/s3";
+import { assertCanPublishVehicles } from "@/lib/billing/entitlements";
 import type { PublicationStatus, Availability } from "@/lib/types/inventory";
 
 export interface ActionResult<T = unknown> {
@@ -33,6 +34,16 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
     return { success: false, error: rbac.error || "Unauthorized" };
   }
   const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
+
+  if (data.publicationStatus === "published") {
+    const quota = await assertCanPublishVehicles({
+      dealershipId: data.dealershipId,
+      incomingAdditionalPublished: 1,
+    });
+    if (!quota.allowed) {
+      return { success: false, error: quota.error || "Published vehicle plan limit reached." };
+    }
+  }
 
   const slug = generateVehicleSlug({
     year: data.year,
@@ -264,6 +275,25 @@ export async function updateVehicleAction(
   const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
   const supabase = createServiceRoleClient() || (await createClient());
 
+  if (data.publicationStatus === "published") {
+    const { data: currentRow } = await supabase
+      .from("vehicles")
+      .select("publication_status")
+      .eq("id", vehicleId)
+      .eq("dealership_id", data.dealershipId)
+      .maybeSingle();
+
+    if (currentRow && currentRow.publication_status !== "published") {
+      const quota = await assertCanPublishVehicles({
+        dealershipId: data.dealershipId,
+        incomingAdditionalPublished: 1,
+      });
+      if (!quota.allowed) {
+        return { success: false, error: quota.error || "Published vehicle plan limit reached." };
+      }
+    }
+  }
+
   const { data: updatedRow, error: vehicleError } = await supabase
     .from("vehicles")
     .update({
@@ -481,6 +511,25 @@ export async function setVehiclePublicationStatusAction({
     return { success: false, error: rbac.error || "Unauthorized" };
   }
   const supabase = createServiceRoleClient() || (await createClient());
+
+  if (status === "published") {
+    const { data: currentRow } = await supabase
+      .from("vehicles")
+      .select("publication_status")
+      .eq("id", vehicleId)
+      .eq("dealership_id", dealershipId)
+      .maybeSingle();
+
+    if (currentRow && currentRow.publication_status !== "published") {
+      const quota = await assertCanPublishVehicles({
+        dealershipId,
+        incomingAdditionalPublished: 1,
+      });
+      if (!quota.allowed) {
+        return { success: false, error: quota.error || "Published vehicle plan limit reached." };
+      }
+    }
+  }
 
   const { error } = await supabase
     .from("vehicles")

@@ -1,7 +1,7 @@
 import React from "react";
 import { SAAS_PLANS } from "@/lib/billing/stripe";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
-import { fetchTenantVehicles } from "@/lib/supabase/queries";
+import { getDealershipEntitlements } from "@/lib/billing/entitlements";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { BillingClient } from "@/components/admin/BillingClient";
 
@@ -9,24 +9,21 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminBillingPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const { vehicles } = await fetchTenantVehicles(ctx.dealershipId);
-  const currentPlan = SAAS_PLANS[0];
-  const currentVehicleCount = vehicles.filter((v) => v.publication_status === "published").length;
+  const entitlements = await getDealershipEntitlements(ctx.dealershipId);
+  const currentPlan = SAAS_PLANS.find((p) => p.id === entitlements.planId) || SAAS_PLANS[0];
+  const currentVehicleCount = entitlements.publishedVehiclesCount;
 
-  let subscriptionStatus = "trialing";
+  const subscriptionStatus = entitlements.subscriptionStatus;
   let dealershipAbn = "12 345 678 901";
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
     const { data: dealer } = await admin
       .from("dealerships")
-      .select("subscription_status, abn")
+      .select("abn")
       .eq("id", ctx.dealershipId)
       .maybeSingle();
 
-    if (dealer?.subscription_status) {
-      subscriptionStatus = dealer.subscription_status;
-    }
     if (dealer?.abn) {
       dealershipAbn = dealer.abn;
     }
