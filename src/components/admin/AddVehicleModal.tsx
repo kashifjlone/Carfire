@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2 } from "lucide-react";
-import { createVehicleAction, createVehiclePhotoPresignAction } from "@/lib/inventory/actions";
+import { createVehicleAction } from "@/lib/inventory/actions";
 import type { BodyType, Transmission, FuelType, PublicationStatus } from "@/lib/types/inventory";
 
 interface AddVehicleModalProps {
@@ -52,29 +52,26 @@ export function AddVehicleModal({
     setError(null);
 
     for (const file of Array.from(files).slice(0, 6 - uploadedPhotos.length)) {
-      const presign = await createVehiclePhotoPresignAction({
-        dealershipId,
-        draftVehicleKey,
-        contentType: file.type,
-        sizeBytes: file.size,
-      });
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("dealershipId", dealershipId);
+      formData.append("draftVehicleKey", draftVehicleKey);
 
-      if (!presign.success || !presign.key) {
-        setError(presign.error || "Failed to prepare photo upload");
+      let uploadRes: { success: boolean; key?: string; publicUrl?: string; error?: string };
+      try {
+        const res = await fetch("/api/upload/vehicle-photo", {
+          method: "POST",
+          body: formData,
+        });
+        uploadRes = (await res.json()) as { success: boolean; key?: string; publicUrl?: string; error?: string };
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Network error while uploading photo");
         continue;
       }
 
-      if (presign.isLiveStorage && presign.uploadUrl) {
-        try {
-          await fetch(presign.uploadUrl, {
-            method: "PUT",
-            headers: { "Content-Type": file.type },
-            body: file,
-            signal: AbortSignal.timeout(5000),
-          });
-        } catch {
-          // Non-blocking if R2 CORS/network unavailable
-        }
+      if (!uploadRes.success || !uploadRes.key) {
+        setError(uploadRes.error || "Failed to upload photo to R2 storage");
+        continue;
       }
 
       const previewUrl = await new Promise<string>((resolve) => {
@@ -84,7 +81,7 @@ export function AddVehicleModal({
         reader.readAsDataURL(file);
       });
 
-      setUploadedPhotos((prev) => [...prev, { key: presign.key!, previewUrl }]);
+      setUploadedPhotos((prev) => [...prev, { key: uploadRes.key!, previewUrl: previewUrl || uploadRes.publicUrl || "" }]);
     }
 
     setIsUploadingPhoto(false);

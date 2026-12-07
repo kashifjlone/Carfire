@@ -125,6 +125,7 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
 
   revalidatePath("/admin/inventory");
   revalidatePath("/inventory");
+  revalidatePath("/storefront");
   revalidatePath(`/vehicles/${slug}`);
 
   return {
