@@ -31,11 +31,11 @@ export default function MarketingLandingPage() {
   const faqs = [
     {
       q: "Can I import my existing car stock from EasyCars, Virtual Yard, or Excel?",
-      a: "Yes, 100%. YardFlow includes an intelligent CSV Stock & Photo Migration Engine. You can export your inventory CSV from your current software and drop it into YardFlow. It automatically maps fields (VIN, Make, Model, Price, Odometer, Rego) and securely re-hosts all vehicle photos to your lot in minutes.",
+      a: "Yes, 100%. Carfire includes an intelligent CSV Stock & Photo Migration Engine. You can export your inventory CSV from your current software and drop it into Carfire. It automatically maps fields (VIN, Make, Model, Price, Odometer, Rego) and securely re-hosts all vehicle photos to your lot in minutes.",
     },
     {
       q: "How does the ACL s 48 Single Drive-Away Price compliance work?",
-      a: "Australian Consumer Law section 48 strictly prohibits displaying an excluded or component price (such as EGC) more prominently than the single total drive-away price. YardFlow's inventory engine automatically validates and prominently formats the total drive-away price across all hero headers, vehicle cards, and feeds, keeping your yard protected from ACCC and Fair Trading penalties.",
+      a: "Australian Consumer Law section 48 strictly prohibits displaying an excluded or component price (such as EGC) more prominently than the single total drive-away price. Carfire's inventory engine automatically validates and prominently formats the total drive-away price across all hero headers, vehicle cards, and feeds, keeping your yard protected from ACCC and Fair Trading penalties.",
     },
     {
       q: "Can we use our own custom .com.au domain?",
@@ -78,7 +78,7 @@ export default function MarketingLandingPage() {
             </h1>
 
             <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-3xl mx-auto mb-10 leading-relaxed">
-              The modern Australian dealership platform. Ultra-fast Next.js vehicle storefronts, 
+              The modern Australian dealership platform. Ultra-fast Next.js vehicle storefronts,
               <strong> 100% ACL Single-Price compliance</strong>, instant WhatsApp buyer leads, and automated Facebook AIA catalog feeds.
             </p>
 
@@ -186,7 +186,7 @@ export default function MarketingLandingPage() {
                 </div>
                 <h4 className="text-xl font-bold mb-3">Next.js Ultra-Fast Storefronts</h4>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
-                  Most dealer sites take 5–8 seconds to load on mobile. YardFlow loads in under 700 milliseconds, boosting Google SEO rankings and stopping buyers from bouncing back to Carsales.
+                  Most dealer sites take 5–8 seconds to load on mobile. Carfire loads in under 700 milliseconds, boosting Google SEO rankings and stopping buyers from bouncing back to Carsales.
                 </p>
               </div>
               <ul className="space-y-2 text-xs font-semibold text-slate-700 dark:text-slate-300 pt-4 border-t border-slate-100 dark:border-slate-800">
@@ -257,7 +257,7 @@ export default function MarketingLandingPage() {
                 The Independent Dealer Advantage
               </h2>
               <h3 className="text-3xl sm:text-4xl font-black tracking-tight">
-                Why dealers are switching to YardFlow
+                Why dealers are switching to Carfire
               </h3>
             </div>
 
@@ -267,7 +267,7 @@ export default function MarketingLandingPage() {
                   <tr className="border-b border-slate-200 dark:border-slate-800">
                     <th className="py-4 px-6 font-bold text-slate-500">Feature / Capability</th>
                     <th className="py-4 px-6 font-black text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 rounded-t-2xl">
-                      YardFlow Australia
+                      Carfire Australia
                     </th>
                     <th className="py-4 px-6 font-semibold text-slate-600 dark:text-slate-300">EasyCars / Virtual Yard</th>
                     <th className="py-4 px-6 font-semibold text-slate-600 dark:text-slate-300">Generic WordPress Agency</th>
@@ -354,11 +354,10 @@ export default function MarketingLandingPage() {
               return (
                 <div
                   key={plan.id}
-                  className={`rounded-3xl p-8 border flex flex-col justify-between transition relative ${
-                    isPopular
+                  className={`rounded-3xl p-8 border flex flex-col justify-between transition relative ${isPopular
                       ? "bg-white dark:bg-slate-900 border-blue-600 shadow-xl ring-2 ring-blue-600/30"
                       : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm"
-                  }`}
+                    }`}
                 >
                   {isPopular && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-xs font-black px-4 py-1 rounded-full uppercase tracking-wider shadow-md">
@@ -389,11 +388,10 @@ export default function MarketingLandingPage() {
 
                   <button
                     onClick={() => handleOpenTrial(plan.name)}
-                    className={`w-full py-3 rounded-xl font-bold text-sm transition shadow-md flex items-center justify-center gap-2 ${
-                      isPopular
+                    className={`w-full py-3 rounded-xl font-bold text-sm transition shadow-md flex items-center justify-center gap-2 ${isPopular
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : "bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700"
-                    }`}
+                      }`}
                   >
                     <span>Start 14-Day Free Trial</span>
                     <ArrowRight className="w-4 h-4" />
@@ -426,9 +424,8 @@ export default function MarketingLandingPage() {
                   >
                     <span>{faq.q}</span>
                     <ChevronDown
-                      className={`w-4 h-4 text-slate-400 transition-transform ${
-                        openFaq === idx ? "rotate-180 text-blue-600" : ""
-                      }`}
+                      className={`w-4 h-4 text-slate-400 transition-transform ${openFaq === idx ? "rotate-180 text-blue-600" : ""
+                        }`}
                     />
                   </button>
 
@@ -478,7 +475,7 @@ export default function MarketingLandingPage() {
               <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
                 <Car className="w-4 h-4" />
               </div>
-              <span>YardFlow Australia</span>
+              <span>Carfire Australia</span>
             </div>
 
             <div className="flex flex-wrap gap-6 text-slate-400 text-xs">
@@ -496,7 +493,7 @@ export default function MarketingLandingPage() {
                 Australian Consumer Law (ACL s 48) Compliance Notice:
               </p>
               <p>
-                All pricing displayed on dealer storefronts hosted by YardFlow adheres strictly to the ACL Single Price rule. The prominent headline figure represents the total drive-away price inclusive of statutory charges. Finance repayment figures calculated via platform widgets are indicative estimates only and do not constitute an offer of credit under the National Consumer Credit Protection Act 2009.
+                All pricing displayed on dealer storefronts hosted by Carfire adheres strictly to the ACL Single Price rule. The prominent headline figure represents the total drive-away price inclusive of statutory charges. Finance repayment figures calculated via platform widgets are indicative estimates only and do not constitute an offer of credit under the National Consumer Credit Protection Act 2009.
               </p>
             </div>
 
@@ -505,13 +502,13 @@ export default function MarketingLandingPage() {
                 Entity & Data Sovereignty:
               </p>
               <p>
-                YardFlow is operated by an Australian Proprietary Company (Pty Ltd) registered with ASIC (ABN: 12 345 678 901). Infrastructure, media storage (Cloudflare R2 Sydney), and database clusters (Supabase Postgres) reside within Australian data centres complying with the Australian Privacy Principles (APP 8).
+                Carfire is operated by an Australian Proprietary Company (Pty Ltd) registered with ASIC (ABN: 12 345 678 901). Infrastructure, media storage (Cloudflare R2 Sydney), and database clusters (Supabase Postgres) reside within Australian data centres complying with the Australian Privacy Principles (APP 8).
               </p>
             </div>
           </div>
 
           <div className="pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] text-slate-600">
-            <div>© {new Date().getFullYear()} YardFlow Australia Pty Ltd. All rights reserved.</div>
+            <div>© {new Date().getFullYear()} Carfire Australia Pty Ltd. All rights reserved.</div>
             <div className="flex gap-4">
               <span>Privacy Policy</span>
               <span>Terms of Service</span>

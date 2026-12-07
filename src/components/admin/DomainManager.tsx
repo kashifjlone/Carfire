@@ -143,11 +143,10 @@ export function DomainManager({ initialDomains, dealershipId }: DomainManagerPro
         {domains.map((dom) => (
           <div
             key={dom.id}
-            className={`bg-white dark:bg-slate-900 border rounded-3xl p-6 shadow-sm transition ${
-              dom.is_primary
-                ? "border-blue-600 ring-1 ring-blue-600/30"
-                : "border-slate-200 dark:border-slate-800"
-            }`}
+            className={`bg-white dark:bg-slate-900 border rounded-3xl p-6 shadow-sm transition ${dom.is_primary
+              ? "border-blue-600 ring-1 ring-blue-600/30"
+              : "border-slate-200 dark:border-slate-800"
+              }`}
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-start sm:items-center gap-3">
@@ -164,16 +163,14 @@ export function DomainManager({ initialDomains, dealershipId }: DomainManagerPro
                   )}
 
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                      dom.status === "active"
-                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                        : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
-                    }`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${dom.status === "active"
+                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                      }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        dom.status === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-                      }`}
+                      className={`w-1.5 h-1.5 rounded-full ${dom.status === "active" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                        }`}
                     />
                     <span className="capitalize">{dom.status.replace("_", " ")}</span>
                   </span>
@@ -246,12 +243,12 @@ export function DomainManager({ initialDomains, dealershipId }: DomainManagerPro
                       Name: <strong>@</strong> or <strong>{dom.hostname}</strong>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300">
-                      Target: <strong>cname.yardflow.com.au</strong>
+                      Target: <strong>cname.vercel-dns.com</strong>
                     </div>
                   </div>
 
                   <button
-                    onClick={() => copyToClipboard("cname.yardflow.com.au", `cname-${dom.id}`)}
+                    onClick={() => copyToClipboard("cname.vercel-dns.com", `cname-${dom.id}`)}
                     className="mt-2.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 self-start"
                   >
                     {copiedToken === `cname-${dom.id}` ? (
@@ -276,7 +273,7 @@ export function DomainManager({ initialDomains, dealershipId }: DomainManagerPro
                       <span className="text-[10px] text-slate-400">Verifies lot ownership</span>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300 truncate">
-                      Name: <strong>_yardflow-challenge</strong>
+                      Name: <strong>_carfire-verify</strong>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-300 truncate">
                       Value: <strong>{dom.verification_token}</strong>

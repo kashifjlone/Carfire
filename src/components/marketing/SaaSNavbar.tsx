@@ -20,7 +20,7 @@ export function SaaSNavbar({ onOpenTrial }: SaaSNavbarProps) {
             <Car className="w-5 h-5" />
           </div>
           <div className="flex flex-col">
-            <span className="leading-tight">YardFlow</span>
+            <span className="leading-tight">Carfire</span>
             <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 tracking-wider uppercase">Australia</span>
           </div>
         </Link>
