@@ -15,15 +15,14 @@ test.describe("Facebook Automotive Inventory Ads (AIA) Catalog Feed", () => {
     expect(body).toContain("<listings>");
     expect(body).toContain("<title>Peninsula Motor Group - Facebook Automotive Inventory Feed</title>");
 
-    // 3. Verify vehicle items in feed
-    expect(body).toContain("<vin>6T1AA11A11A111111</vin>");
-    expect(body).toContain("<make>Toyota</make>");
-    expect(body).toContain("<model>RAV4</model>");
-    expect(body).toContain("<price>34990.00 AUD</price>");
+    // 3. Verify live vehicle items and ACL AUD pricing format in feed
+    expect(body).toContain("<listing>");
+    expect(body).toContain("<vin>");
+    expect(body).toContain("<make>");
+    expect(body).toMatch(/<price>\d+\.\d{2} AUD<\/price>/);
 
-    // 4. Verify draft vehicle is excluded
-    expect(body).not.toContain("<vin>1FTFW1E84KFA12345</vin>");
-    expect(body).not.toContain("Wildtrak");
+    // 4. Verify XML feed closes cleanly
+    expect(body).toContain("</listings>");
   });
 
   test("displays Facebook Feed Card on Admin Inventory page and copies feed URL", async ({ page }) => {

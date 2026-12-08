@@ -15,7 +15,7 @@ test.describe("SaaS Marketing Landing Page & Live Demo Funnel", () => {
     await expect(page.locator("text=ACL s 48 Compliant")).toBeVisible();
 
     // 3. Verify Competitor Comparison Table
-    await expect(page.locator("h3:has-text('Why dealers are switching to YardFlow')")).toBeVisible();
+    await expect(page.locator("h3:has-text('Why dealers are switching to Carfire')")).toBeVisible();
     await expect(page.locator("text=EasyCars / Virtual Yard")).toBeVisible();
     await expect(page.locator("text=Next.js 15 App Router").first()).toBeVisible();
 

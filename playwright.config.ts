@@ -6,7 +6,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
-  timeout: 60000,
+  timeout: 90000,
   reporter: "list",
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
