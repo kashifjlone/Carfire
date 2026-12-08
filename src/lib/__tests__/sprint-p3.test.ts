@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { evaluateTenantRbac } from "@/lib/auth/rbac";
 import sitemap from "@/app/sitemap";
 
@@ -7,7 +7,7 @@ describe("Sprint P3: RBAC DAL Guards & Dynamic Sitemap", () => {
     userId: "user-sales-1",
     dealershipId: "11111111-1111-1111-1111-111111111111",
     branchId: "22222222-2222-2222-2222-222222222222",
-    dealershipName: "Peninsula Motor Group",
+    dealershipName: "Southern Auto Group",
     role: "sales" as const,
     isAuthenticated: true,
     source: "supabase" as const,

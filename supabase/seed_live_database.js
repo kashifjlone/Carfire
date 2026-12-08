@@ -1,4 +1,4 @@
-// Seed script to populate live Supabase database with initial tenant & vehicle catalog
+﻿// Seed script to populate live Supabase database with initial tenant & vehicle catalog
 const fs = require("fs");
 const path = require("path");
 
@@ -26,8 +26,8 @@ async function runSeed() {
 
   const dealership = {
     id: dealershipId,
-    name: "Peninsula Motor Group",
-    legal_entity_name: "Peninsula Motor Group Pty Ltd",
+    name: "Southern Auto Group",
+    legal_entity_name: "Southern Auto Group Pty Ltd",
     abn: "12345678901",
     slug: "peninsula-motors",
     subscription_status: "active",

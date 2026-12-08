@@ -1,4 +1,4 @@
-import type { PpsrCertificate, PpsrStatus, NevdisStatus, PpsrSecurityInterest } from "@/lib/types/ppsr";
+﻿import type { PpsrCertificate, PpsrStatus, NevdisStatus, PpsrSecurityInterest } from "@/lib/types/ppsr";
 
 /**
  * Validates Australian 17-character VIN according to ISO 3779 / ADR 61/02
@@ -23,7 +23,7 @@ export function performPpsrAndNevdisSearch(params: {
   dealerName?: string;
   forceEncumbrance?: boolean;
 }): PpsrCertificate {
-  const { vin, make, model, year, dealerName = "Peninsula Motor Group (MD #089123)", forceEncumbrance = false } = params;
+  const { vin, make, model, year, dealerName = "Southern Auto Group (MD #089123)", forceEncumbrance = false } = params;
 
   const cleanedVin = vin.trim().toUpperCase();
   if (!isValidAustralianVin(cleanedVin)) {

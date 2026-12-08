@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { X, Printer, ShieldCheck, FileCheck, AlertTriangle } from "lucide-react";
@@ -84,7 +84,7 @@ export function StatutoryFormModal({ entry, isOpen, onClose }: StatutoryFormModa
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl">
             <div>
               <div className="text-[10px] text-slate-500 uppercase font-bold">Licensed Dealer</div>
-              <div className="font-bold">Peninsula Motor Group Pty Ltd</div>
+              <div className="font-bold">Southern Auto Group Pty Ltd</div>
             </div>
             <div>
               <div className="text-[10px] text-slate-500 uppercase font-bold">Motor Dealer Licence #</div>

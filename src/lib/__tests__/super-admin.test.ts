@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { isPlatformAdminEmail, parseSupportViewCookie } from "@/lib/super-admin/auth";
 import { evaluateTenantRbac } from "@/lib/auth/rbac";
 
@@ -16,7 +16,7 @@ describe("Super Admin Console & Read-Only Support View-As (ADR-40)", () => {
     const valid = parseSupportViewCookie(
       JSON.stringify({
         dealershipId: "11111111-1111-1111-1111-111111111111",
-        dealershipName: "Peninsula Motor Group",
+        dealershipName: "Southern Auto Group",
         expiresAt: now + 60_000,
       }),
       now
@@ -26,7 +26,7 @@ describe("Super Admin Console & Read-Only Support View-As (ADR-40)", () => {
     const expired = parseSupportViewCookie(
       JSON.stringify({
         dealershipId: "11111111-1111-1111-1111-111111111111",
-        dealershipName: "Peninsula Motor Group",
+        dealershipName: "Southern Auto Group",
         expiresAt: now - 1,
       }),
       now
@@ -41,7 +41,7 @@ describe("Super Admin Console & Read-Only Support View-As (ADR-40)", () => {
         userId: "super-admin-support-view",
         dealershipId: "11111111-1111-1111-1111-111111111111",
         branchId: "22222222-2222-2222-2222-222222222222",
-        dealershipName: "Peninsula Motor Group",
+        dealershipName: "Southern Auto Group",
         role: "owner",
         isAuthenticated: true,
         isSupportView: true,

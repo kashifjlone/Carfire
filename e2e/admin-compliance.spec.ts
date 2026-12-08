@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 
 test.describe("Dealer Admin: Statutory Compliance & Electronic Dealings Book", () => {
   test("loads compliance dashboard with KPIs and dealings register", async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe("Dealer Admin: Statutory Compliance & Electronic Dealings Book", (
     // 1. Modal appears with NSW Form 1 by default
     await expect(page.locator("h3:has-text('Statutory Motor Dealer Buyer Notice')")).toBeVisible();
     await expect(page.locator("text=NSW Fair Trading • Form 1 Notice to Buyer")).toBeVisible();
-    await expect(page.locator("text=Peninsula Motor Group Pty Ltd")).toBeVisible();
+    await expect(page.locator("text=Southern Auto Group Pty Ltd")).toBeVisible();
     await expect(page.locator("text=NSW MD #089123").first()).toBeVisible();
 
     // 2. Statutory Warranty calculation for 2021 model (age < 10, km < 160k)

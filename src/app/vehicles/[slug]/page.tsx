@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -35,7 +35,7 @@ async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDet
   // 1. Fetch storefront config (name, phone, licences)
   const { data: configData } = await supabase.rpc("public_storefront_config", { p_host: host });
   const config = configData || {
-    name: "Peninsula Motor Group",
+    name: "Southern Auto Group",
     phone: "02 9999 8888",
     whatsapp_number: "+61412345678",
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],

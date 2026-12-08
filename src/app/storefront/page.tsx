@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+﻿import React, { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +30,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
   // 1. Fetch storefront config
   const { data: configData } = await supabase.rpc("public_storefront_config", { p_host: host });
   const config = configData || {
-    name: "Peninsula Motor Group",
+    name: "Southern Auto Group",
     phone: "02 9999 8888",
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],
   };

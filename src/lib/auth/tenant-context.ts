@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+﻿import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getActiveSupportView } from "@/lib/super-admin/auth";
 import type { StaffRole } from "@/lib/types/team";
@@ -18,7 +18,7 @@ const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
   userId: "demo-owner",
   dealershipId: "11111111-1111-1111-1111-111111111111",
   branchId: "22222222-2222-2222-2222-222222222222",
-  dealershipName: "Peninsula Motor Group",
+  dealershipName: "Southern Auto Group",
   role: "owner",
   isAuthenticated: false,
   source: "demo",

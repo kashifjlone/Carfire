@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -59,7 +59,7 @@ export async function fetchSuperAdminDealerships(): Promise<SuperAdminDealership
     return [
       {
         id: "11111111-1111-1111-1111-111111111111",
-        name: "Peninsula Motor Group",
+        name: "Southern Auto Group",
         slug: "peninsula-motor-group",
         abn: "12345678901",
         email: "dealer@peninsulamotors.com.au",

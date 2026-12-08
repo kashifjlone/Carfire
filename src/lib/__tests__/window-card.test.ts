@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { buildVehicleVdpUrl, buildWindowCardData, generateQrCodeSvg } from "@/lib/compliance/window-card";
 
 describe("Windscreen Window Card & QR Generator (CMP-07)", () => {
@@ -22,7 +22,7 @@ describe("Windscreen Window Card & QR Generator (CMP-07)", () => {
     const data = buildWindowCardData(
       sampleVehicle,
       {
-        dealershipName: "Peninsula Motor Group Pty Ltd",
+        dealershipName: "Southern Auto Group Pty Ltd",
         licenceNumber: "089123",
         phone: "(02) 9876 5432",
         address: "184 Parramatta Rd, Auburn NSW",

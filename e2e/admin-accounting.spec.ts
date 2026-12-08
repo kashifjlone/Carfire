@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 
 test.describe("Dealer Admin: Accounting & BAS General Ledger", () => {
   test("loads accounting dashboard, KPI stats, and sales ledger", async ({ page }) => {
@@ -50,7 +50,7 @@ test.describe("Dealer Admin: Accounting & BAS General Ledger", () => {
 
     // Verify Modal Header & Dealer Info
     await expect(page.locator("h2:has-text('TAX INVOICE')")).toBeVisible();
-    await expect(page.locator("text=Peninsula Motor Group Pty Ltd")).toBeVisible();
+    await expect(page.locator("text=Southern Auto Group Pty Ltd")).toBeVisible();
     await expect(page.locator("text=ABN: 12 345 678 901")).toBeVisible();
     await expect(page.locator("text=NSW Licence: MD #089123")).toBeVisible();
 

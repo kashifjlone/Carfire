@@ -1,4 +1,4 @@
-import { createServiceRoleClient } from "@/lib/supabase/admin";
+﻿import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { SAMPLE_VEHICLE_SALES } from "@/lib/accounting/data";
 
 export interface PublicDealTrackingInfo {
@@ -84,7 +84,7 @@ export async function resolvePublicDealTracking(
   return {
     trackingToken: token,
     invoiceNumber: demoMatch.invoiceNumber,
-    dealershipName: "Peninsula Motor Group Pty Ltd",
+    dealershipName: "Southern Auto Group Pty Ltd",
     branchName: demoMatch.branchName,
     vehicleTitle: `${demoMatch.year} ${demoMatch.make} ${demoMatch.model}`,
     stockNumber: demoMatch.vehicleStockNumber,

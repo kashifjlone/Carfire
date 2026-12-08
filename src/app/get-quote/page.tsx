@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -79,7 +79,7 @@ export default function GetQuotePage() {
                   required
                   value={dealershipName}
                   onChange={(e) => setDealershipName(e.target.value)}
-                  placeholder="Peninsula Motor Group"
+                  placeholder="Southern Auto Group"
                   className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
               </div>

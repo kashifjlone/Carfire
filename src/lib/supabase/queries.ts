@@ -1,4 +1,4 @@
-import { createServiceRoleClient } from "@/lib/supabase/admin";
+﻿import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
 import { getGlobalLeads } from "@/lib/crm/leads-store";
 import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";
@@ -104,7 +104,7 @@ export async function fetchPublishedVehiclesByHost(host: string): Promise<{
   if (!admin || process.env.NODE_ENV === "test") {
     return {
       vehicles: SAMPLE_VEHICLES.filter((v) => v.publication_status === "published"),
-      dealershipName: "Peninsula Motor Group",
+      dealershipName: "Southern Auto Group",
     };
   }
 
@@ -126,12 +126,12 @@ export async function fetchPublishedVehiclesByHost(host: string): Promise<{
 
     return {
       vehicles: vehicles.filter((v) => v.publication_status === "published"),
-      dealershipName: dealer?.name || "Peninsula Motor Group",
+      dealershipName: dealer?.name || "Southern Auto Group",
     };
   } catch {
     return {
       vehicles: SAMPLE_VEHICLES.filter((v) => v.publication_status === "published"),
-      dealershipName: "Peninsula Motor Group",
+      dealershipName: "Southern Auto Group",
     };
   }
 }

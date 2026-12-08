@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -82,7 +82,7 @@ export function InventoryTable({
       make: v.make,
       model: v.model,
       year: v.year,
-      dealerName: "Peninsula Motor Group (NSW MD #089123)",
+      dealerName: "Southern Auto Group (NSW MD #089123)",
     });
     setCheckingVin(null);
 

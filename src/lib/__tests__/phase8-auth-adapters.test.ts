@@ -1,4 +1,4 @@
-import crypto from "crypto";
+﻿import crypto from "crypto";
 import { describe, expect, it } from "vitest";
 import {
   createStripeCheckoutSession,
@@ -35,7 +35,7 @@ describe("Phase 8: Stripe AU, Brevo Email & Supabase Data Adapters", () => {
   it("dispatches Brevo lead email in sandbox mode when BREVO_API_KEY is absent", async () => {
     const res = await sendLeadNotificationEmail({
       toEmail: "sales@yard.com.au",
-      dealerName: "Peninsula Motor Group",
+      dealerName: "Southern Auto Group",
       buyerName: "Liam O'Connor",
       vehicleTitle: "2021 Toyota RAV4 GXL",
       message: "Interested in inspection.",

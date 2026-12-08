@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { buildSubscriptionNotice } from "@/lib/billing/subscription-notice";
 import {
   buildInvoiceWhatsAppMessage,
@@ -58,7 +58,7 @@ describe("WhatsApp Share Helper & Public Deal Tracker", () => {
       vehicleTitle: "2022 Toyota RAV4 Hybrid",
       salePriceCents: 4_290_000,
       netPayableCents: 4_290_000,
-      dealershipName: "Peninsula Motor Group",
+      dealershipName: "Southern Auto Group",
       trackingUrl: "https://peninsula.carfire.com.au/track/INV-2026-001",
       bankBsb: "062-000",
       bankAccountNumber: "10293847",

@@ -1,4 +1,4 @@
-export interface SmsMessage {
+﻿export interface SmsMessage {
   id: string;
   leadId: string;
   direction: "outbound" | "inbound";
@@ -60,7 +60,7 @@ if (!globalSmsStore.smsThreads) {
         leadId: "lead-1",
         direction: "outbound",
         phoneE164: "+61412888999",
-        body: "Hi Daniel, thanks for enquiring on the 2021 Toyota RAV4 GXL AWD at Peninsula Motor Group! Are you free for a test drive this Saturday?\n\nReply STOP to opt out.",
+        body: "Hi Daniel, thanks for enquiring on the 2021 Toyota RAV4 GXL AWD at Southern Auto Group! Are you free for a test drive this Saturday?\n\nReply STOP to opt out.",
         timestamp: "10:15 AM",
         status: "delivered",
       },

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 
 test.describe("Facebook Automotive Inventory Ads (AIA) Catalog Feed", () => {
   test("serves valid XML feed on /api/feeds/facebook-aia.xml with ACL compliant prices", async ({ request }) => {
@@ -13,7 +13,7 @@ test.describe("Facebook Automotive Inventory Ads (AIA) Catalog Feed", () => {
     const body = await response.text();
     expect(body).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(body).toContain("<listings>");
-    expect(body).toContain("<title>Peninsula Motor Group - Facebook Automotive Inventory Feed</title>");
+    expect(body).toContain("<title>Southern Auto Group - Facebook Automotive Inventory Feed</title>");
 
     // 3. Verify live vehicle items and ACL AUD pricing format in feed
     expect(body).toContain("<listing>");

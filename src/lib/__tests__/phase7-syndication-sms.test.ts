@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
 import {
   generateAutotraderCsv,
@@ -17,7 +17,7 @@ describe("Phase 7: Portal Syndication Feeds (FED-02)", () => {
     const xml = generateCarsalesTplsXml({
       vehicles: SAMPLE_VEHICLES,
       siteUrl: "https://carfire-australia.vercel.app",
-      dealershipName: "Peninsula Motor Group",
+      dealershipName: "Southern Auto Group",
       dealerLicence: "NSW MD #089123",
     });
 
@@ -40,7 +40,7 @@ describe("Phase 7: Portal Syndication Feeds (FED-02)", () => {
     const json = generateDriveJsonFeed({
       vehicles: SAMPLE_VEHICLES,
       siteUrl: "https://carfire-australia.vercel.app",
-      dealershipName: "Peninsula Motor Group",
+      dealershipName: "Southern Auto Group",
       dealerLicence: "NSW MD #089123",
     });
     expect(json.count).toBe(2);

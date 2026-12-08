@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState } from "react";
 import { X, Send, MessageSquare, ShieldAlert, Ban, Loader2 } from "lucide-react";
@@ -29,7 +29,7 @@ export function LeadSmsModal({ lead, isOpen, onClose }: LeadSmsModalProps) {
       setDraft(
         `Hi ${lead.name.split(" ")[0]}, thanks for enquiring about ${
           lead.vehicleTitle || "our vehicle"
-        } at Peninsula Motor Group. When suits for a test drive?`
+        } at Southern Auto Group. When suits for a test drive?`
       );
       getLeadSmsThreadAction(lead.id, lead.phone).then((res) => {
         if (res.success) {
