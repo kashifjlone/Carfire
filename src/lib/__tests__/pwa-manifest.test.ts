@@ -24,11 +24,13 @@ describe("Dynamic Per-Tenant PWA Manifest Builder", () => {
     expect(manifest.theme_color).toBe("#dc2626");
     expect(manifest.start_url).toBe("/storefront");
     expect(manifest.display).toBe("standalone");
-    expect(manifest.icons[0].src).toBe("https://cdn.example.com/dealerships/1/logo.png");
+    expect(manifest.icons[0].src).toBe("/app-icon?tenant=yarra-hybrid&size=192");
     expect(manifest.icons[0].type).toBe("image/png");
+    expect(manifest.icons[2].src).toBe("/app-icon?tenant=yarra-hybrid&size=512");
+    expect(manifest.icons[2].sizes).toBe("512x512");
   });
 
-  it("falls back to Carfire SVG icon and tenant query param on shared root host", () => {
+  it("falls back to tenant query param and PNG /app-icon on shared root host", () => {
     const manifest = buildTenantManifest({
       dealershipName: "Peninsula Motors",
       slug: "peninsula-motors",
@@ -37,8 +39,8 @@ describe("Dynamic Per-Tenant PWA Manifest Builder", () => {
     });
 
     expect(manifest.start_url).toBe("/storefront?tenant=peninsula-motors");
-    expect(manifest.icons[0].src).toBe("/icons/carfire-icon.svg");
-    expect(manifest.icons[0].type).toBe("image/svg+xml");
-    expect(manifest.icons[0].sizes).toBe("any");
+    expect(manifest.icons[0].src).toBe("/app-icon?tenant=peninsula-motors&size=192");
+    expect(manifest.icons[0].type).toBe("image/png");
+    expect(manifest.icons[0].sizes).toBe("192x192");
   });
 });

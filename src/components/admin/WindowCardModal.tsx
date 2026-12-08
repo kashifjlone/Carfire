@@ -11,7 +11,12 @@ import {
   Phone,
   MapPin,
   Car,
+  MessageCircle,
 } from "lucide-react";
+import {
+  buildVehicleQuoteWhatsAppMessage,
+  buildWhatsAppShareUrl,
+} from "@/lib/whatsapp/share";
 import type { Vehicle } from "@/lib/types/inventory";
 import type { AustralianState } from "@/lib/types/compliance";
 import type { StorefrontBranding } from "@/lib/branding/schema";
@@ -111,6 +116,24 @@ export function WindowCardModal({
               <option value="VIC">VIC (Form 4 LMCT Particulars)</option>
               <option value="QLD">QLD (Form 12 Statutory Notice)</option>
             </select>
+
+            <a
+              href={buildWhatsAppShareUrl({
+                message: buildVehicleQuoteWhatsAppMessage({
+                  vehicleTitle: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+                  stockNumber: vehicle.stock_number,
+                  totalPriceCents: vehicle.total_price_cents,
+                  dealershipName: resolvedDealerName,
+                  vdpUrl: cardData.vdpUrl,
+                }),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Share Quote</span>
+            </a>
 
             <button
               onClick={handlePrint}

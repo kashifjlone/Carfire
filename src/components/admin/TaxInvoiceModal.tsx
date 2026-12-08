@@ -1,8 +1,12 @@
 "use client";
 
 import React from "react";
-import { X, Printer } from "lucide-react";
+import { X, Printer, MessageCircle } from "lucide-react";
 import { formatAud } from "@/lib/utils";
+import {
+  buildInvoiceWhatsAppMessage,
+  buildWhatsAppShareUrl,
+} from "@/lib/whatsapp/share";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 
@@ -220,14 +224,43 @@ export function TaxInvoiceModal({
         )}
 
         {/* Actions */}
-        <div className="flex items-center justify-between print:hidden">
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-2 transition"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Tax Invoice</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-2 transition"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Tax Invoice</span>
+            </button>
+
+            <a
+              href={buildWhatsAppShareUrl({
+                phone: sale.buyerPhone,
+                message: buildInvoiceWhatsAppMessage({
+                  buyerName: sale.buyerName,
+                  invoiceNumber: sale.invoiceNumber,
+                  vehicleTitle: `${sale.year} ${sale.make} ${sale.model}`,
+                  salePriceCents: sale.salePriceCents,
+                  netPayableCents,
+                  dealershipName: entityName,
+                  trackingUrl:
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/track/${encodeURIComponent(sale.invoiceNumber)}`
+                      : undefined,
+                  bankBsb: branding?.bankBsb,
+                  bankAccountNumber: branding?.bankAccountNumber,
+                  payId: branding?.payId,
+                }),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition shadow-sm"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Send via WhatsApp</span>
+            </a>
+          </div>
 
           <button
             onClick={onClose}

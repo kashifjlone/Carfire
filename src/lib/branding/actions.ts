@@ -10,6 +10,7 @@ import {
   StorefrontBrandingSchema,
   type StorefrontBranding,
 } from "./schema";
+import { canUseAdvancedBranding, sanitizeBrandingForPlan } from "./plan-gate";
 
 export async function getStorefrontBrandingAction(dealershipId: string): Promise<StorefrontBranding> {
   const admin = createServiceRoleClient();
@@ -96,27 +97,31 @@ export async function updateStorefrontBrandingAction(
 
     const currentFlags =
       ((dealer as Record<string, unknown> | null)?.feature_flags as Record<string, unknown>) || {};
+    const planTier = (dealer as Record<string, unknown> | null)?.plan_tier as string | null;
+    const advancedAllowed = canUseAdvancedBranding({ planTier, featureFlags: currentFlags });
+    const safeData = sanitizeBrandingForPlan(data, advancedAllowed);
+
     const nextFlags = {
       ...currentFlags,
       branding: {
-        primaryColor: data.primaryColor,
-        accentColor: data.accentColor,
-        heroHeadline: data.heroHeadline,
-        heroSubheadline: data.heroSubheadline,
-        openingHours: data.openingHours,
-        aboutText: data.aboutText,
-        logoUrl: data.logoUrl,
-        legalEntityName: data.legalEntityName,
-        abn: data.abn,
-        dealerLicenceNumber: data.dealerLicenceNumber,
-        invoiceHeaderUrl: data.invoiceHeaderUrl,
-        invoiceFooterNote: data.invoiceFooterNote,
-        watermarkText: data.watermarkText,
-        bankName: data.bankName,
-        bankAccountName: data.bankAccountName,
-        bankBsb: data.bankBsb,
-        bankAccountNumber: data.bankAccountNumber,
-        payId: data.payId,
+        primaryColor: safeData.primaryColor,
+        accentColor: safeData.accentColor,
+        heroHeadline: safeData.heroHeadline,
+        heroSubheadline: safeData.heroSubheadline,
+        openingHours: safeData.openingHours,
+        aboutText: safeData.aboutText,
+        logoUrl: safeData.logoUrl,
+        legalEntityName: safeData.legalEntityName,
+        abn: safeData.abn,
+        dealerLicenceNumber: safeData.dealerLicenceNumber,
+        invoiceHeaderUrl: safeData.invoiceHeaderUrl,
+        invoiceFooterNote: safeData.invoiceFooterNote,
+        watermarkText: safeData.watermarkText,
+        bankName: safeData.bankName,
+        bankAccountName: safeData.bankAccountName,
+        bankBsb: safeData.bankBsb,
+        bankAccountNumber: safeData.bankAccountNumber,
+        payId: safeData.payId,
       },
     };
 

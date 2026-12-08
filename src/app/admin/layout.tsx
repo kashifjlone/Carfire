@@ -4,6 +4,8 @@ import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
+import { SubscriptionNoticeBanner } from "@/components/admin/SubscriptionNoticeBanner";
+import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import {
   Car,
   Clock,
@@ -28,17 +30,33 @@ export default async function AdminLayout({
 }) {
   const ctx = await getAuthenticatedTenantContext();
   let newLeadsCount = 0;
+  let subscriptionNotice: SubscriptionNotice | null = null;
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
-    const { count } = await admin
-      .from("leads")
-      .select("id", { count: "exact", head: true })
-      .eq("dealership_id", ctx.dealershipId)
-      .eq("stage", "new");
+    const [{ count }, { data: dealerSub }] = await Promise.all([
+      admin
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .eq("dealership_id", ctx.dealershipId)
+        .eq("stage", "new"),
+      admin
+        .from("dealerships")
+        .select("subscription_status, trial_ends_at, plan_tier")
+        .eq("id", ctx.dealershipId)
+        .maybeSingle(),
+    ]);
 
     if (typeof count === "number") {
       newLeadsCount = count;
+    }
+
+    if (dealerSub) {
+      subscriptionNotice = buildSubscriptionNotice({
+        subscriptionStatus: dealerSub.subscription_status as string | null,
+        trialEndsAt: dealerSub.trial_ends_at as string | null,
+        planTier: dealerSub.plan_tier as string | null,
+      });
     }
   }
 
@@ -211,6 +229,7 @@ export default async function AdminLayout({
             </form>
           </div>
         )}
+        <SubscriptionNoticeBanner notice={subscriptionNotice} />
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <span>Branch: <strong>Main Showroom (Granville, NSW)</strong></span>

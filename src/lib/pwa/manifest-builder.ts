@@ -27,14 +27,6 @@ export interface WebAppManifest {
   }>;
 }
 
-function inferIconMimeType(iconUrl: string): string {
-  const clean = iconUrl.split("?")[0].toLowerCase();
-  if (clean.endsWith(".svg")) return "image/svg+xml";
-  if (clean.endsWith(".webp")) return "image/webp";
-  if (clean.endsWith(".jpg") || clean.endsWith(".jpeg")) return "image/jpeg";
-  return "image/png";
-}
-
 export function buildTenantManifest(input: TenantManifestInput): WebAppManifest {
   const cleanName = input.dealershipName.trim() || "Carfire Dealership";
   const shortName = Array.from(cleanName).slice(0, 24).join("").trim() || "Carfire";
@@ -46,12 +38,9 @@ export function buildTenantManifest(input: TenantManifestInput): WebAppManifest 
       ? "/storefront"
       : `/storefront?tenant=${encodeURIComponent(slug)}`;
 
-  const customLogo = input.branding.logoUrl?.trim();
-  const iconSrc = customLogo && (customLogo.startsWith("https://") || customLogo.startsWith("/"))
-    ? customLogo
-    : "/icons/carfire-icon.svg";
-  const iconType = inferIconMimeType(iconSrc);
-  const iconSizes = iconType === "image/svg+xml" ? "any" : "512x512";
+  const tenantQuery = slug ? `tenant=${encodeURIComponent(slug)}&` : "";
+  const icon192 = `/app-icon?${tenantQuery}size=192`;
+  const icon512 = `/app-icon?${tenantQuery}size=512`;
 
   return {
     id: startUrl,
@@ -69,15 +58,27 @@ export function buildTenantManifest(input: TenantManifestInput): WebAppManifest 
     categories: ["auto", "shopping", "business"],
     icons: [
       {
-        src: iconSrc,
-        sizes: iconSizes,
-        type: iconType,
+        src: icon192,
+        sizes: "192x192",
+        type: "image/png",
         purpose: "any",
       },
       {
-        src: iconSrc,
-        sizes: iconSizes,
-        type: iconType,
+        src: icon192,
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      {
+        src: icon512,
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: icon512,
+        sizes: "512x512",
+        type: "image/png",
         purpose: "maskable",
       },
     ],
