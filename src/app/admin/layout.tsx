@@ -36,7 +36,7 @@ export default async function AdminLayout({
         .eq("stage", "new"),
       admin
         .from("dealerships")
-        .select("subscription_status, trial_ends_at, plan_tier")
+        .select("subscription_status, trial_ends_at, plan_id")
         .eq("id", ctx.dealershipId)
         .maybeSingle(),
     ]);
@@ -49,7 +49,7 @@ export default async function AdminLayout({
       subscriptionNotice = buildSubscriptionNotice({
         subscriptionStatus: dealerSub.subscription_status as string | null,
         trialEndsAt: dealerSub.trial_ends_at as string | null,
-        planTier: dealerSub.plan_tier as string | null,
+        planTier: dealerSub.plan_id as string | null,
       });
     }
   }

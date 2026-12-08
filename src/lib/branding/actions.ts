@@ -97,7 +97,7 @@ export async function updateStorefrontBrandingAction(
 
     const currentFlags =
       ((dealer as Record<string, unknown> | null)?.feature_flags as Record<string, unknown>) || {};
-    const planTier = (dealer as Record<string, unknown> | null)?.plan_tier as string | null;
+    const planTier = (dealer as Record<string, unknown> | null)?.plan_id as string | null;
     const advancedAllowed = canUseAdvancedBranding({ planTier, featureFlags: currentFlags });
     const safeData = sanitizeBrandingForPlan(data, advancedAllowed);
 
