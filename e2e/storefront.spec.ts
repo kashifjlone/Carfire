@@ -55,12 +55,7 @@ test.describe("Public Storefront & Buyer Journey", () => {
     expect(href).toContain("Toyota");
     expect(href).toContain("S1042");
 
-    // 5. Finance Calculator Slider Interaction
-    await expect(page.locator("text=Estimate Finance Repayments")).toBeVisible();
-    await expect(page.locator("text=Indicative estimate only")).toBeVisible();
-
-    // Toggle to Monthly frequency
-    await page.locator("button:has-text('monthly')").click();
-    await expect(page.locator("text=/monthly")).toBeVisible();
+    // 5. Trade-In Valuation Widget is visible (Finance repayment calculator removed)
+    await expect(page.locator("text=Value Your Current Car")).toBeVisible();
   });
 });

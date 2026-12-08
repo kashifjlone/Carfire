@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontVehicleBySlug } from "@/lib/supabase/queries";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
-import { FinanceCalculator } from "@/components/storefront/FinanceCalculator";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { TradeInAppraisalWidget } from "@/components/storefront/TradeInAppraisalWidget";
 import { formatAud, formatKm } from "@/lib/utils";
@@ -268,9 +267,6 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 </ul>
               </div>
             )}
-
-            {/* Interactive Finance Repayment Calculator */}
-            <FinanceCalculator totalPriceCents={vehicle.price.total_drive_away_cents} />
 
             {/* Online Trade-In Appraisal & Valuation Widget */}
             <TradeInAppraisalWidget
