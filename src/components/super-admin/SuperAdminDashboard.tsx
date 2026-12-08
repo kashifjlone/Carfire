@@ -18,7 +18,18 @@ import {
   Megaphone,
   Activity,
   AlertTriangle,
+  Wrench,
+  Inbox,
 } from "lucide-react";
+import {
+  setMaintenanceModeAction,
+  type MaintenanceState,
+} from "@/lib/super-admin/maintenance";
+import {
+  updatePlatformQuoteStatusAction,
+  type PlatformQuoteLead,
+  type QuoteLeadStatus,
+} from "@/lib/super-admin/quotes";
 import type { FeatureKey, PlanId } from "@/lib/billing/entitlements";
 import {
   startReadOnlySupportViewAction,
@@ -44,15 +55,28 @@ const FEATURE_LABELS: Array<{ key: FeatureKey; label: string }> = [
 export function SuperAdminDashboard({
   initialDealerships,
   initialAnnouncements = [],
+  initialMaintenance,
+  initialQuotes = [],
   operatorEmail,
 }: {
   initialDealerships: SuperAdminDealershipRow[];
   initialAnnouncements?: PlatformAnnouncement[];
+  initialMaintenance?: MaintenanceState;
+  initialQuotes?: PlatformQuoteLead[];
   operatorEmail: string;
 }) {
   const router = useRouter();
   const [dealerships, setDealerships] = useState<SuperAdminDealershipRow[]>(initialDealerships);
   const [announcements, setAnnouncements] = useState<PlatformAnnouncement[]>(initialAnnouncements);
+  const [maintenance, setMaintenance] = useState<MaintenanceState>(
+    initialMaintenance || {
+      enabled: false,
+      message: "Carfire is undergoing scheduled platform maintenance.",
+      updatedAt: null,
+      updatedBy: null,
+    }
+  );
+  const [quotes, setQuotes] = useState<PlatformQuoteLead[]>(initialQuotes);
   const [annTitle, setAnnTitle] = useState("");
   const [annMessage, setAnnMessage] = useState("");
   const [annSeverity, setAnnSeverity] = useState<"info" | "warning">("info");
@@ -192,6 +216,30 @@ export function SuperAdminDashboard({
         a.id === id ? { ...a, active } : active ? { ...a, active: false } : a
       )
     );
+  };
+
+  const handleToggleMaintenance = async () => {
+    setBusyId("maintenance");
+    const res = await setMaintenanceModeAction({
+      enabled: !maintenance.enabled,
+      message: maintenance.message,
+    });
+    setBusyId(null);
+    if (res.success && res.state) {
+      setMaintenance(res.state);
+      setNotice({
+        type: "ok",
+        text: res.state.enabled
+          ? "Global Maintenance Mode ENABLED for all dealer dashboards."
+          : "Maintenance Mode disabled.",
+      });
+    }
+  };
+
+  const handleQuoteStatusChange = async (id: string, status: QuoteLeadStatus) => {
+    const res = await updatePlatformQuoteStatusAction({ id, status });
+    if (!res.success) return;
+    setQuotes((prev) => prev.map((q) => (q.id === id ? { ...q, status } : q)));
   };
 
   return (
@@ -373,6 +421,85 @@ export function SuperAdminDashboard({
               ))}
             </div>
           )}
+        </div>
+
+        {/* Maintenance Mode & Inbound Quote CRM */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <Wrench className="w-4 h-4 text-amber-400" />
+                <span>Maintenance Mode</span>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  maintenance.enabled
+                    ? "bg-rose-600/20 text-rose-400 border border-rose-500/40"
+                    : "bg-emerald-600/20 text-emerald-400 border border-emerald-500/40"
+                }`}
+              >
+                {maintenance.enabled ? "Active" : "Normal"}
+              </span>
+            </div>
+            <input
+              type="text"
+              value={maintenance.message}
+              onChange={(e) => setMaintenance((m) => ({ ...m, message: e.target.value }))}
+              className="w-full px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-white"
+            />
+            <button
+              type="button"
+              disabled={busyId === "maintenance"}
+              onClick={handleToggleMaintenance}
+              className={`w-full py-2 rounded-xl text-xs font-bold transition ${
+                maintenance.enabled
+                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                  : "bg-amber-600 hover:bg-amber-700 text-white"
+              }`}
+            >
+              {maintenance.enabled ? "Disable Maintenance Overlay" : "Enable Maintenance Overlay"}
+            </button>
+          </div>
+
+          <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <Inbox className="w-4 h-4 text-indigo-400" />
+                <span>Inbound Demo &amp; Quote Requests (/get-quote)</span>
+              </div>
+              <span className="text-xs text-slate-400">{quotes.length} requests</span>
+            </div>
+
+            <div className="space-y-2 max-h-44 overflow-y-auto">
+              {quotes.map((q) => (
+                <div
+                  key={q.id}
+                  className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 text-xs"
+                >
+                  <div>
+                    <div className="font-bold text-slate-100">
+                      {q.dealershipName} ({q.state} • {q.stockSize} cars)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {q.contactName} • {q.phone} • {q.email}
+                    </div>
+                  </div>
+                  <select
+                    value={q.status}
+                    onChange={(e) =>
+                      handleQuoteStatusChange(q.id, e.target.value as QuoteLeadStatus)
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200"
+                  >
+                    <option value="new">New</option>
+                    <option value="contacted">Contacted</option>
+                    <option value="converted">Converted</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         {notice && (

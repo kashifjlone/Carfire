@@ -6,9 +6,11 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 import { SubscriptionNoticeBanner } from "@/components/admin/SubscriptionNoticeBanner";
 import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncementBanner";
+import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
+import { getMaintenanceState } from "@/lib/super-admin/maintenance";
 import { Car, Shield } from "lucide-react";
 
 export default async function AdminLayout({
@@ -19,7 +21,10 @@ export default async function AdminLayout({
   const ctx = await getAuthenticatedTenantContext();
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
-  const activeAnnouncement = await getActivePlatformAnnouncement();
+  const [activeAnnouncement, maintenanceState] = await Promise.all([
+    getActivePlatformAnnouncement(),
+    getMaintenanceState(),
+  ]);
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
@@ -89,7 +94,8 @@ export default async function AdminLayout({
       </aside>
 
       {/* Main Content Viewport */}
-      <div className="flex-1 flex flex-col overflow-y-auto">
+      <div className="flex-1 flex flex-col overflow-y-auto relative">
+        <MaintenanceOverlay state={maintenanceState} />
         {ctx.isSupportView && (
           <div className="bg-amber-500 text-slate-950 px-6 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span>

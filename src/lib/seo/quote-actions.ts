@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { sendTransactionalEmail } from "@/lib/notifications/email";
+import { recordInboundQuoteSubmission } from "@/lib/super-admin/quotes";
 
 const QuoteRequestSchema = z.object({
   dealershipName: z.string().trim().min(2, "Dealership name is required").max(100),
@@ -28,6 +29,16 @@ export async function submitDealerQuoteAction(
   }
 
   const d = parsed.data;
+  await recordInboundQuoteSubmission({
+    dealershipName: d.dealershipName,
+    contactName: d.contactName,
+    email: d.email,
+    phone: d.phone,
+    state: d.state,
+    stockSize: d.stockSize,
+    notes: d.notes,
+  });
+
   await sendTransactionalEmail({
     toEmail: process.env.BREVO_SENDER_EMAIL || "sales@carfire.com.au",
     toName: "Carfire Australia Sales",

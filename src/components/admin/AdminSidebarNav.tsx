@@ -22,6 +22,8 @@ import {
   ChevronRight,
   Search,
   X,
+  ArrowLeftRight,
+  MessageSquare,
 } from "lucide-react";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 
@@ -39,8 +41,10 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/ageing", label: "Stock Ageing", icon: Clock, iconColor: "text-rose-400" },
   { href: "/admin/import", label: "Import Stock (CSV)", icon: FileSpreadsheet, iconColor: "text-emerald-400" },
   { href: "/admin/leads", label: "Leads & CRM", icon: Users, iconColor: "text-indigo-400", badge: "leads" },
+  { href: "/admin/messages", label: "Message History", icon: MessageSquare, iconColor: "text-sky-400" },
   { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-400" },
   { href: "/admin/discount-audit", label: "Discount Audit & Pay", icon: BadgePercent, iconColor: "text-amber-400" },
+  { href: "/admin/cash-flow", label: "Cash Flow Ledger", icon: ArrowLeftRight, iconColor: "text-emerald-400" },
   { href: "/admin/billing", label: "Billing & Tax Invoices", icon: CreditCard, iconColor: "text-amber-400" },
   { href: "/admin/accounting", label: "Accounting & BAS", icon: Landmark, iconColor: "text-emerald-400" },
   { href: "/admin/domains", label: "Domains & DNS", icon: Globe, iconColor: "text-cyan-400" },

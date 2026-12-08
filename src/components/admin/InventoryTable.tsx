@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -36,20 +36,33 @@ export function InventoryTable({
   const [windowCardVehicle, setWindowCardVehicle] = useState<Vehicle | null>(null);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
   const [checkingVin, setCheckingVin] = useState<string | null>(null);
 
-  const handleDelete = async (v: Vehicle) => {
-    if (!window.confirm(`Delete ${v.year} ${v.make} ${v.model} (${v.stock_number})? This will also remove its photos.`)) {
-      return;
-    }
-    setDeletingId(v.id);
-    const res = await deleteVehicleAction({ dealershipId, vehicleId: v.id });
+  const handleDelete = (v: Vehicle) => {
+    setDeleteReason("");
+    setDeleteTarget(v);
+  };
+
+  const confirmAuditedDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget || deleteReason.trim().length < 3) return;
+    const target = deleteTarget;
+    setDeletingId(target.id);
+    const res = await deleteVehicleAction({
+      dealershipId,
+      vehicleId: target.id,
+      reason: deleteReason.trim(),
+    });
     setDeletingId(null);
     if (!res.success) {
       alert("Failed to delete vehicle: " + (res.error || "Unknown error"));
       return;
     }
-    setVehicles((prev) => prev.filter((item) => item.id !== v.id));
+    setVehicles((prev) => prev.filter((item) => item.id !== target.id));
+    setDeleteTarget(null);
+    setDeleteReason("");
     router.refresh();
   };
 
@@ -287,6 +300,53 @@ export function InventoryTable({
         onClose={() => setEditingVehicle(null)}
         onVehicleAdded={() => router.refresh()}
       />
+
+      {/* Audited Deletion Reason Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={confirmAuditedDelete}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="text-sm font-black text-rose-600">
+              Audit Deletion — {deleteTarget.year} {deleteTarget.make} {deleteTarget.model} (
+              {deleteTarget.stock_number})
+            </h3>
+            <p className="text-xs text-slate-500">
+              All vehicle deletions are permanently logged in the dealership audit trail. Please enter a reason.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Deletion Reason (Required)</label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={200}
+                placeholder="e.g. Wholesale trade-out / Duplicate stock entry"
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deletingId === deleteTarget.id || deleteReason.trim().length < 3}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold"
+              >
+                {deletingId === deleteTarget.id ? "Deleting..." : "Confirm & Log Deletion"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

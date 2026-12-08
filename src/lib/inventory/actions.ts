@@ -414,6 +414,7 @@ export async function updateVehicleAction(
 export async function deleteVehicleAction(params: {
   dealershipId: string;
   vehicleId: string;
+  reason?: string;
 }): Promise<ActionResult> {
   const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
   if (!rbac.authorized) {
@@ -443,6 +444,22 @@ export async function deleteVehicleAction(params: {
         s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: m.storage_key }))
       )
     );
+  }
+
+  try {
+    await supabase.from("audit_logs").insert({
+      dealership_id: params.dealershipId,
+      actor_id: rbac.context?.isAuthenticated ? rbac.context.userId : null,
+      action: "vehicle_deleted",
+      resource_type: "vehicles",
+      resource_id: params.vehicleId,
+      metadata: {
+        actor_role: rbac.context?.role || "owner",
+        reason: params.reason?.trim() || "Removed from inventory",
+      },
+    });
+  } catch {
+    // Non-blocking audit log
   }
 
   revalidatePath("/admin/inventory");
