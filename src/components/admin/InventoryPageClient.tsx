@@ -8,12 +8,15 @@ import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import { FacebookFeedCard } from "@/components/admin/FacebookFeedCard";
 import type { Vehicle } from "@/lib/types/inventory";
+import type { StorefrontBranding } from "@/lib/branding/schema";
 
 interface InventoryPageClientProps {
   initialVehicles: Vehicle[];
   dealershipId: string;
   branchId: string;
   dataSource: "supabase" | "demo";
+  branding?: StorefrontBranding;
+  dealershipName?: string;
 }
 
 export function InventoryPageClient({
@@ -21,6 +24,8 @@ export function InventoryPageClient({
   dealershipId,
   branchId,
   dataSource,
+  branding,
+  dealershipName,
 }: InventoryPageClientProps) {
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -104,6 +109,8 @@ export function InventoryPageClient({
         initialVehicles={initialVehicles}
         dealershipId={dealershipId}
         branchId={branchId}
+        branding={branding}
+        dealershipName={dealershipName}
       />
 
       {/* Add Vehicle Modal */}

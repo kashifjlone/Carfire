@@ -4,18 +4,39 @@ import React from "react";
 import { X, Printer } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
+import type { StorefrontBranding } from "@/lib/branding/schema";
 
 interface TaxInvoiceModalProps {
   sale: VehicleSaleLedgerItem | null;
   isOpen: boolean;
   onClose: () => void;
+  branding?: StorefrontBranding;
+  dealershipName?: string;
 }
 
-export function TaxInvoiceModal({ sale, isOpen, onClose }: TaxInvoiceModalProps) {
+export function TaxInvoiceModal({
+  sale,
+  isOpen,
+  onClose,
+  branding,
+  dealershipName,
+}: TaxInvoiceModalProps) {
   if (!isOpen || !sale) return null;
 
   const tradeInCents = sale.tradeInAllowanceCents || 0;
   const netPayableCents = Math.max(0, sale.salePriceCents - tradeInCents);
+
+  const entityName =
+    branding?.legalEntityName?.trim() ||
+    dealershipName?.trim() ||
+    "Licensed Motor Dealership";
+  const abnText = branding?.abn?.trim() || "ABN on file";
+  const licenceText = branding?.dealerLicenceNumber?.trim() || "";
+  const hasBankDetails = Boolean(
+    branding?.bankBsb?.trim() ||
+      branding?.bankAccountNumber?.trim() ||
+      branding?.payId?.trim()
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -27,10 +48,25 @@ export function TaxInvoiceModal({ sale, isOpen, onClose }: TaxInvoiceModalProps)
           <X className="w-5 h-5" />
         </button>
 
+        {/* Optional Custom Dealership Letterhead Banner */}
+        {branding?.invoiceHeaderUrl && (
+          <div className="mb-5 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={branding.invoiceHeaderUrl}
+              alt={`${entityName} Letterhead`}
+              className="w-full max-h-28 object-contain mx-auto"
+            />
+          </div>
+        )}
+
         {/* Invoice Header */}
         <div className="border-b border-slate-200 dark:border-slate-800 pb-6 mb-6 flex items-start justify-between gap-4">
           <div>
-            <div className="text-xs font-black tracking-widest uppercase text-blue-600 dark:text-blue-400">
+            <div
+              className="text-xs font-black tracking-widest uppercase text-blue-600 dark:text-blue-400"
+              style={branding?.primaryColor ? { color: branding.primaryColor } : undefined}
+            >
               Australian Motor Dealer Tax Invoice
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">
@@ -43,9 +79,9 @@ export function TaxInvoiceModal({ sale, isOpen, onClose }: TaxInvoiceModalProps)
           </div>
 
           <div className="text-right text-xs space-y-0.5">
-            <div className="font-bold text-slate-900 dark:text-slate-100">Peninsula Motor Group Pty Ltd</div>
-            <div className="text-slate-500 font-mono">ABN: 12 345 678 901</div>
-            <div className="text-slate-500">NSW Licence: MD #089123</div>
+            <div className="font-bold text-slate-900 dark:text-slate-100">{entityName}</div>
+            <div className="text-slate-500 font-mono">ABN: {abnText}</div>
+            {licenceText && <div className="text-slate-500">Licence: {licenceText}</div>}
             <div className="text-slate-400 text-[11px]">{sale.branchName}</div>
           </div>
         </div>
@@ -127,7 +163,7 @@ export function TaxInvoiceModal({ sale, isOpen, onClose }: TaxInvoiceModalProps)
         </div>
 
         {/* GST Statement under Australian Tax Law */}
-        <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-[10px] text-slate-500 space-y-1 mb-6 border border-slate-200 dark:border-slate-700">
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-[10px] text-slate-500 space-y-1 mb-4 border border-slate-200 dark:border-slate-700">
           <div className="font-semibold text-slate-700 dark:text-slate-300">Australian Taxation Office (ATO) Statutory Notice:</div>
           <p>
             {sale.gstScheme === "margin_scheme"
@@ -135,6 +171,53 @@ export function TaxInvoiceModal({ sale, isOpen, onClose }: TaxInvoiceModalProps)
               : `This document is a Tax Invoice. The total price includes 10% Australian Goods and Services Tax (GST) amounting to ${formatAud(sale.gstPayableCents)} AUD.`}
           </p>
         </div>
+
+        {/* EFT Bank Transfer Details */}
+        {hasBankDetails && (
+          <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-xl text-xs border border-emerald-200 dark:border-emerald-900/60 mb-4 space-y-1">
+            <div className="font-bold text-emerald-900 dark:text-emerald-300">
+              EFT / Bank Transfer Details (Quote Invoice #{sale.invoiceNumber})
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+              {branding?.bankName && (
+                <div>
+                  <span className="text-slate-400 block">Bank</span>
+                  <span className="font-semibold">{branding.bankName}</span>
+                </div>
+              )}
+              {branding?.bankAccountName && (
+                <div>
+                  <span className="text-slate-400 block">Account Name</span>
+                  <span className="font-semibold">{branding.bankAccountName}</span>
+                </div>
+              )}
+              {branding?.bankBsb && (
+                <div>
+                  <span className="text-slate-400 block">BSB</span>
+                  <span className="font-mono font-bold">{branding.bankBsb}</span>
+                </div>
+              )}
+              {branding?.bankAccountNumber && (
+                <div>
+                  <span className="text-slate-400 block">Account #</span>
+                  <span className="font-mono font-bold">{branding.bankAccountNumber}</span>
+                </div>
+              )}
+            </div>
+            {branding?.payId && (
+              <div className="text-[11px] text-slate-600 dark:text-slate-300 pt-1">
+                PayID: <strong className="font-mono">{branding.payId}</strong>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Custom Dealership Footer Note */}
+        {branding?.invoiceFooterNote && (
+          <div className="text-[11px] text-slate-500 text-center italic mb-5">
+            {branding.invoiceFooterNote}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex items-center justify-between print:hidden">

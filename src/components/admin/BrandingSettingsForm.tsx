@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Palette, Clock, CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react";
+import { Palette, Clock, CheckCircle2, AlertCircle, Loader2, Sparkles, Landmark, FileText } from "lucide-react";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { updateStorefrontBrandingAction } from "@/lib/branding/actions";
 
@@ -144,6 +144,155 @@ export function BrandingSettingsForm({
             onChange={(e) => setForm((f) => ({ ...f, aboutText: e.target.value }))}
             className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
           />
+        </div>
+
+        {/* Invoice Letterhead & Legal Details */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <FileText className="w-4 h-4 text-blue-600" />
+            <span>Tax Invoice Letterhead &amp; Dealer Legal Identity</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Legal Entity Name</label>
+              <input
+                type="text"
+                maxLength={140}
+                placeholder={dealershipName}
+                value={form.legalEntityName || ""}
+                onChange={(e) => setForm((f) => ({ ...f, legalEntityName: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">ABN</label>
+              <input
+                type="text"
+                maxLength={30}
+                placeholder="12 345 678 901"
+                value={form.abn || ""}
+                onChange={(e) => setForm((f) => ({ ...f, abn: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Dealer Licence #</label>
+              <input
+                type="text"
+                maxLength={50}
+                placeholder="MD #089123"
+                value={form.dealerLicenceNumber || ""}
+                onChange={(e) => setForm((f) => ({ ...f, dealerLicenceNumber: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Invoice / Card Header Banner URL (Optional)</label>
+              <input
+                type="text"
+                maxLength={300}
+                placeholder="https://pub-....r2.dev/dealerships/.../header.png"
+                value={form.invoiceHeaderUrl || ""}
+                onChange={(e) => setForm((f) => ({ ...f, invoiceHeaderUrl: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Invoice Footer Note (Optional)</label>
+              <input
+                type="text"
+                maxLength={300}
+                placeholder="Thank you for your business. Balance due prior to delivery."
+                value={form.invoiceFooterNote || ""}
+                onChange={(e) => setForm((f) => ({ ...f, invoiceFooterNote: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Print Watermark Text (Optional)</label>
+              <input
+                type="text"
+                maxLength={40}
+                placeholder="e.g. CERTIFIED / DEMO"
+                value={form.watermarkText || ""}
+                onChange={(e) => setForm((f) => ({ ...f, watermarkText: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Australian Bank EFT Details */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <Landmark className="w-4 h-4 text-emerald-600" />
+            <span>Bank Account Details for Tax Invoices (EFT / PayID)</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Bank Name</label>
+              <input
+                type="text"
+                maxLength={80}
+                placeholder="Commonwealth Bank"
+                value={form.bankName || ""}
+                onChange={(e) => setForm((f) => ({ ...f, bankName: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Account Name</label>
+              <input
+                type="text"
+                maxLength={100}
+                placeholder={form.legalEntityName || dealershipName}
+                value={form.bankAccountName || ""}
+                onChange={(e) => setForm((f) => ({ ...f, bankAccountName: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">BSB (6 digits)</label>
+              <input
+                type="text"
+                maxLength={7}
+                placeholder="062-000"
+                value={form.bankBsb || ""}
+                onChange={(e) => setForm((f) => ({ ...f, bankBsb: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Account Number</label>
+              <input
+                type="text"
+                maxLength={14}
+                placeholder="10293847"
+                value={form.bankAccountNumber || ""}
+                onChange={(e) => setForm((f) => ({ ...f, bankAccountNumber: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">PayID (Optional)</label>
+              <input
+                type="text"
+                maxLength={100}
+                placeholder="accounts@dealer.com.au"
+                value={form.payId || ""}
+                onChange={(e) => setForm((f) => ({ ...f, payId: e.target.value }))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
         </div>
 
         {status && (

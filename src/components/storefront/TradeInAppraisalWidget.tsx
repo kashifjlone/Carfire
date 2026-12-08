@@ -202,7 +202,7 @@ export function TradeInAppraisalWidget({
             Value Your Current Car & Lower Your Price
           </h2>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            Get an instant indicative trade-in valuation against this <strong>{vehicleTitle}</strong>. 
+            Get an instant indicative trade-in valuation against this <strong>{vehicleTitle}</strong>.
             All makes and models accepted.
           </p>
         </div>
@@ -330,11 +330,10 @@ export function TradeInAppraisalWidget({
                     key={c}
                     type="button"
                     onClick={() => setCondition(c)}
-                    className={`py-2 text-xs font-bold rounded-xl capitalize transition border ${
-                      condition === c
+                    className={`py-2 text-xs font-bold rounded-xl capitalize transition border ${condition === c
                         ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                         : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     {c}
                   </button>

@@ -8,14 +8,16 @@ import { calculateTrueNetProfitCents } from "@/lib/accounting/finance-types";
 import { fetchFinanceOperationsAction } from "@/lib/accounting/ledger-actions";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantAccountingSales } from "@/lib/supabase/queries";
+import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAccountingPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [sales, financeOps] = await Promise.all([
+  const [sales, financeOps, branding] = await Promise.all([
     fetchTenantAccountingSales(ctx.dealershipId),
     fetchFinanceOperationsAction(ctx.dealershipId),
+    getStorefrontBrandingAction(ctx.dealershipId),
   ]);
   const metrics = calculateAccountingSummary(sales);
   const totalExpensesCents = financeOps.expenses.reduce((acc, e) => acc + e.amountCents, 0);
@@ -101,7 +103,7 @@ export default async function AdminAccountingPage() {
       </div>
 
       {/* Ledger Table */}
-      <AccountingLedgerTable sales={sales} />
+      <AccountingLedgerTable sales={sales} branding={branding} dealershipName={ctx.dealershipName} />
 
       {/* True Net Profit Summary Banner */}
       <div className="p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-4 text-xs">

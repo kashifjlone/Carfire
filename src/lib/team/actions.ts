@@ -8,6 +8,7 @@ import {
   updateGlobalStaffMemberRole,
   updateGlobalStaffMemberStatus,
   removeGlobalStaffMember,
+  updateGlobalStaffMemberCompensation,
 } from "./team-store";
 import type { StaffMember, StaffRole, StaffStatus } from "@/lib/types/team";
 import { requireTenantRole } from "@/lib/auth/rbac";
@@ -157,9 +158,9 @@ export async function inviteStaffMemberAction(rawInput: unknown): Promise<TeamAc
 
   const branches = data.allBranches
     ? [
-        { branchId: "22222222-2222-2222-2222-222222222222", branchName: "Main Showroom (Granville)" },
-        { branchId: "22222222-2222-2222-2222-222222222223", branchName: "Commercial Ute Yard (Parramatta)" },
-      ]
+      { branchId: "22222222-2222-2222-2222-222222222222", branchName: "Main Showroom (Granville)" },
+      { branchId: "22222222-2222-2222-2222-222222222223", branchName: "Commercial Ute Yard (Parramatta)" },
+    ]
     : [{ branchId: "22222222-2222-2222-2222-222222222222", branchName: "Main Showroom (Granville)" }];
 
   const newMember: StaffMember = {
@@ -393,5 +394,71 @@ export async function removeStaffMemberAction(params: {
   return {
     success: true,
     message: `${target.name} has been removed from the dealership staff list.`,
+  };
+}
+
+const UpdateStaffCompensationSchema = z.object({
+  memberId: z.string().min(1),
+  maxDiscountCents: z.number().int().min(0).max(5_000_000),
+  maxDiscountPct: z.number().min(0).max(50),
+  commissionRateBps: z.number().int().min(0).max(5000),
+  monthlySalaryCents: z.number().int().min(0).max(10_000_000),
+});
+
+export async function updateStaffCompensationAction(
+  rawInput: unknown
+): Promise<TeamActionResult> {
+  const parsed = UpdateStaffCompensationSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Invalid compensation or discount cap values",
+    };
+  }
+
+  const data = parsed.data;
+  const rbac = await requireTenantRole(["owner", "admin"]);
+  if (!rbac.authorized || !rbac.context) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    const { error } = await admin
+      .from("memberships")
+      .update({
+        max_discount_cents: data.maxDiscountCents,
+        max_discount_pct: data.maxDiscountPct,
+        commission_rate_bps: data.commissionRateBps,
+        monthly_salary_cents: data.monthlySalaryCents,
+      })
+      .eq("dealership_id", rbac.context.dealershipId)
+      .eq("user_id", data.memberId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    revalidateTeam();
+    return {
+      success: true,
+      message: "Staff discount cap & compensation updated.",
+    };
+  }
+
+  const updated = updateGlobalStaffMemberCompensation(data.memberId, {
+    maxDiscountCents: data.maxDiscountCents,
+    maxDiscountPct: data.maxDiscountPct,
+    commissionRateBps: data.commissionRateBps,
+    monthlySalaryCents: data.monthlySalaryCents,
+  });
+  if (!updated) {
+    return { success: false, error: "Staff member not found." };
+  }
+
+  revalidateTeam();
+  return {
+    success: true,
+    message: "Staff discount cap & compensation updated.",
   };
 }

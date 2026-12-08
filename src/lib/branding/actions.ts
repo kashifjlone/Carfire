@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
+import { extractWildcardSubdomain, normalizeHost } from "@/lib/domains/resolver";
 import {
   getDefaultStorefrontBranding,
   mergeBrandingWithDefaults,
@@ -41,7 +42,7 @@ export async function fetchStorefrontBrandingByHost(host: string): Promise<Store
   }
 
   try {
-    const cleanHost = host.trim().toLowerCase().replace(/:[0-9]+$/, "").replace(/\.$/, "");
+    const cleanHost = normalizeHost(host);
     const { data: domainRow } = await admin
       .from("dealership_domains")
       .select("dealership_id")
@@ -49,8 +50,20 @@ export async function fetchStorefrontBrandingByHost(host: string): Promise<Store
       .eq("status", "active")
       .maybeSingle();
 
-    const dealershipId = domainRow?.dealership_id || defaultDealerId;
-    return getStorefrontBrandingAction(dealershipId);
+    let dealershipId = domainRow?.dealership_id;
+    if (!dealershipId) {
+      const wildcardSlug = extractWildcardSubdomain(host);
+      if (wildcardSlug) {
+        const { data: slugDealer } = await admin
+          .from("dealerships")
+          .select("id")
+          .eq("slug", wildcardSlug)
+          .maybeSingle();
+        dealershipId = slugDealer?.id;
+      }
+    }
+
+    return getStorefrontBrandingAction(dealershipId || defaultDealerId);
   } catch {
     return getDefaultStorefrontBranding(defaultDealerId);
   }
@@ -93,6 +106,17 @@ export async function updateStorefrontBrandingAction(
         openingHours: data.openingHours,
         aboutText: data.aboutText,
         logoUrl: data.logoUrl,
+        legalEntityName: data.legalEntityName,
+        abn: data.abn,
+        dealerLicenceNumber: data.dealerLicenceNumber,
+        invoiceHeaderUrl: data.invoiceHeaderUrl,
+        invoiceFooterNote: data.invoiceFooterNote,
+        watermarkText: data.watermarkText,
+        bankName: data.bankName,
+        bankAccountName: data.bankAccountName,
+        bankBsb: data.bankBsb,
+        bankAccountNumber: data.bankAccountNumber,
+        payId: data.payId,
       },
     };
 

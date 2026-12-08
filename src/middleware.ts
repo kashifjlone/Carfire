@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { extractWildcardSubdomain, normalizeHost } from "@/lib/domains/resolver";
 
 export function middleware(request: NextRequest) {
   const host = request.headers.get("host") || "";
-  const normalisedHost = host.trim().toLowerCase().replace(/:[0-9]+$/, "").replace(/\.$/, "");
+  const normalisedHost = normalizeHost(host);
+  const wildcardSubdomain = extractWildcardSubdomain(host);
 
   // Detect and enforce canonical apex vs www redirect if requested
   // In production, www.dealer.com.au permanent redirects (308) to dealer.com.au (or vice-versa)
@@ -33,10 +35,13 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Forward normalised host header to Server Components & Route Handlers
+  // Forward normalised host & optional wildcard subdomain header to Server Components & Route Handlers
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-forwarded-host", host);
   requestHeaders.set("x-tenant-host", normalisedHost);
+  if (wildcardSubdomain) {
+    requestHeaders.set("x-tenant-subdomain", wildcardSubdomain);
+  }
 
   return NextResponse.next({
     request: {

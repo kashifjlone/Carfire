@@ -12,11 +12,13 @@ import {
   Clock,
   Ban,
   Trash2,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   updateStaffRoleAction,
   toggleStaffStatusAction,
   removeStaffMemberAction,
+  updateStaffCompensationAction,
 } from "@/lib/team/actions";
 import { ROLE_PERMISSIONS, type StaffMember, type StaffRole, type StaffStatus } from "@/lib/types/team";
 
@@ -31,6 +33,14 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [editingComp, setEditingComp] = useState<{
+    memberId: string;
+    name: string;
+    maxDiscountDollars: string;
+    maxDiscountPct: string;
+    commissionPct: string;
+    monthlySalaryDollars: string;
+  } | null>(null);
 
   // Sync state if parent refreshes
   React.useEffect(() => {
@@ -98,6 +108,47 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
     onRefresh();
   };
 
+  const handleSaveComp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingComp) return;
+
+    const maxDiscountCents = Math.max(0, Math.round((Number(editingComp.maxDiscountDollars) || 0) * 100));
+    const maxDiscountPct = Math.max(0, Math.min(50, Number(editingComp.maxDiscountPct) || 0));
+    const commissionRateBps = Math.max(0, Math.min(5000, Math.round((Number(editingComp.commissionPct) || 0) * 100)));
+    const monthlySalaryCents = Math.max(0, Math.round((Number(editingComp.monthlySalaryDollars) || 0) * 100));
+
+    setProcessingId(editingComp.memberId);
+    const res = await updateStaffCompensationAction({
+      memberId: editingComp.memberId,
+      maxDiscountCents,
+      maxDiscountPct,
+      commissionRateBps,
+      monthlySalaryCents,
+    });
+    setProcessingId(null);
+
+    if (!res.success) {
+      alert(res.error || "Failed to update compensation & discount cap");
+      return;
+    }
+
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === editingComp.memberId
+          ? {
+              ...m,
+              maxDiscountCents,
+              maxDiscountPct,
+              commissionRateBps,
+              monthlySalaryCents,
+            }
+          : m
+      )
+    );
+    setEditingComp(null);
+    onRefresh();
+  };
+
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
       {/* Table Toolbar */}
@@ -150,6 +201,7 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
               <th className="py-3 px-6">Staff Member</th>
               <th className="py-3 px-6">Role & Permissions</th>
               <th className="py-3 px-6">Branch Access</th>
+              <th className="py-3 px-6">Discount Cap &amp; Pay</th>
               <th className="py-3 px-6">Status</th>
               <th className="py-3 px-6">Last Active</th>
               <th className="py-3 px-6 text-right">Actions</th>
@@ -218,6 +270,22 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
                     )}
                   </td>
 
+                  {/* Discount Cap & Pay */}
+                  <td className="py-4 px-6">
+                    <div className="space-y-0.5 text-[11px]">
+                      <div className="font-semibold text-slate-700 dark:text-slate-200">
+                        Max Disc:{" "}
+                        {member.role === "owner" || member.role === "admin"
+                          ? "Unlimited"
+                          : `$${Math.round((member.maxDiscountCents || 0) / 100)} / ${member.maxDiscountPct || 0}%`}
+                      </div>
+                      <div className="text-slate-400">
+                        Comm: {((member.commissionRateBps || 0) / 100).toFixed(1)}% • Base: $
+                        {Math.round((member.monthlySalaryCents || 0) / 100).toLocaleString()}/mo
+                      </div>
+                    </div>
+                  </td>
+
                   {/* Status Badge */}
                   <td className="py-4 px-6">
                     {member.status === "active" && (
@@ -247,26 +315,45 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
 
                   {/* Actions */}
                   <td className="py-4 px-6 text-right">
-                    {member.role !== "owner" && (
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          disabled={isProcessing}
-                          onClick={() => handleStatusToggle(member.id, member.status)}
-                          title={member.status === "suspended" ? "Reactivate member" : "Suspend member"}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
-                        >
-                          <Ban className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          disabled={isProcessing}
-                          onClick={() => handleRemove(member.id, member.name)}
-                          title="Remove member"
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        disabled={isProcessing}
+                        onClick={() =>
+                          setEditingComp({
+                            memberId: member.id,
+                            name: member.name,
+                            maxDiscountDollars: String(Math.round((member.maxDiscountCents || 0) / 100)),
+                            maxDiscountPct: String(member.maxDiscountPct || 0),
+                            commissionPct: String(((member.commissionRateBps || 0) / 100).toFixed(2)),
+                            monthlySalaryDollars: String(Math.round((member.monthlySalaryCents || 0) / 100)),
+                          })
+                        }
+                        title="Edit discount cap & commission/salary"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 transition"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                      </button>
+                      {member.role !== "owner" && (
+                        <>
+                          <button
+                            disabled={isProcessing}
+                            onClick={() => handleStatusToggle(member.id, member.status)}
+                            title={member.status === "suspended" ? "Reactivate member" : "Suspend member"}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            disabled={isProcessing}
+                            onClick={() => handleRemove(member.id, member.name)}
+                            title="Remove member"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -274,7 +361,7 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
 
             {filteredMembers.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-slate-400">
+                <td colSpan={7} className="py-12 text-center text-slate-400">
                   <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                   <p className="text-xs">No staff members found matching your search.</p>
                 </td>
@@ -283,6 +370,94 @@ export function TeamMembersTable({ initialMembers, onRefresh }: TeamMembersTable
           </tbody>
         </table>
       </div>
+
+      {/* Staff Discount Cap & Compensation Modal */}
+      {editingComp && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveComp}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Discount Cap &amp; Pay — {editingComp.name}
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Max Discount (AUD $)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={editingComp.maxDiscountDollars}
+                  onChange={(e) =>
+                    setEditingComp((c) => (c ? { ...c, maxDiscountDollars: e.target.value } : c))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Max Discount (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step={0.5}
+                  value={editingComp.maxDiscountPct}
+                  onChange={(e) =>
+                    setEditingComp((c) => (c ? { ...c, maxDiscountPct: e.target.value } : c))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Commission Rate (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step={0.25}
+                  value={editingComp.commissionPct}
+                  onChange={(e) =>
+                    setEditingComp((c) => (c ? { ...c, commissionPct: e.target.value } : c))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">Base Salary ($ / mo)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={editingComp.monthlySalaryDollars}
+                  onChange={(e) =>
+                    setEditingComp((c) => (c ? { ...c, monthlySalaryDollars: e.target.value } : c))
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingComp(null)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={processingId === editingComp.memberId}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Save Settings
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

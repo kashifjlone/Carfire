@@ -63,11 +63,10 @@ export function FinanceCalculator({ totalPriceCents, onEnquireClick }: FinanceCa
                 key={yr}
                 type="button"
                 onClick={() => setTermYears(yr)}
-                className={`py-1 text-xs font-semibold rounded-lg border transition ${
-                  termYears === yr
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                }`}
+                className={`py-1 text-xs font-semibold rounded-lg border transition ${termYears === yr
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                  }`}
               >
                 {yr}y
               </button>
@@ -97,11 +96,10 @@ export function FinanceCalculator({ totalPriceCents, onEnquireClick }: FinanceCa
                 key={freq}
                 type="button"
                 onClick={() => setFrequency(freq)}
-                className={`px-3 py-1 text-xs font-medium rounded-md capitalize transition ${
-                  frequency === freq
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1 text-xs font-medium rounded-md capitalize transition ${frequency === freq
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  }`}
               >
                 {freq}
               </button>

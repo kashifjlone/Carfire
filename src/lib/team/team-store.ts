@@ -50,6 +50,10 @@ const INITIAL_STAFF_MEMBERS: StaffMember[] = [
     joinedAt: "2024-06-10",
     lastActive: "2 hours ago",
     dealershipId: "11111111-1111-1111-1111-111111111111",
+    maxDiscountCents: 50000,
+    maxDiscountPct: 3,
+    commissionRateBps: 150,
+    monthlySalaryCents: 550000,
   },
   {
     id: "staff-4",
@@ -118,5 +122,26 @@ export function removeGlobalStaffMember(memberId: string): boolean {
   const index = globalForTeam.globalStaffMembers.findIndex((m) => m.id === memberId);
   if (index === -1) return false;
   globalForTeam.globalStaffMembers.splice(index, 1);
+  return true;
+}
+
+export function updateGlobalStaffMemberCompensation(
+  memberId: string,
+  updates: {
+    maxDiscountCents: number;
+    maxDiscountPct: number;
+    commissionRateBps: number;
+    monthlySalaryCents: number;
+  }
+): boolean {
+  if (!globalForTeam.globalStaffMembers) {
+    globalForTeam.globalStaffMembers = [...INITIAL_STAFF_MEMBERS];
+  }
+  const target = globalForTeam.globalStaffMembers.find((m) => m.id === memberId);
+  if (!target) return false;
+  target.maxDiscountCents = updates.maxDiscountCents;
+  target.maxDiscountPct = updates.maxDiscountPct;
+  target.commissionRateBps = updates.commissionRateBps;
+  target.monthlySalaryCents = updates.monthlySalaryCents;
   return true;
 }

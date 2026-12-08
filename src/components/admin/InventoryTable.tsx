@@ -10,6 +10,7 @@ import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { WindowCardModal } from "@/components/admin/WindowCardModal";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
+import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
 import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode, Pencil, Trash2 } from "lucide-react";
 
@@ -17,9 +18,17 @@ interface InventoryTableProps {
   initialVehicles: Vehicle[];
   dealershipId: string;
   branchId?: string;
+  branding?: StorefrontBranding;
+  dealershipName?: string;
 }
 
-export function InventoryTable({ initialVehicles, dealershipId, branchId }: InventoryTableProps) {
+export function InventoryTable({
+  initialVehicles,
+  dealershipId,
+  branchId,
+  branding,
+  dealershipName,
+}: InventoryTableProps) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [activeCertificate, setActiveCertificate] = useState<PpsrCertificate | null>(null);
@@ -265,6 +274,8 @@ export function InventoryTable({ initialVehicles, dealershipId, branchId }: Inve
         vehicle={windowCardVehicle}
         isOpen={Boolean(windowCardVehicle)}
         onClose={() => setWindowCardVehicle(null)}
+        branding={branding}
+        dealershipName={dealershipName}
       />
 
       {/* Edit Vehicle & Media Modal */}

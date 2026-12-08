@@ -6,12 +6,15 @@ import { formatAud } from "@/lib/utils";
 import { generateXeroInvoicesCsv, generateMyobInvoicesCsv } from "@/lib/accounting/calculator";
 import { TaxInvoiceModal } from "./TaxInvoiceModal";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
+import type { StorefrontBranding } from "@/lib/branding/schema";
 
 interface AccountingLedgerTableProps {
     sales: VehicleSaleLedgerItem[];
+    branding?: StorefrontBranding;
+    dealershipName?: string;
 }
 
-export function AccountingLedgerTable({ sales }: AccountingLedgerTableProps) {
+export function AccountingLedgerTable({ sales, branding, dealershipName }: AccountingLedgerTableProps) {
     const [search, setSearch] = useState("");
     const [schemeFilter, setSchemeFilter] = useState<string>("all");
     const [selectedSale, setSelectedSale] = useState<VehicleSaleLedgerItem | null>(null);
@@ -194,6 +197,8 @@ export function AccountingLedgerTable({ sales }: AccountingLedgerTableProps) {
                 sale={selectedSale}
                 isOpen={isInvoiceModalOpen}
                 onClose={() => setIsInvoiceModalOpen(false)}
+                branding={branding}
+                dealershipName={dealershipName}
             />
         </div>
     );

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { Vehicle } from "@/lib/types/inventory";
 import type { AustralianState } from "@/lib/types/compliance";
+import type { StorefrontBranding } from "@/lib/branding/schema";
 import { buildWindowCardData, generateQrCodeSvg } from "@/lib/compliance/window-card";
 import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
 import { formatAud, formatKm } from "@/lib/utils";
@@ -22,9 +23,17 @@ interface WindowCardModalProps {
   vehicle: Vehicle | null;
   isOpen: boolean;
   onClose: () => void;
+  branding?: StorefrontBranding;
+  dealershipName?: string;
 }
 
-export function WindowCardModal({ vehicle, isOpen, onClose }: WindowCardModalProps) {
+export function WindowCardModal({
+  vehicle,
+  isOpen,
+  onClose,
+  branding,
+  dealershipName,
+}: WindowCardModalProps) {
   const [selectedState, setSelectedState] = useState<AustralianState>("NSW");
   const [qrSvg, setQrSvg] = useState<string>("");
 
@@ -33,10 +42,20 @@ export function WindowCardModal({ vehicle, isOpen, onClose }: WindowCardModalPro
       ? window.location.origin
       : "https://carfire-australia.vercel.app";
 
+  const resolvedDealerName =
+    branding?.legalEntityName?.trim() ||
+    dealershipName?.trim() ||
+    "Licensed Motor Dealership";
+  const resolvedLicence = branding?.dealerLicenceNumber?.trim() || "MD #089123";
+  const watermarkLabel =
+    vehicle?.availability === "sold"
+      ? "SOLD"
+      : branding?.watermarkText?.trim() || "";
+
   const cardData = vehicle
     ? buildWindowCardData(vehicle, {
-        dealershipName: "Peninsula Motor Group Pty Ltd",
-        licenceNumber: "089123",
+        dealershipName: resolvedDealerName,
+        licenceNumber: resolvedLicence,
         phone: "(02) 9876 5432",
         address: "184 Parramatta Rd, Auburn NSW 2144",
         state: selectedState,
@@ -112,15 +131,42 @@ export function WindowCardModal({ vehicle, isOpen, onClose }: WindowCardModalPro
         </div>
 
         {/* Printable A4 Windscreen Sheet */}
-        <div className="border-2 border-slate-900 rounded-2xl p-6 sm:p-8 bg-white text-slate-900 space-y-5 print:border-2 print:rounded-xl print:p-6">
+        <div className="relative overflow-hidden border-2 border-slate-900 rounded-2xl p-6 sm:p-8 bg-white text-slate-900 space-y-5 print:border-2 print:rounded-xl print:p-6">
+          {/* Optional Print Watermark */}
+          {watermarkLabel && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-10"
+            >
+              <span className="-rotate-25 text-6xl sm:text-7xl font-black tracking-widest uppercase text-slate-900/[0.07] border-4 border-slate-900/[0.09] px-8 py-3 rounded-2xl">
+                {watermarkLabel}
+              </span>
+            </div>
+          )}
+
+          {/* Optional Dealership Letterhead Banner */}
+          {branding?.invoiceHeaderUrl && (
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={branding.invoiceHeaderUrl}
+                alt={`${resolvedDealerName} Letterhead`}
+                className="w-full max-h-24 object-contain mx-auto"
+              />
+            </div>
+          )}
+
           {/* Dealership & Statutory Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b-2 border-slate-900">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-blue-700">
+              <div
+                className="text-[11px] font-bold uppercase tracking-widest text-blue-700"
+                style={branding?.primaryColor ? { color: branding.primaryColor } : undefined}
+              >
                 {cardData.formTitle}
               </div>
               <div className="text-xl font-black tracking-tight text-slate-900 mt-0.5">
-                Peninsula Motor Group Pty Ltd
+                {resolvedDealerName}
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
                 <span className="inline-flex items-center gap-1">

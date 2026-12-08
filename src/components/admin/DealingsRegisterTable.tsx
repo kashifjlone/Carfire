@@ -94,41 +94,37 @@ export function DealingsRegisterTable({ entries }: DealingsRegisterTableProps) {
         <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 text-xs font-bold">
           <button
             onClick={() => setSelectedStatus("all")}
-            className={`px-3 py-1.5 rounded-xl transition ${
-              selectedStatus === "all"
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition ${selectedStatus === "all"
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             All Lots ({entries.length})
           </button>
           <button
             onClick={() => setSelectedStatus("in_stock")}
-            className={`px-3 py-1.5 rounded-xl transition ${
-              selectedStatus === "in_stock"
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition ${selectedStatus === "in_stock"
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             In Stock ({entries.filter((e) => e.status === "in_stock").length})
           </button>
           <button
             onClick={() => setSelectedStatus("recon")}
-            className={`px-3 py-1.5 rounded-xl transition ${
-              selectedStatus === "recon"
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition ${selectedStatus === "recon"
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             In Recon ({entries.filter((e) => e.status === "recon").length})
           </button>
           <button
             onClick={() => setSelectedStatus("sold")}
-            className={`px-3 py-1.5 rounded-xl transition ${
-              selectedStatus === "sold"
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition ${selectedStatus === "sold"
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             Sold ({entries.filter((e) => e.status === "sold").length})
           </button>
@@ -186,13 +182,12 @@ export function DealingsRegisterTable({ entries }: DealingsRegisterTableProps) {
                   <td className="py-3.5 px-4">
                     <div className="font-mono font-bold text-slate-900 dark:text-slate-100">{e.stockNumber}</div>
                     <span
-                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                        e.status === "in_stock"
-                          ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
-                          : e.status === "sold"
+                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${e.status === "in_stock"
+                        ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                        : e.status === "sold"
                           ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
                           : "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
-                      }`}
+                        }`}
                     >
                       {e.status.replace("_", " ")}
                     </span>

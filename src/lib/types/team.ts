@@ -19,6 +19,10 @@ export interface StaffMember {
   joinedAt: string;
   lastActive: string;
   dealershipId: string;
+  maxDiscountCents?: number;
+  maxDiscountPct?: number;
+  commissionRateBps?: number;
+  monthlySalaryCents?: number;
 }
 
 export interface RolePermissionDefinition {

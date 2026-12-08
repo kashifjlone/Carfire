@@ -24,6 +24,43 @@ export const StorefrontBrandingSchema = z.object({
     )
     .optional()
     .default(""),
+  // Dealership Invoice Letterhead & Australian Bank EFT Details
+  legalEntityName: z.string().trim().max(140).optional().default(""),
+  abn: z.string().trim().max(30).optional().default(""),
+  dealerLicenceNumber: z.string().trim().max(50).optional().default(""),
+  invoiceHeaderUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => v === "" || v.startsWith("https://") || v.startsWith("/"),
+      "Invoice header URL must be an HTTPS or relative path"
+    )
+    .optional()
+    .default(""),
+  invoiceFooterNote: z.string().trim().max(300).optional().default(""),
+  watermarkText: z.string().trim().max(40).optional().default(""),
+  bankName: z.string().trim().max(80).optional().default(""),
+  bankAccountName: z.string().trim().max(100).optional().default(""),
+  bankBsb: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^\d{3}-?\d{3}$/.test(v),
+      "BSB must be 6 digits (e.g. 062-000)"
+    )
+    .optional()
+    .default(""),
+  bankAccountNumber: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^\d{4,14}$/.test(v),
+      "Account number must be 4–14 digits"
+    )
+    .optional()
+    .default(""),
+  payId: z.string().trim().max(100).optional().default(""),
 });
 
 export type StorefrontBranding = z.infer<typeof StorefrontBrandingSchema>;
@@ -40,6 +77,17 @@ export function getDefaultStorefrontBranding(dealershipId: string): StorefrontBr
     aboutText:
       "Licensed Australian motor dealer committed to transparent drive-away pricing and verified vehicle histories.",
     logoUrl: "",
+    legalEntityName: "",
+    abn: "",
+    dealerLicenceNumber: "",
+    invoiceHeaderUrl: "",
+    invoiceFooterNote: "",
+    watermarkText: "",
+    bankName: "",
+    bankAccountName: "",
+    bankBsb: "",
+    bankAccountNumber: "",
+    payId: "",
   };
 }
 
