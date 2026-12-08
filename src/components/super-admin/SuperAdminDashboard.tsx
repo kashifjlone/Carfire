@@ -15,6 +15,9 @@ import {
   AlertCircle,
   Loader2,
   ArrowLeft,
+  Megaphone,
+  Activity,
+  AlertTriangle,
 } from "lucide-react";
 import type { FeatureKey, PlanId } from "@/lib/billing/entitlements";
 import {
@@ -23,6 +26,12 @@ import {
   updateDealershipSubscriptionAction,
   type SuperAdminDealershipRow,
 } from "@/lib/super-admin/actions";
+import { computeTenantActivitySummary } from "@/lib/super-admin/activity";
+import {
+  createPlatformAnnouncementAction,
+  togglePlatformAnnouncementAction,
+  type PlatformAnnouncement,
+} from "@/lib/super-admin/announcements";
 
 const FEATURE_LABELS: Array<{ key: FeatureKey; label: string }> = [
   { key: "facebook_aia", label: "FB AIA" },
@@ -34,18 +43,31 @@ const FEATURE_LABELS: Array<{ key: FeatureKey; label: string }> = [
 
 export function SuperAdminDashboard({
   initialDealerships,
+  initialAnnouncements = [],
   operatorEmail,
 }: {
   initialDealerships: SuperAdminDealershipRow[];
+  initialAnnouncements?: PlatformAnnouncement[];
   operatorEmail: string;
 }) {
   const router = useRouter();
   const [dealerships, setDealerships] = useState<SuperAdminDealershipRow[]>(initialDealerships);
+  const [announcements, setAnnouncements] = useState<PlatformAnnouncement[]>(initialAnnouncements);
+  const [annTitle, setAnnTitle] = useState("");
+  const [annMessage, setAnnMessage] = useState("");
+  const [annSeverity, setAnnSeverity] = useState<"info" | "warning">("info");
+  const [healthFilter, setHealthFilter] = useState<"all" | "at_risk">("all");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  const activity = computeTenantActivitySummary(dealerships);
+
   const filtered = dealerships.filter((d) => {
+    if (healthFilter === "at_risk") {
+      const h = activity.byDealershipId[d.id];
+      if (h !== "churn_risk" && h !== "unused") return false;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -137,6 +159,41 @@ export function SuperAdminDashboard({
     router.push(res.redirectTo || "/admin/inventory");
   };
 
+  const handleBroadcastAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setBusyId("broadcast");
+    const res = await createPlatformAnnouncementAction({
+      title: annTitle,
+      message: annMessage,
+      severity: annSeverity,
+    });
+    setBusyId(null);
+
+    if (!res.success || !res.announcement) {
+      setNotice({ type: "err", text: res.error || "Failed to publish announcement." });
+      return;
+    }
+
+    setAnnouncements((prev) => [
+      res.announcement!,
+      ...prev.map((a) => ({ ...a, active: false })),
+    ]);
+    setAnnTitle("");
+    setAnnMessage("");
+    setNotice({ type: "ok", text: "Platform announcement broadcast to all dealer dashboards." });
+  };
+
+  const handleToggleAnnouncement = async (id: string, active: boolean) => {
+    const res = await togglePlatformAnnouncementAction(id, active);
+    if (!res.success) return;
+    setAnnouncements((prev) =>
+      prev.map((a) =>
+        a.id === id ? { ...a, active } : active ? { ...a, active: false } : a
+      )
+    );
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -195,6 +252,127 @@ export function SuperAdminDashboard({
             </div>
             <div className="text-2xl font-black mt-1">{totalVehicles}</div>
           </div>
+        </div>
+
+        {/* Tenant Activity & Churn Risk Strip */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-6 text-xs">
+            <div className="flex items-center gap-2 font-bold text-slate-200">
+              <Activity className="w-4 h-4 text-cyan-400" />
+              <span>Tenant Health &amp; Churn Risk:</span>
+            </div>
+            <span className="text-emerald-400 font-semibold">
+              Active: <strong>{activity.activeOrRecentCount}</strong>
+            </span>
+            <span className="text-amber-400 font-semibold">
+              Cooling (3–6d): <strong>{activity.coolingCount}</strong>
+            </span>
+            <span className="text-rose-400 font-semibold inline-flex items-center gap-1">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Churn Risk (7+d / Past Due): <strong>{activity.churnRiskCount}</strong>
+            </span>
+            <span className="text-slate-400 font-semibold">
+              Never Used: <strong>{activity.neverUsedCount}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setHealthFilter("all")}
+              className={`px-3 py-1.5 rounded-xl font-bold transition ${
+                healthFilter === "all"
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              All ({dealerships.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setHealthFilter("at_risk")}
+              className={`px-3 py-1.5 rounded-xl font-bold transition ${
+                healthFilter === "at_risk"
+                  ? "bg-rose-600 text-white"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              At-Risk &amp; Unused ({activity.churnRiskCount + activity.neverUsedCount})
+            </button>
+          </div>
+        </div>
+
+        {/* Platform Broadcast Announcements */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <Megaphone className="w-4 h-4 text-blue-400" />
+            <span>Broadcast Announcement to All Dealer Dashboards</span>
+          </div>
+
+          <form onSubmit={handleBroadcastAnnouncement} className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input
+              type="text"
+              required
+              maxLength={80}
+              placeholder="Title (e.g. Scheduled Maintenance)"
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              className="px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-white"
+            />
+            <input
+              type="text"
+              required
+              maxLength={260}
+              placeholder="Message shown in every dealer's /admin header..."
+              value={annMessage}
+              onChange={(e) => setAnnMessage(e.target.value)}
+              className="md:col-span-2 px-3 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-white"
+            />
+            <div className="flex items-center gap-2">
+              <select
+                value={annSeverity}
+                onChange={(e) => setAnnSeverity(e.target.value as "info" | "warning")}
+                className="px-2.5 py-2 text-xs rounded-xl bg-slate-950 border border-slate-700 text-white"
+              >
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+              </select>
+              <button
+                type="submit"
+                disabled={busyId === "broadcast"}
+                className="flex-1 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition"
+              >
+                Broadcast
+              </button>
+            </div>
+          </form>
+
+          {announcements.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-800">
+              {announcements.slice(0, 3).map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between gap-3 text-xs bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800"
+                >
+                  <div className="truncate">
+                    <strong className="text-slate-100">{a.title}:</strong>{" "}
+                    <span className="text-slate-400">{a.message}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAnnouncement(a.id, !a.active)}
+                    className={`px-2.5 py-1 rounded-lg font-bold shrink-0 ${
+                      a.active
+                        ? "bg-emerald-600/20 text-emerald-400 border border-emerald-500/40"
+                        : "bg-slate-800 text-slate-400"
+                    }`}
+                  >
+                    {a.active ? "Live (Click to Hide)" : "Hidden"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {notice && (

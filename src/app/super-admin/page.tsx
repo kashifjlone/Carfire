@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/super-admin/auth";
 import { fetchSuperAdminDealerships } from "@/lib/super-admin/actions";
+import { listPlatformAnnouncementsAction } from "@/lib/super-admin/announcements";
 import { SuperAdminDashboard } from "@/components/super-admin/SuperAdminDashboard";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,16 @@ export default async function SuperAdminPage() {
     );
   }
 
-  const dealerships = await fetchSuperAdminDealerships();
+  const [dealerships, announcements] = await Promise.all([
+    fetchSuperAdminDealerships(),
+    listPlatformAnnouncementsAction(),
+  ]);
 
-  return <SuperAdminDashboard initialDealerships={dealerships} operatorEmail={auth.email} />;
+  return (
+    <SuperAdminDashboard
+      initialDealerships={dealerships}
+      initialAnnouncements={announcements}
+      operatorEmail={auth.email}
+    />
+  );
 }

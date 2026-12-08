@@ -3,25 +3,13 @@ import Link from "next/link";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
+import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 import { SubscriptionNoticeBanner } from "@/components/admin/SubscriptionNoticeBanner";
+import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncementBanner";
+import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
-import {
-  Car,
-  Clock,
-  Share2,
-  FileSpreadsheet,
-  Users,
-  CreditCard,
-  Globe,
-  FileCheck,
-  UserCheck,
-  Landmark,
-  ExternalLink,
-  Shield,
-  ChevronRight,
-  Palette,
-} from "lucide-react";
+import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
+import { Car, Shield } from "lucide-react";
 
 export default async function AdminLayout({
   children,
@@ -31,6 +19,7 @@ export default async function AdminLayout({
   const ctx = await getAuthenticatedTenantContext();
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
+  const activeAnnouncement = await getActivePlatformAnnouncement();
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
@@ -81,121 +70,8 @@ export default async function AdminLayout({
           </div>
         </div>
 
-        {/* Navigation Menu */}
-        <nav className="flex-1 p-4 space-y-1 text-sm font-medium">
-          <Link
-            href="/admin/inventory"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Car className="w-4 h-4 text-blue-400" />
-            <span>Inventory</span>
-          </Link>
-
-          <Link
-            href="/admin/ageing"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Clock className="w-4 h-4 text-rose-400" />
-            <span>Stock Ageing</span>
-          </Link>
-
-          <Link
-            href="/admin/import"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-            <span>Import Stock (CSV)</span>
-          </Link>
-
-          <Link
-            href="/admin/leads"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Users className="w-4 h-4 text-indigo-400" />
-            <span>Leads &amp; CRM</span>
-            <NewLeadBadge initialCount={newLeadsCount} />
-          </Link>
-
-          <Link
-            href="/admin/team"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <UserCheck className="w-4 h-4 text-purple-400" />
-            <span>Team & Staff</span>
-          </Link>
-
-          <Link
-            href="/admin/billing"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <CreditCard className="w-4 h-4 text-amber-400" />
-            <span>Billing & Tax Invoices</span>
-          </Link>
-
-          <Link
-            href="/admin/accounting"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Landmark className="w-4 h-4 text-emerald-400" />
-            <span>Accounting & BAS</span>
-          </Link>
-
-          <Link
-            href="/admin/domains"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Globe className="w-4 h-4 text-cyan-400" />
-            <span>Domains & DNS</span>
-          </Link>
-
-          <Link
-            href="/admin/settings"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Palette className="w-4 h-4 text-pink-400" />
-            <span>Storefront Branding</span>
-          </Link>
-
-          <Link
-            href="/admin/audit"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Shield className="w-4 h-4 text-slate-400" />
-            <span>Audit Logs</span>
-          </Link>
-
-          <Link
-            href="/admin/compliance"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <FileCheck className="w-4 h-4 text-emerald-400" />
-            <span>Compliance & Register</span>
-          </Link>
-
-          <Link
-            href="/admin/syndication"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300"
-          >
-            <Share2 className="w-4 h-4 text-sky-400" />
-            <span>Portal Feeds</span>
-          </Link>
-
-          <div className="pt-4 pb-1">
-            <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">Storefront</div>
-          </div>
-
-          <Link
-            href="/storefront"
-            target="_blank"
-            className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300 group"
-          >
-            <div className="flex items-center gap-3">
-              <ExternalLink className="w-4 h-4 text-cyan-400" />
-              <span>Live Website</span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:translate-x-0.5 transition" />
-          </Link>
-        </nav>
+        {/* Navigation Menu with Instant Search */}
+        <AdminSidebarNav newLeadsCount={newLeadsCount} />
 
         {/* Footer Account Status */}
         <div className="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-2">
@@ -230,11 +106,13 @@ export default async function AdminLayout({
           </div>
         )}
         <SubscriptionNoticeBanner notice={subscriptionNotice} />
+        <PlatformAnnouncementBanner announcement={activeAnnouncement} />
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <span>Branch: <strong>Main Showroom (Granville, NSW)</strong></span>
           </div>
           <div className="flex items-center gap-3">
+            <AppDownloadModal dealershipName={ctx.dealershipName} />
             <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900">
               ACL s 48 Compliant
             </span>

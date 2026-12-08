@@ -4,8 +4,15 @@ export function canUseAdvancedBranding(input: {
   planTier?: string | null;
   featureFlags?: Record<string, unknown> | null;
 }): boolean {
-  const plan = (input.planTier || "starter").toLowerCase();
-  if (plan === "growth" || plan === "scale") return true;
+  const plan = (input.planTier || "plan_starter").toLowerCase();
+  if (
+    plan === "growth" ||
+    plan === "scale" ||
+    plan === "plan_growth" ||
+    plan === "plan_scale"
+  ) {
+    return true;
+  }
   return input.featureFlags?.advanced_branding === true;
 }
 
