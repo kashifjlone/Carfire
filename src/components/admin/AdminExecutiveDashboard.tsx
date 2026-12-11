@@ -95,7 +95,7 @@ export function AdminExecutiveDashboard({
       title: "Ageing Stock (60+ Days)",
       count: workQueue.ageingOver60Count,
       detail: "Vehicles needing price review",
-      href: "/admin/ageing",
+      href: "/admin/inventory",
       action: "Review Ageing",
       icon: Clock,
       tone: "border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300",
