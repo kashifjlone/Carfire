@@ -1,13 +1,13 @@
 import React from "react";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
-import { listTenantMessages } from "@/lib/crm/message-log";
+import { fetchTenantMessages } from "@/lib/crm/message-log";
 import { MessageSquare, Mail, MessageCircle, CheckCircle2, Ban } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminMessagesPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const messages = listTenantMessages(ctx.dealershipId);
+  const messages = await fetchTenantMessages(ctx.dealershipId);
 
   return (
     <div className="space-y-6">

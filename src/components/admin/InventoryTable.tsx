@@ -20,6 +20,8 @@ interface InventoryTableProps {
   branchId?: string;
   branding?: StorefrontBranding;
   dealershipName?: string;
+  dealerPhone?: string;
+  dealerAddress?: string;
 }
 
 export function InventoryTable({
@@ -28,6 +30,8 @@ export function InventoryTable({
   branchId,
   branding,
   dealershipName,
+  dealerPhone,
+  dealerAddress,
 }: InventoryTableProps) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
@@ -289,6 +293,8 @@ export function InventoryTable({
         onClose={() => setWindowCardVehicle(null)}
         branding={branding}
         dealershipName={dealershipName}
+        dealerPhone={dealerPhone}
+        dealerAddress={dealerAddress}
       />
 
       {/* Edit Vehicle & Media Modal */}

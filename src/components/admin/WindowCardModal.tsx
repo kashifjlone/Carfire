@@ -30,6 +30,8 @@ interface WindowCardModalProps {
   onClose: () => void;
   branding?: StorefrontBranding;
   dealershipName?: string;
+  dealerPhone?: string;
+  dealerAddress?: string;
 }
 
 export function WindowCardModal({
@@ -38,6 +40,8 @@ export function WindowCardModal({
   onClose,
   branding,
   dealershipName,
+  dealerPhone,
+  dealerAddress,
 }: WindowCardModalProps) {
   const [selectedState, setSelectedState] = useState<AustralianState>("NSW");
   const [qrSvg, setQrSvg] = useState<string>("");
@@ -52,6 +56,8 @@ export function WindowCardModal({
     dealershipName?.trim() ||
     "Licensed Motor Dealership";
   const resolvedLicence = branding?.dealerLicenceNumber?.trim() || "MD #089123";
+  const resolvedPhone = dealerPhone?.trim() || "(02) 9876 5432";
+  const resolvedAddress = dealerAddress?.trim() || "Main Showroom, NSW";
   const watermarkLabel =
     vehicle?.availability === "sold"
       ? "SOLD"
@@ -61,8 +67,8 @@ export function WindowCardModal({
     ? buildWindowCardData(vehicle, {
         dealershipName: resolvedDealerName,
         licenceNumber: resolvedLicence,
-        phone: "(02) 9876 5432",
-        address: "184 Parramatta Rd, Auburn NSW 2144",
+        phone: resolvedPhone,
+        address: resolvedAddress,
         state: selectedState,
         baseUrl: origin,
       })
@@ -194,11 +200,11 @@ export function WindowCardModal({
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5" />
-                  184 Parramatta Rd, Auburn NSW
+                  {resolvedAddress}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Phone className="w-3.5 h-3.5" />
-                  (02) 9876 5432
+                  {resolvedPhone}
                 </span>
               </div>
             </div>

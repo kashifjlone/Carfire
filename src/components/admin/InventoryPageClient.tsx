@@ -17,6 +17,8 @@ interface InventoryPageClientProps {
   dataSource: "supabase" | "demo";
   branding?: StorefrontBranding;
   dealershipName?: string;
+  dealerPhone?: string;
+  dealerAddress?: string;
 }
 
 export function InventoryPageClient({
@@ -26,6 +28,8 @@ export function InventoryPageClient({
   dataSource,
   branding,
   dealershipName,
+  dealerPhone,
+  dealerAddress,
 }: InventoryPageClientProps) {
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -111,6 +115,8 @@ export function InventoryPageClient({
         branchId={branchId}
         branding={branding}
         dealershipName={dealershipName}
+        dealerPhone={dealerPhone}
+        dealerAddress={dealerAddress}
       />
 
       {/* Add Vehicle Modal */}

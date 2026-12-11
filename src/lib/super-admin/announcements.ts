@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/super-admin/auth";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 
 export interface PlatformAnnouncement {
   id: string;
@@ -25,11 +26,56 @@ function getStore(): PlatformAnnouncement[] {
   return globalForAnnouncements.platformAnnouncements;
 }
 
+function mapRow(row: Record<string, unknown>): PlatformAnnouncement {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    message: String(row.message),
+    severity: row.severity === "warning" ? "warning" : "info",
+    active: Boolean(row.active),
+    createdAt: String(row.created_at),
+    createdBy: String(row.created_by || ""),
+  };
+}
+
 export async function listPlatformAnnouncementsAction(): Promise<PlatformAnnouncement[]> {
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      const { data, error } = await admin
+        .from("platform_announcements")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (!error && data) {
+        return data.map((r) => mapRow(r as Record<string, unknown>));
+      }
+    } catch {
+      // Fallback to in-memory
+    }
+  }
   return [...getStore()];
 }
 
 export async function getActivePlatformAnnouncement(): Promise<PlatformAnnouncement | null> {
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      const { data, error } = await admin
+        .from("platform_announcements")
+        .select("*")
+        .eq("active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!error && data) {
+        return mapRow(data as Record<string, unknown>);
+      }
+      if (!error) return null;
+    } catch {
+      // Fallback to in-memory
+    }
+  }
   const active = getStore().find((a) => a.active);
   return active || null;
 }
@@ -58,6 +104,40 @@ export async function createPlatformAnnouncementAction(rawInput: unknown): Promi
     };
   }
 
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      await admin
+        .from("platform_announcements")
+        .update({ active: false })
+        .eq("active", true);
+
+      const { data, error } = await admin
+        .from("platform_announcements")
+        .insert({
+          title: parsed.data.title,
+          message: parsed.data.message,
+          severity: parsed.data.severity,
+          active: true,
+          created_by: auth.email,
+        })
+        .select("*")
+        .single();
+
+      if (!error && data) {
+        try {
+          revalidatePath("/admin");
+          revalidatePath("/super-admin");
+        } catch {
+          // ignore
+        }
+        return { success: true, announcement: mapRow(data as Record<string, unknown>) };
+      }
+    } catch {
+      // Fallback to in-memory
+    }
+  }
+
   const item: PlatformAnnouncement = {
     id: `ann-${Date.now()}`,
     title: parsed.data.title,
@@ -68,7 +148,6 @@ export async function createPlatformAnnouncementAction(rawInput: unknown): Promi
     createdBy: auth.email,
   };
 
-  // Keep only the latest active announcement pinned by default
   const store = getStore();
   for (const existing of store) {
     existing.active = false;
@@ -92,6 +171,34 @@ export async function togglePlatformAnnouncementAction(
   const auth = await requirePlatformAdmin();
   if (!auth.authorized) {
     return { success: false, error: auth.error || "Forbidden" };
+  }
+
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      if (active) {
+        await admin
+          .from("platform_announcements")
+          .update({ active: false })
+          .eq("active", true);
+      }
+      const { error } = await admin
+        .from("platform_announcements")
+        .update({ active })
+        .eq("id", id);
+
+      if (!error) {
+        try {
+          revalidatePath("/admin");
+          revalidatePath("/super-admin");
+        } catch {
+          // ignore
+        }
+        return { success: true };
+      }
+    } catch {
+      // Fallback to in-memory
+    }
   }
 
   const store = getStore();

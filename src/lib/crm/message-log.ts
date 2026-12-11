@@ -1,3 +1,5 @@
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+
 export type MessageChannel = "sms" | "whatsapp" | "email";
 
 export interface OutboundMessageRecord {
@@ -59,9 +61,59 @@ export function logOutboundMessage(
     createdAt: new Date().toISOString(),
   };
   getStore().unshift(record);
+
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    Promise.resolve(
+      admin.from("outbound_message_logs").insert({
+        dealership_id: entry.dealershipId,
+        channel: entry.channel,
+        recipient_name: entry.recipientName,
+        recipient_address: entry.recipientAddress,
+        subject_or_vehicle: entry.subjectOrVehicle,
+        body: entry.body,
+        status: entry.status,
+      })
+    ).catch(() => {
+      // Non-blocking audit log
+    });
+  }
+
   return record;
 }
 
 export function listTenantMessages(dealershipId: string): OutboundMessageRecord[] {
   return getStore().filter((m) => m.dealershipId === dealershipId);
+}
+
+export async function fetchTenantMessages(
+  dealershipId: string
+): Promise<OutboundMessageRecord[]> {
+  const admin = createServiceRoleClient();
+  if (admin && process.env.NODE_ENV !== "test") {
+    try {
+      const { data, error } = await admin
+        .from("outbound_message_logs")
+        .select("*")
+        .eq("dealership_id", dealershipId)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!error && data && data.length > 0) {
+        return data.map((r: Record<string, unknown>) => ({
+          id: String(r.id),
+          dealershipId: String(r.dealership_id),
+          channel: (r.channel as MessageChannel) || "sms",
+          recipientName: String(r.recipient_name),
+          recipientAddress: String(r.recipient_address),
+          subjectOrVehicle: String(r.subject_or_vehicle || ""),
+          body: String(r.body),
+          status: (r.status as "sent" | "queued" | "blocked") || "sent",
+          createdAt: String(r.created_at),
+        }));
+      }
+    } catch {
+      // Fallback to in-memory
+    }
+  }
+  return listTenantMessages(dealershipId);
 }
