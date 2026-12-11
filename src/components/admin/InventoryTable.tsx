@@ -11,7 +11,7 @@ import { WindowCardModal } from "@/components/admin/WindowCardModal";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
-import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
+import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
 import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode, Pencil, Trash2 } from "lucide-react";
 
 interface InventoryTableProps {
@@ -22,6 +22,8 @@ interface InventoryTableProps {
   dealershipName?: string;
   dealerPhone?: string;
   dealerAddress?: string;
+  ageingMap?: Record<string, StockAgeingItem>;
+  canViewFinancials?: boolean;
 }
 
 export function InventoryTable({
@@ -32,6 +34,8 @@ export function InventoryTable({
   dealershipName,
   dealerPhone,
   dealerAddress,
+  ageingMap = {},
+  canViewFinancials = true,
 }: InventoryTableProps) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
@@ -127,6 +131,9 @@ export function InventoryTable({
               <th className="py-3.5 px-4">Stock # / VIN</th>
               <th className="py-3.5 px-4">Odometer</th>
               <th className="py-3.5 px-4">Drive Away Price</th>
+              <th className="py-3.5 px-4">Days in Yard</th>
+              {canViewFinancials && <th className="py-3.5 px-4">Capital Locked</th>}
+              {canViewFinancials && <th className="py-3.5 px-4">Holding Cost</th>}
               <th className="py-3.5 px-4">PPSR Title</th>
               <th className="py-3.5 px-4">Status</th>
               <th className="py-3.5 px-4 text-right">Actions</th>
@@ -166,6 +173,46 @@ export function InventoryTable({
                     </div>
                     <div className="text-[10px] text-slate-400 uppercase font-semibold">Drive Away</div>
                   </td>
+
+                  {/* Days in Yard */}
+                  <td className="py-4 px-4">
+                    {(() => {
+                      const ageItem = ageingMap[v.id];
+                      const days = ageItem ? ageItem.daysInYard : calculateDaysInYard(v.created_at);
+                      const bucket = ageItem ? ageItem.bucket : classifyAgeingBucket(days);
+                      const badgeCls =
+                        bucket === "critical"
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                          : bucket === "aged"
+                            ? "bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 border-orange-200 dark:border-orange-800"
+                            : bucket === "watch"
+                              ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
+                      return (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}`}
+                        >
+                          {days}d
+                        </span>
+                      );
+                    })()}
+                  </td>
+
+                  {/* Capital Locked (Role-Gated) */}
+                  {canViewFinancials && (
+                    <td className="py-4 px-4 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                      {ageingMap[v.id] ? formatAud(ageingMap[v.id].capitalLockedCents) : "—"}
+                    </td>
+                  )}
+
+                  {/* Accrued Holding Cost (Role-Gated) */}
+                  {canViewFinancials && (
+                    <td className="py-4 px-4 font-mono text-xs font-semibold text-rose-600 dark:text-rose-400">
+                      {ageingMap[v.id]
+                        ? formatAud(ageingMap[v.id].accruedHoldingCostCents)
+                        : "—"}
+                    </td>
+                  )}
 
                   {/* PPSR Title Status & Trigger */}
                   <td className="py-4 px-4">

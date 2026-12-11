@@ -1,14 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, FileSpreadsheet } from "lucide-react";
+import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import { FacebookFeedCard } from "@/components/admin/FacebookFeedCard";
 import type { Vehicle } from "@/lib/types/inventory";
 import type { StorefrontBranding } from "@/lib/branding/schema";
+import {
+  buildStockAgeingReport,
+  type AgeingBucket,
+  type StockAgeingItem,
+} from "@/lib/reports/ageing";
+import { formatAud } from "@/lib/utils";
 
 interface InventoryPageClientProps {
   initialVehicles: Vehicle[];
@@ -19,6 +25,8 @@ interface InventoryPageClientProps {
   dealershipName?: string;
   dealerPhone?: string;
   dealerAddress?: string;
+  privateCostMap?: Record<string, number>;
+  canViewFinancials?: boolean;
 }
 
 export function InventoryPageClient({
@@ -30,9 +38,30 @@ export function InventoryPageClient({
   dealershipName,
   dealerPhone,
   dealerAddress,
+  privateCostMap = {},
+  canViewFinancials = true,
 }: InventoryPageClientProps) {
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
+
+  const ageingReport = useMemo(
+    () => buildStockAgeingReport(initialVehicles, privateCostMap),
+    [initialVehicles, privateCostMap]
+  );
+
+  const ageingMap = useMemo(() => {
+    const map: Record<string, StockAgeingItem> = {};
+    for (const item of ageingReport.items) {
+      map[item.vehicle.id] = item;
+    }
+    return map;
+  }, [ageingReport.items]);
+
+  const filteredVehicles = useMemo(() => {
+    if (selectedBucket === "all") return initialVehicles;
+    return initialVehicles.filter((v) => ageingMap[v.id]?.bucket === selectedBucket);
+  }, [initialVehicles, selectedBucket, ageingMap]);
 
   const totalCount = initialVehicles.length;
   const publishedCount = initialVehicles.filter((v) => v.publication_status === "published").length;
@@ -104,19 +133,108 @@ export function InventoryPageClient({
         </div>
       </div>
 
+      {/* Stock Ageing & Yard Velocity KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Avg Days in Yard</span>
+            <Clock className="w-3.5 h-3.5 text-blue-500" />
+          </div>
+          <div className="text-2xl font-black mt-1">
+            {ageingReport.summary.averageDaysInYard}{" "}
+            <span className="text-xs font-semibold text-slate-400">days</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Critical Aged (61+d)</span>
+            <Flame className="w-3.5 h-3.5 text-rose-500" />
+          </div>
+          <div className="text-2xl font-black mt-1 text-rose-600">
+            {ageingReport.summary.criticalOver60Count}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Capital Locked</span>
+            <DollarSign className="w-3.5 h-3.5 text-amber-500" />
+          </div>
+          <div className="text-2xl font-black mt-1">
+            {canViewFinancials
+              ? formatAud(ageingReport.summary.totalCapitalLockedCents)
+              : "Restricted"}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Accrued Holding Cost</span>
+            <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
+          </div>
+          <div className="text-2xl font-black mt-1 text-rose-600">
+            {canViewFinancials
+              ? formatAud(ageingReport.summary.totalAccruedHoldingCostCents)
+              : "Restricted"}
+          </div>
+        </div>
+      </div>
+
       {/* Facebook AIA Catalog Sync Card */}
       <FacebookFeedCard />
 
+      {/* Stock Ageing Bucket Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-bold text-slate-500 mr-1">Filter by Yard Age:</span>
+        {(
+          [
+            { id: "all", label: `All (${initialVehicles.length})` },
+            {
+              id: "fresh",
+              label: `0–30d Fresh (${ageingReport.items.filter((i) => i.bucket === "fresh").length})`,
+            },
+            {
+              id: "watch",
+              label: `31–45d Watch (${ageingReport.items.filter((i) => i.bucket === "watch").length})`,
+            },
+            {
+              id: "aged",
+              label: `46–60d Aged (${ageingReport.items.filter((i) => i.bucket === "aged").length})`,
+            },
+            {
+              id: "critical",
+              label: `61+d Critical (${ageingReport.items.filter((i) => i.bucket === "critical").length})`,
+            },
+          ] as const
+        ).map((pill) => (
+          <button
+            key={pill.id}
+            type="button"
+            onClick={() => setSelectedBucket(pill.id)}
+            className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+              selectedBucket === pill.id
+                ? "bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600"
+                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
       {/* Inventory Table */}
       <InventoryTable
-        key={initialVehicles.map((v) => v.id).join(",")}
-        initialVehicles={initialVehicles}
+        key={filteredVehicles.map((v) => v.id).join(",")}
+        initialVehicles={filteredVehicles}
         dealershipId={dealershipId}
         branchId={branchId}
         branding={branding}
         dealershipName={dealershipName}
         dealerPhone={dealerPhone}
         dealerAddress={dealerAddress}
+        ageingMap={ageingMap}
+        canViewFinancials={canViewFinancials}
       />
 
       {/* Add Vehicle Modal */}

@@ -1,7 +1,7 @@
 import React from "react";
 import { InventoryPageClient } from "@/components/admin/InventoryPageClient";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
-import { fetchTenantVehicles } from "@/lib/supabase/queries";
+import { fetchTenantAgeingData, fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminInventoryPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [{ vehicles, source }, branding, branchScope] = await Promise.all([
+  const [{ vehicles, source }, ageingData, branding, branchScope] = await Promise.all([
     fetchTenantVehicles(ctx.dealershipId),
+    fetchTenantAgeingData(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
     getEffectiveBranchScope({
       userId: ctx.userId,
@@ -19,6 +20,7 @@ export default async function AdminInventoryPage() {
       role: ctx.role,
     }),
   ]);
+  const canViewFinancials = ["owner", "admin", "manager"].includes(ctx.role);
 
   const matchedBranch = branchScope.activeBranch || branchScope.visibleBranches[0] || null;
   const scopedVehicles = branchScope.activeBranch
@@ -58,6 +60,8 @@ export default async function AdminInventoryPage() {
       dealershipName={ctx.dealershipName}
       dealerPhone={dealerPhone}
       dealerAddress={dealerAddress}
+      privateCostMap={canViewFinancials ? ageingData.privateCostMap : {}}
+      canViewFinancials={canViewFinancials}
     />
   );
 }
