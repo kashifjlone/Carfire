@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Car,
-  FileSpreadsheet,
   Users,
   UserCheck,
   CreditCard,
@@ -38,7 +37,6 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard Home", icon: LayoutDashboard, iconColor: "text-cyan-400" },
   { href: "/admin/inventory", label: "Inventory", icon: Car, iconColor: "text-blue-400" },
-  { href: "/admin/import", label: "Import Stock (CSV)", icon: FileSpreadsheet, iconColor: "text-emerald-400" },
   { href: "/admin/leads", label: "Leads & CRM", icon: Users, iconColor: "text-indigo-400", badge: "leads" },
   { href: "/admin/messages", label: "Message History", icon: MessageSquare, iconColor: "text-sky-400" },
   { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-400" },
