@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Building2,
-  Car,
   Users,
   ShieldCheck,
   Search,
@@ -20,7 +19,19 @@ import {
   AlertTriangle,
   Wrench,
   Inbox,
+  Plus,
+  DollarSign,
+  SlidersHorizontal,
+  Receipt,
+  X,
 } from "lucide-react";
+import { formatAud } from "@/lib/utils";
+import {
+  createDealershipBySuperAdminAction,
+  recordSaasPaymentAction,
+  updateDealerCommercialTermsAction,
+  type SaasPaymentRecord,
+} from "@/lib/super-admin/billing-actions";
 import {
   setMaintenanceModeAction,
   type MaintenanceState,
@@ -57,17 +68,47 @@ export function SuperAdminDashboard({
   initialAnnouncements = [],
   initialMaintenance,
   initialQuotes = [],
+  initialPayments = [],
   operatorEmail,
 }: {
   initialDealerships: SuperAdminDealershipRow[];
   initialAnnouncements?: PlatformAnnouncement[];
   initialMaintenance?: MaintenanceState;
   initialQuotes?: PlatformQuoteLead[];
+  initialPayments?: SaasPaymentRecord[];
   operatorEmail: string;
 }) {
   const router = useRouter();
   const [dealerships, setDealerships] = useState<SuperAdminDealershipRow[]>(initialDealerships);
   const [announcements, setAnnouncements] = useState<PlatformAnnouncement[]>(initialAnnouncements);
+  const [payments, setPayments] = useState<SaasPaymentRecord[]>(initialPayments);
+  const [subFilter, setSubFilter] = useState<"all" | "active" | "trialing" | "past_due">("all");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newDealer, setNewDealer] = useState({
+    name: "",
+    abn: "",
+    email: "",
+    phone: "",
+    state: "NSW" as "NSW" | "VIC" | "QLD" | "SA" | "WA" | "TAS" | "ACT" | "NT",
+    planId: "plan_starter" as PlanId,
+    negotiatedDollars: "",
+    billingCycle: "monthly" as "monthly" | "quarterly" | "annual" | "custom",
+    trialDays: "14",
+  });
+  const [paymentTarget, setPaymentTarget] = useState<{
+    dealer: SuperAdminDealershipRow;
+    amountDollars: string;
+    paymentMethod: "bank_transfer" | "stripe" | "cash" | "other";
+    referenceNumber: string;
+    periodDays: string;
+    notes: string;
+  } | null>(null);
+  const [termsTarget, setTermsTarget] = useState<{
+    dealer: SuperAdminDealershipRow;
+    negotiatedDollars: string;
+    billingCycle: "monthly" | "quarterly" | "annual" | "custom";
+    customMaxVehicles: string;
+  } | null>(null);
   const [maintenance, setMaintenance] = useState<MaintenanceState>(
     initialMaintenance || {
       enabled: false,
@@ -88,6 +129,15 @@ export function SuperAdminDashboard({
   const activity = computeTenantActivitySummary(dealerships);
 
   const filtered = dealerships.filter((d) => {
+    if (subFilter === "active" && d.subscriptionStatus !== "active") return false;
+    if (subFilter === "trialing" && d.subscriptionStatus !== "trialing") return false;
+    if (
+      subFilter === "past_due" &&
+      d.subscriptionStatus !== "past_due" &&
+      d.subscriptionStatus !== "canceled"
+    ) {
+      return false;
+    }
     if (healthFilter === "at_risk") {
       const h = activity.byDealershipId[d.id];
       if (h !== "churn_risk" && h !== "unused") return false;
@@ -102,9 +152,23 @@ export function SuperAdminDashboard({
     );
   });
 
+  const PLAN_DEFAULT_CENTS: Record<PlanId, number> = {
+    plan_starter: 19900,
+    plan_growth: 34900,
+    plan_scale: 54900,
+  };
+
+  const estimatedMrrCents = dealerships
+    .filter((d) => d.subscriptionStatus === "active")
+    .reduce(
+      (acc, d) =>
+        acc + (typeof d.negotiatedFeeCents === "number" ? d.negotiatedFeeCents : PLAN_DEFAULT_CENTS[d.planId]),
+      0
+    );
+  const totalCollectedCents = payments.reduce((acc, p) => acc + p.amountCents, 0);
+
   const activePaidCount = dealerships.filter((d) => d.subscriptionStatus === "active").length;
   const trialingCount = dealerships.filter((d) => d.subscriptionStatus === "trialing").length;
-  const totalVehicles = dealerships.reduce((acc, d) => acc + d.vehicleCount, 0);
 
   const handlePlanOrStatusUpdate = async (
     dealerId: string,
@@ -242,6 +306,121 @@ export function SuperAdminDashboard({
     setQuotes((prev) => prev.map((q) => (q.id === id ? { ...q, status } : q)));
   };
 
+  const handleCreateDealer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setBusyId("create-dealer");
+    const negotiatedFeeCents = newDealer.negotiatedDollars.trim()
+      ? Math.max(0, Math.round(Number(newDealer.negotiatedDollars) * 100))
+      : null;
+    const res = await createDealershipBySuperAdminAction({
+      name: newDealer.name,
+      abn: newDealer.abn,
+      email: newDealer.email,
+      phone: newDealer.phone,
+      state: newDealer.state,
+      planId: newDealer.planId,
+      negotiatedFeeCents,
+      billingCycle: newDealer.billingCycle,
+      trialDays: Number(newDealer.trialDays) || 14,
+    });
+    setBusyId(null);
+    if (!res.success) {
+      setNotice({ type: "err", text: res.error || "Failed to create dealership." });
+      return;
+    }
+    setShowCreateModal(false);
+    setNewDealer({
+      name: "",
+      abn: "",
+      email: "",
+      phone: "",
+      state: "NSW",
+      planId: "plan_starter",
+      negotiatedDollars: "",
+      billingCycle: "monthly",
+      trialDays: "14",
+    });
+    setNotice({ type: "ok", text: "Dealership created & welcome email sent! Refreshing list..." });
+    router.refresh();
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentTarget) return;
+    const amountCents = Math.max(0, Math.round((Number(paymentTarget.amountDollars) || 0) * 100));
+    const periodDays = Math.max(1, Number(paymentTarget.periodDays) || 30);
+    setBusyId(`pay-${paymentTarget.dealer.id}`);
+    const res = await recordSaasPaymentAction({
+      dealershipId: paymentTarget.dealer.id,
+      dealershipName: paymentTarget.dealer.name,
+      amountCents,
+      paymentMethod: paymentTarget.paymentMethod,
+      referenceNumber: paymentTarget.referenceNumber,
+      periodDays,
+      notes: paymentTarget.notes,
+    });
+    setBusyId(null);
+    if (!res.success || !res.payment) {
+      setNotice({ type: "err", text: res.error || "Failed to record payment." });
+      return;
+    }
+    setPayments((prev) => [res.payment!, ...prev]);
+    setDealerships((prev) =>
+      prev.map((d) =>
+        d.id === paymentTarget.dealer.id
+          ? {
+              ...d,
+              subscriptionStatus: "active",
+              subscriptionEndsAt: res.subscriptionEndsAt || d.subscriptionEndsAt,
+            }
+          : d
+      )
+    );
+    setPaymentTarget(null);
+    setNotice({
+      type: "ok",
+      text: `Recorded ${formatAud(amountCents)} payment & extended subscription by ${periodDays} days.`,
+    });
+  };
+
+  const handleSaveCommercialTerms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!termsTarget) return;
+    const negotiatedFeeCents = termsTarget.negotiatedDollars.trim()
+      ? Math.max(0, Math.round(Number(termsTarget.negotiatedDollars) * 100))
+      : null;
+    const customMaxVehicles = termsTarget.customMaxVehicles.trim()
+      ? Math.max(1, Number(termsTarget.customMaxVehicles))
+      : null;
+    setBusyId(`terms-${termsTarget.dealer.id}`);
+    const res = await updateDealerCommercialTermsAction({
+      dealershipId: termsTarget.dealer.id,
+      negotiatedFeeCents,
+      billingCycle: termsTarget.billingCycle,
+      customMaxVehicles,
+    });
+    setBusyId(null);
+    if (!res.success) {
+      setNotice({ type: "err", text: res.error || "Failed to update terms." });
+      return;
+    }
+    setDealerships((prev) =>
+      prev.map((d) =>
+        d.id === termsTarget.dealer.id
+          ? {
+              ...d,
+              negotiatedFeeCents,
+              billingCycle: termsTarget.billingCycle,
+              customMaxVehicles,
+            }
+          : d
+      )
+    );
+    setTermsTarget(null);
+    setNotice({ type: "ok", text: "Negotiated fee & custom vehicle quota updated." });
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -258,17 +437,27 @@ export function SuperAdminDashboard({
             </p>
           </div>
 
-          <Link
-            href="/admin/inventory"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold transition self-start"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Dealer Admin</span>
-          </Link>
+          <div className="flex items-center gap-2.5 self-start">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Dealership</span>
+            </button>
+            <Link
+              href="/admin/inventory"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Dealer Admin</span>
+            </Link>
+          </div>
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-slate-400 text-xs">
               <span>Total Dealerships</span>
@@ -295,10 +484,20 @@ export function SuperAdminDashboard({
 
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-slate-400 text-xs">
-              <span>Total Platform Vehicles</span>
-              <Car className="w-4 h-4 text-purple-400" />
+              <span>Estimated MRR</span>
+              <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-2xl font-black mt-1">{totalVehicles}</div>
+            <div className="text-2xl font-black mt-1 text-emerald-400">
+              {formatAud(estimatedMrrCents)}
+            </div>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between text-slate-400 text-xs">
+              <span>Collected ({payments.length} tx)</span>
+              <Receipt className="w-4 h-4 text-purple-400" />
+            </div>
+            <div className="text-2xl font-black mt-1">{formatAud(totalCollectedCents)}</div>
           </div>
         </div>
 
@@ -515,16 +714,42 @@ export function SuperAdminDashboard({
           </div>
         )}
 
-        {/* Search */}
-        <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search dealership, ABN, email, or domain..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        {/* Search & Subscription Filter Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative max-w-md flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search dealership, ABN, email, or domain..."
+              className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "active", label: "Active Paid" },
+                { id: "trialing", label: "Free Trials" },
+                { id: "past_due", label: "Past Due / Canceled" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSubFilter(tab.id)}
+                className={`px-3 py-2 rounded-xl font-bold transition ${
+                  subFilter === tab.id
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Dealerships Table */}
@@ -625,19 +850,113 @@ export function SuperAdminDashboard({
                     </td>
 
                     <td className="py-4 px-4 text-right">
-                      <button
-                        type="button"
-                        disabled={busyId === `view-${d.id}`}
-                        onClick={() => handleViewAsDealer(d)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition disabled:opacity-50"
-                      >
-                        {busyId === `view-${d.id}` ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Eye className="w-3.5 h-3.5" />
-                        )}
-                        <span>View as Dealer (Read-Only)</span>
-                      </button>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPaymentTarget({
+                              dealer: d,
+                              amountDollars: String(
+                                Math.round(
+                                  (typeof d.negotiatedFeeCents === "number"
+                                    ? d.negotiatedFeeCents
+                                    : PLAN_DEFAULT_CENTS[d.planId]) / 100
+                                )
+                              ),
+                              paymentMethod: "bank_transfer",
+                              referenceNumber: "",
+                              periodDays: "30",
+                              notes: "",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
+                          title="Record bank transfer / manual payment & extend subscription"
+                        >
+                          <DollarSign className="w-3.5 h-3.5" />
+                          <span>Record Payment</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTermsTarget({
+                              dealer: d,
+                              negotiatedDollars:
+                                typeof d.negotiatedFeeCents === "number"
+                                  ? String(Math.round(d.negotiatedFeeCents / 100))
+                                  : "",
+                              billingCycle: (d.billingCycle as "monthly" | "quarterly" | "annual" | "custom") || "monthly",
+                              customMaxVehicles:
+                                typeof d.customMaxVehicles === "number"
+                                  ? String(d.customMaxVehicles)
+                                  : "",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold transition"
+                          title="Set negotiated fee & custom vehicle quota"
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                          <span>Terms</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === `view-${d.id}`}
+                          onClick={() => handleViewAsDealer(d)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition disabled:opacity-50"
+                        >
+                          {busyId === `view-${d.id}` ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                          <span>View as Dealer</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Recent SaaS Payments Ledger */}
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <Receipt className="w-4 h-4 text-emerald-400" />
+              <span>SaaS Subscription Payment Ledger</span>
+            </div>
+            <span className="text-xs text-slate-400">{payments.length} recorded payments</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Dealership</th>
+                  <th className="py-2.5 px-3">Method &amp; Ref</th>
+                  <th className="py-2.5 px-3">Period</th>
+                  <th className="py-2.5 px-3 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {payments.slice(0, 15).map((p) => (
+                  <tr key={p.id}>
+                    <td className="py-2.5 px-3 font-mono text-slate-400">
+                      {p.createdAt.slice(0, 10)}
+                    </td>
+                    <td className="py-2.5 px-3 font-bold text-slate-200">
+                      {p.dealershipName || p.dealershipId}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-300">
+                      {p.paymentMethod} {p.referenceNumber ? `• ${p.referenceNumber}` : ""}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-400">+{p.periodDays} days</td>
+                    <td className="py-2.5 px-3 text-right font-bold text-emerald-400">
+                      {formatAud(p.amountCents)}
                     </td>
                   </tr>
                 ))}
@@ -646,6 +965,275 @@ export function SuperAdminDashboard({
           </div>
         </div>
       </div>
+
+      {/* Create Dealership Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateDealer}
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative"
+          >
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-base font-black">Create New Dealership Workspace</h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <input
+                type="text"
+                required
+                placeholder="Dealership Name"
+                value={newDealer.name}
+                onChange={(e) => setNewDealer((d) => ({ ...d, name: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <input
+                type="text"
+                required
+                placeholder="ABN (11 digits)"
+                value={newDealer.abn}
+                onChange={(e) => setNewDealer((d) => ({ ...d, abn: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <input
+                type="email"
+                required
+                placeholder="Owner Work Email"
+                value={newDealer.email}
+                onChange={(e) => setNewDealer((d) => ({ ...d, email: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Phone (e.g. 0412 345 678)"
+                value={newDealer.phone}
+                onChange={(e) => setNewDealer((d) => ({ ...d, phone: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <select
+                value={newDealer.planId}
+                onChange={(e) => setNewDealer((d) => ({ ...d, planId: e.target.value as PlanId }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              >
+                <option value="plan_starter">Starter ($199/mo)</option>
+                <option value="plan_growth">Growth ($349/mo)</option>
+                <option value="plan_scale">Scale ($549/mo)</option>
+              </select>
+              <input
+                type="number"
+                placeholder="Negotiated Fee ($ AUD, optional)"
+                value={newDealer.negotiatedDollars}
+                onChange={(e) => setNewDealer((d) => ({ ...d, negotiatedDollars: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === "create-dealer"}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+              >
+                {busyId === "create-dealer" ? "Creating..." : "Create & Send Welcome"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Record Payment Modal */}
+      {paymentTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRecordPayment}
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+          >
+            <h3 className="text-base font-black">
+              Record Payment — {paymentTarget.dealer.name}
+            </h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Amount (AUD $)</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={paymentTarget.amountDollars}
+                  onChange={(e) =>
+                    setPaymentTarget((p) => (p ? { ...p, amountDollars: e.target.value } : p))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Extend Days</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={paymentTarget.periodDays}
+                  onChange={(e) =>
+                    setPaymentTarget((p) => (p ? { ...p, periodDays: e.target.value } : p))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Method</label>
+                <select
+                  value={paymentTarget.paymentMethod}
+                  onChange={(e) =>
+                    setPaymentTarget((p) =>
+                      p
+                        ? {
+                            ...p,
+                            paymentMethod: e.target.value as
+                              | "bank_transfer"
+                              | "stripe"
+                              | "cash"
+                              | "other",
+                          }
+                        : p
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                >
+                  <option value="bank_transfer">Bank Transfer / EFT</option>
+                  <option value="stripe">Stripe</option>
+                  <option value="cash">Cash</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Bank Ref / Receipt #</label>
+                <input
+                  type="text"
+                  placeholder="EFT-2026-001"
+                  value={paymentTarget.referenceNumber}
+                  onChange={(e) =>
+                    setPaymentTarget((p) => (p ? { ...p, referenceNumber: e.target.value } : p))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === `pay-${paymentTarget.dealer.id}`}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                Record &amp; Activate
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Commercial Terms Modal */}
+      {termsTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveCommercialTerms}
+            className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+          >
+            <h3 className="text-base font-black">
+              Commercial Terms — {termsTarget.dealer.name}
+            </h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">
+                  Negotiated Monthly Fee ($ AUD, leave blank for plan default)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={termsTarget.negotiatedDollars}
+                  onChange={(e) =>
+                    setTermsTarget((t) => (t ? { ...t, negotiatedDollars: e.target.value } : t))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Billing Cycle</label>
+                <select
+                  value={termsTarget.billingCycle}
+                  onChange={(e) =>
+                    setTermsTarget((t) =>
+                      t
+                        ? {
+                            ...t,
+                            billingCycle: e.target.value as
+                              | "monthly"
+                              | "quarterly"
+                              | "annual"
+                              | "custom",
+                          }
+                        : t
+                    )
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                  <option value="annual">Annual</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">
+                  Custom Max Vehicles Override (blank = plan default)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={termsTarget.customMaxVehicles}
+                  onChange={(e) =>
+                    setTermsTarget((t) => (t ? { ...t, customMaxVehicles: e.target.value } : t))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTermsTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === `terms-${termsTarget.dealer.id}`}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+              >
+                Save Terms
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

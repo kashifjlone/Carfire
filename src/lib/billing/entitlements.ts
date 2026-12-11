@@ -71,21 +71,27 @@ export function evaluateVehiclePublishQuota(params: {
   planId: PlanId;
   currentPublishedCount: number;
   incomingAdditionalPublished: number;
+  customMaxVehicles?: number | null;
 }): { allowed: boolean; maxVehicles: number; error?: string } {
   const plan = SAAS_PLANS.find((p) => p.id === params.planId) || SAAS_PLANS[0];
+  const maxVehicles =
+    typeof params.customMaxVehicles === "number" && params.customMaxVehicles > 0
+      ? params.customMaxVehicles
+      : plan.maxVehicles;
+
   if (params.incomingAdditionalPublished <= 0) {
-    return { allowed: true, maxVehicles: plan.maxVehicles };
+    return { allowed: true, maxVehicles };
   }
 
-  if (params.currentPublishedCount + params.incomingAdditionalPublished > plan.maxVehicles) {
+  if (params.currentPublishedCount + params.incomingAdditionalPublished > maxVehicles) {
     return {
       allowed: false,
-      maxVehicles: plan.maxVehicles,
-      error: `${plan.name} limit reached (${plan.maxVehicles} published vehicles max). Upgrade your plan in Admin → Billing or save as Draft.`,
+      maxVehicles,
+      error: `${plan.name} limit reached (${maxVehicles} published vehicles max). Upgrade your plan in Admin → Billing or save as Draft.`,
     };
   }
 
-  return { allowed: true, maxVehicles: plan.maxVehicles };
+  return { allowed: true, maxVehicles };
 }
 
 export async function getDealershipEntitlements(dealershipId: string): Promise<DealershipEntitlements> {
@@ -93,6 +99,7 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
   let subscriptionStatus = "trialing";
   let trialEndsAt: string | null = null;
   let overrides: Record<string, unknown> | null = null;
+  let customMaxVehicles: number | null = null;
   let publishedVehiclesCount = 0;
 
   const admin = createServiceRoleClient();
@@ -119,6 +126,9 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
         if (row.feature_flags && typeof row.feature_flags === "object") {
           overrides = row.feature_flags as Record<string, unknown>;
         }
+        if (typeof row.custom_max_vehicles === "number") {
+          customMaxVehicles = row.custom_max_vehicles;
+        }
       }
       if (typeof count === "number") {
         publishedVehiclesCount = count;
@@ -135,7 +145,7 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
     planName: plan.name,
     subscriptionStatus,
     trialEndsAt,
-    maxVehicles: plan.maxVehicles,
+    maxVehicles: customMaxVehicles || plan.maxVehicles,
     publishedVehiclesCount,
     features: resolvePlanFeatures(planId, overrides),
   };
@@ -154,6 +164,7 @@ export async function assertCanPublishVehicles(params: {
     planId: ent.planId,
     currentPublishedCount: ent.publishedVehiclesCount,
     incomingAdditionalPublished: params.incomingAdditionalPublished,
+    customMaxVehicles: ent.maxVehicles,
   });
 
   return { allowed: check.allowed, error: check.error };

@@ -6,6 +6,7 @@ import { fetchSuperAdminDealerships } from "@/lib/super-admin/actions";
 import { listPlatformAnnouncementsAction } from "@/lib/super-admin/announcements";
 import { getMaintenanceState } from "@/lib/super-admin/maintenance";
 import { listPlatformQuotesAction } from "@/lib/super-admin/quotes";
+import { listSaasPaymentsAction } from "@/lib/super-admin/billing-actions";
 import { SuperAdminDashboard } from "@/components/super-admin/SuperAdminDashboard";
 
 export const dynamic = "force-dynamic";
@@ -30,11 +31,12 @@ export default async function SuperAdminPage() {
     );
   }
 
-  const [dealerships, announcements, maintenance, quotes] = await Promise.all([
+  const [dealerships, announcements, maintenance, quotes, payments] = await Promise.all([
     fetchSuperAdminDealerships(),
     listPlatformAnnouncementsAction(),
     getMaintenanceState(),
     listPlatformQuotesAction(),
+    listSaasPaymentsAction(),
   ]);
 
   return (
@@ -43,6 +45,7 @@ export default async function SuperAdminPage() {
       initialAnnouncements={announcements}
       initialMaintenance={maintenance}
       initialQuotes={quotes}
+      initialPayments={payments}
       operatorEmail={auth.email}
     />
   );

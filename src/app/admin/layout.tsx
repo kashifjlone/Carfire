@@ -5,10 +5,12 @@ import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 import { SubscriptionNoticeBanner } from "@/components/admin/SubscriptionNoticeBanner";
+import { SubscriptionLockOverlay } from "@/components/admin/SubscriptionLockOverlay";
 import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncementBanner";
 import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
+import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
 import { getMaintenanceState } from "@/lib/super-admin/maintenance";
 import { Car, Shield } from "lucide-react";
@@ -21,6 +23,7 @@ export default async function AdminLayout({
   const ctx = await getAuthenticatedTenantContext();
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
+  let subscriptionLock: SubscriptionLockResult = { locked: false };
   const [activeAnnouncement, maintenanceState] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
@@ -36,7 +39,7 @@ export default async function AdminLayout({
         .eq("stage", "new"),
       admin
         .from("dealerships")
-        .select("subscription_status, trial_ends_at, plan_id")
+        .select("subscription_status, trial_ends_at, subscription_ends_at, plan_id")
         .eq("id", ctx.dealershipId)
         .maybeSingle(),
     ]);
@@ -50,6 +53,12 @@ export default async function AdminLayout({
         subscriptionStatus: dealerSub.subscription_status as string | null,
         trialEndsAt: dealerSub.trial_ends_at as string | null,
         planTier: dealerSub.plan_id as string | null,
+      });
+      subscriptionLock = evaluateSubscriptionLock({
+        subscriptionStatus: dealerSub.subscription_status as string | null,
+        trialEndsAt: dealerSub.trial_ends_at as string | null,
+        subscriptionEndsAt: dealerSub.subscription_ends_at as string | null,
+        isSupportView: ctx.isSupportView,
       });
     }
   }
@@ -96,6 +105,7 @@ export default async function AdminLayout({
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col overflow-y-auto relative">
         <MaintenanceOverlay state={maintenanceState} />
+        <SubscriptionLockOverlay lock={subscriptionLock} />
         {ctx.isSupportView && (
           <div className="bg-amber-500 text-slate-950 px-6 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span>

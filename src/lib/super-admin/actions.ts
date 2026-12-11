@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -23,6 +23,10 @@ export interface SuperAdminDealershipRow {
   planId: PlanId;
   subscriptionStatus: string;
   trialEndsAt: string | null;
+  subscriptionEndsAt?: string | null;
+  negotiatedFeeCents?: number | null;
+  billingCycle?: string;
+  customMaxVehicles?: number | null;
   vehicleCount: number;
   publishedCount: number;
   leadCount: number;
@@ -113,6 +117,12 @@ export async function fetchSuperAdminDealerships(): Promise<SuperAdminDealership
       planId,
       subscriptionStatus: String(d.subscription_status || "trialing"),
       trialEndsAt: d.trial_ends_at ? String(d.trial_ends_at) : null,
+      subscriptionEndsAt: d.subscription_ends_at ? String(d.subscription_ends_at) : null,
+      negotiatedFeeCents:
+        typeof d.negotiated_fee_cents === "number" ? d.negotiated_fee_cents : null,
+      billingCycle: String(d.billing_cycle || "monthly"),
+      customMaxVehicles:
+        typeof d.custom_max_vehicles === "number" ? d.custom_max_vehicles : null,
       vehicleCount: stats.total,
       publishedCount: stats.published,
       leadCount: leadCounts.get(id) || 0,
