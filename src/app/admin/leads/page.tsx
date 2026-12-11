@@ -1,4 +1,6 @@
 import React from "react";
+import Link from "next/link";
+import { MessageSquare } from "lucide-react";
 import { LeadsKanban } from "@/components/admin/LeadsKanban";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantLeads } from "@/lib/supabase/queries";
@@ -17,11 +19,21 @@ export default async function AdminLeadsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">Leads & CRM Pipeline</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Track buyer enquiries from your storefront website, WhatsApp clicks, and finance requests.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight">Leads &amp; CRM Pipeline</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Track buyer enquiries from your storefront website and WhatsApp clicks.
+          </p>
+        </div>
+
+        <Link
+          href="/admin/messages"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-semibold transition shadow-sm self-start"
+        >
+          <MessageSquare className="w-4 h-4 text-sky-500" />
+          <span>Message History</span>
+        </Link>
       </div>
 
       {/* KPI Cards */}

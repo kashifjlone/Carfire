@@ -1,7 +1,8 @@
 import React from "react";
+import Link from "next/link";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantMessages } from "@/lib/crm/message-log";
-import { MessageSquare, Mail, MessageCircle, CheckCircle2, Ban } from "lucide-react";
+import { MessageSquare, Mail, MessageCircle, CheckCircle2, Ban, ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +12,24 @@ export default async function AdminMessagesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">
-          Customer Message History
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Centralized audit log of outbound SMS, WhatsApp quotes, and email notifications for{" "}
-          {ctx.dealershipName}.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight">
+            Customer Message History
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Centralized audit log of outbound SMS, WhatsApp quotes, and email notifications for{" "}
+            {ctx.dealershipName}.
+          </p>
+        </div>
+
+        <Link
+          href="/admin/leads"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-xs font-bold transition shadow-sm self-start"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Leads &amp; CRM</span>
+        </Link>
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
