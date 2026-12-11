@@ -9,16 +9,29 @@ import { fetchFinanceOperationsAction } from "@/lib/accounting/ledger-actions";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantAccountingSales } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAccountingPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [sales, financeOps, branding] = await Promise.all([
+  const [allSales, financeOps, branding, branchScope] = await Promise.all([
     fetchTenantAccountingSales(ctx.dealershipId),
     fetchFinanceOperationsAction(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
+    getEffectiveBranchScope({
+      userId: ctx.userId,
+      dealershipId: ctx.dealershipId,
+      role: ctx.role,
+    }),
   ]);
+
+  const sales = branchScope.activeBranch
+    ? allSales.filter((s) =>
+        s.branchName.toLowerCase().includes(branchScope.activeBranch!.name.toLowerCase()) ||
+        branchScope.activeBranch!.name.toLowerCase().includes(s.branchName.toLowerCase())
+      )
+    : allSales;
   const metrics = calculateAccountingSummary(sales);
   const totalExpensesCents = financeOps.expenses.reduce((acc, e) => acc + e.amountCents, 0);
   const totalCommissionsCents = financeOps.commissions.reduce((acc, c) => acc + c.commissionCents, 0);

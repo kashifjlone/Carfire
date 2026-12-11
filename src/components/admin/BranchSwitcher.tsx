@@ -14,9 +14,11 @@ export interface BranchOption {
 export function BranchSwitcher({
   branches,
   activeBranchId,
+  canViewAllBranches = true,
 }: {
   branches: BranchOption[];
   activeBranchId: string;
+  canViewAllBranches?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -35,11 +37,13 @@ export function BranchSwitcher({
       <select
         aria-label="Active Dealership Branch"
         value={activeBranchId}
-        disabled={isPending}
+        disabled={isPending || (!canViewAllBranches && branches.length <= 1)}
         onChange={(e) => handleChange(e.target.value)}
         className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
       >
-        <option value="all">All Branches ({branches.length})</option>
+        {canViewAllBranches && (
+          <option value="all">All Branches ({branches.length})</option>
+        )}
         {branches.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name} ({b.state})

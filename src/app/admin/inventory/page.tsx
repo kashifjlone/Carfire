@@ -1,34 +1,31 @@
 import React from "react";
-import { cookies } from "next/headers";
 import { InventoryPageClient } from "@/components/admin/InventoryPageClient";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { ACTIVE_BRANCH_COOKIE } from "@/lib/branches/branch-store";
-import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInventoryPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [{ vehicles, source }, branding, branches, cookieStore] = await Promise.all([
+  const [{ vehicles, source }, branding, branchScope] = await Promise.all([
     fetchTenantVehicles(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
-    fetchDealershipBranchesAction(ctx.dealershipId),
-    cookies(),
+    getEffectiveBranchScope({
+      userId: ctx.userId,
+      dealershipId: ctx.dealershipId,
+      role: ctx.role,
+    }),
   ]);
 
-  const selectedBranchId = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
-  const matchedBranch =
-    selectedBranchId !== "all"
-      ? branches.find((b) => b.id === selectedBranchId && b.isActive)
-      : branches.find((b) => b.id === ctx.branchId) || branches[0];
-
-  const scopedVehicles =
-    selectedBranchId !== "all" && matchedBranch
-      ? vehicles.filter((v) => v.branch_id === matchedBranch.id)
-      : vehicles;
+  const matchedBranch = branchScope.activeBranch || branchScope.visibleBranches[0] || null;
+  const scopedVehicles = branchScope.activeBranch
+    ? vehicles.filter((v) => v.branch_id === branchScope.activeBranch!.id)
+    : branchScope.canViewAllBranches
+      ? vehicles
+      : vehicles.filter((v) => branchScope.allowedBranchIds.includes(v.branch_id));
 
   let dealerPhone: string | undefined = matchedBranch?.phone || undefined;
   const dealerAddress: string | undefined = matchedBranch

@@ -1,6 +1,5 @@
 import React from "react";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -11,8 +10,7 @@ import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncem
 import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
 import { BranchSwitcher } from "@/components/admin/BranchSwitcher";
-import { ACTIVE_BRANCH_COOKIE } from "@/lib/branches/branch-store";
-import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
@@ -29,19 +27,16 @@ export default async function AdminLayout({
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
-  const [activeAnnouncement, maintenanceState, branches, cookieStore, platformAuth] = await Promise.all([
+  const [activeAnnouncement, maintenanceState, branchScope, platformAuth] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
-    fetchDealershipBranchesAction(ctx.dealershipId),
-    cookies(),
+    getEffectiveBranchScope({
+      userId: ctx.userId,
+      dealershipId: ctx.dealershipId,
+      role: ctx.role,
+    }),
     requirePlatformAdmin(),
   ]);
-  const activeBranches = branches.filter((b) => b.isActive);
-  const cookieBranch = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
-  const activeBranchId =
-    cookieBranch !== "all" && activeBranches.some((b) => b.id === cookieBranch)
-      ? cookieBranch
-      : "all";
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
@@ -148,12 +143,13 @@ export default async function AdminLayout({
         <PlatformAnnouncementBanner announcement={activeAnnouncement} />
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
           <BranchSwitcher
-            branches={activeBranches.map((b) => ({
+            branches={branchScope.visibleBranches.map((b) => ({
               id: b.id,
               name: b.name,
               state: b.state,
             }))}
-            activeBranchId={activeBranchId}
+            activeBranchId={branchScope.effectiveBranchId}
+            canViewAllBranches={branchScope.canViewAllBranches}
           />
           <div className="flex items-center gap-3">
             <AppDownloadModal dealershipName={ctx.dealershipName} />
