@@ -4,6 +4,7 @@ export interface PricingPlan {
   description: string;
   priceAudMonthly: number; // Excl. GST
   maxVehicles: number;
+  maxBranches: number;
   features: string[];
 }
 
@@ -14,6 +15,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     description: "Designed for small independent car yards with up to 25 cars on the lot.",
     priceAudMonthly: 199,
     maxVehicles: 25,
+    maxBranches: 1,
     features: [
       "Up to 25 published vehicles",
       "Branded Next.js storefront & custom .com.au domain",
@@ -30,6 +32,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     description: "Best for growing independent yards looking to accelerate direct buyer leads.",
     priceAudMonthly: 349,
     maxVehicles: 50,
+    maxBranches: 3,
     features: [
       "Up to 50 published vehicles",
       "Everything in Starter Plan",
@@ -45,6 +48,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     description: "For multi-branch or high-turnover dealerships with up to 100 vehicles.",
     priceAudMonthly: 549,
     maxVehicles: 100,
+    maxBranches: 25,
     features: [
       "Up to 100 published vehicles",
       "Everything in Growth Plan",

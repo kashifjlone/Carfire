@@ -27,6 +27,7 @@ export interface SuperAdminDealershipRow {
   negotiatedFeeCents?: number | null;
   billingCycle?: string;
   customMaxVehicles?: number | null;
+  customMaxBranches?: number | null;
   vehicleCount: number;
   publishedCount: number;
   leadCount: number;
@@ -123,6 +124,8 @@ export async function fetchSuperAdminDealerships(): Promise<SuperAdminDealership
       billingCycle: String(d.billing_cycle || "monthly"),
       customMaxVehicles:
         typeof d.custom_max_vehicles === "number" ? d.custom_max_vehicles : null,
+      customMaxBranches:
+        typeof d.custom_max_branches === "number" ? d.custom_max_branches : null,
       vehicleCount: stats.total,
       publishedCount: stats.published,
       leadCount: leadCounts.get(id) || 0,

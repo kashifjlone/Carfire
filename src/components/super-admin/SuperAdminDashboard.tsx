@@ -108,6 +108,7 @@ export function SuperAdminDashboard({
     negotiatedDollars: string;
     billingCycle: "monthly" | "quarterly" | "annual" | "custom";
     customMaxVehicles: string;
+    customMaxBranches: string;
   } | null>(null);
   const [maintenance, setMaintenance] = useState<MaintenanceState>(
     initialMaintenance || {
@@ -393,12 +394,16 @@ export function SuperAdminDashboard({
     const customMaxVehicles = termsTarget.customMaxVehicles.trim()
       ? Math.max(1, Number(termsTarget.customMaxVehicles))
       : null;
+    const customMaxBranches = termsTarget.customMaxBranches.trim()
+      ? Math.max(1, Number(termsTarget.customMaxBranches))
+      : null;
     setBusyId(`terms-${termsTarget.dealer.id}`);
     const res = await updateDealerCommercialTermsAction({
       dealershipId: termsTarget.dealer.id,
       negotiatedFeeCents,
       billingCycle: termsTarget.billingCycle,
       customMaxVehicles,
+      customMaxBranches,
     });
     setBusyId(null);
     if (!res.success) {
@@ -413,6 +418,7 @@ export function SuperAdminDashboard({
               negotiatedFeeCents,
               billingCycle: termsTarget.billingCycle,
               customMaxVehicles,
+              customMaxBranches,
             }
           : d
       )
@@ -890,6 +896,10 @@ export function SuperAdminDashboard({
                                 typeof d.customMaxVehicles === "number"
                                   ? String(d.customMaxVehicles)
                                   : "",
+                              customMaxBranches:
+                                typeof d.customMaxBranches === "number"
+                                  ? String(d.customMaxBranches)
+                                  : "",
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold transition"
@@ -1210,6 +1220,20 @@ export function SuperAdminDashboard({
                   value={termsTarget.customMaxVehicles}
                   onChange={(e) =>
                     setTermsTarget((t) => (t ? { ...t, customMaxVehicles: e.target.value } : t))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">
+                  Custom Max Branches Override (blank = plan default)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={termsTarget.customMaxBranches}
+                  onChange={(e) =>
+                    setTermsTarget((t) => (t ? { ...t, customMaxBranches: e.target.value } : t))
                   }
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
                 />

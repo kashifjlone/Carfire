@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -9,6 +10,9 @@ import { SubscriptionLockOverlay } from "@/components/admin/SubscriptionLockOver
 import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncementBanner";
 import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
+import { BranchSwitcher } from "@/components/admin/BranchSwitcher";
+import { ACTIVE_BRANCH_COOKIE } from "@/lib/branches/branch-store";
+import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
@@ -24,10 +28,18 @@ export default async function AdminLayout({
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
-  const [activeAnnouncement, maintenanceState] = await Promise.all([
+  const [activeAnnouncement, maintenanceState, branches, cookieStore] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
+    fetchDealershipBranchesAction(ctx.dealershipId),
+    cookies(),
   ]);
+  const activeBranches = branches.filter((b) => b.isActive);
+  const cookieBranch = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
+  const activeBranchId =
+    cookieBranch !== "all" && activeBranches.some((b) => b.id === cookieBranch)
+      ? cookieBranch
+      : "all";
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
@@ -124,9 +136,14 @@ export default async function AdminLayout({
         <SubscriptionNoticeBanner notice={subscriptionNotice} />
         <PlatformAnnouncementBanner announcement={activeAnnouncement} />
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <span>Branch: <strong>Main Showroom (Granville, NSW)</strong></span>
-          </div>
+          <BranchSwitcher
+            branches={activeBranches.map((b) => ({
+              id: b.id,
+              name: b.name,
+              state: b.state,
+            }))}
+            activeBranchId={activeBranchId}
+          />
           <div className="flex items-center gap-3">
             <AppDownloadModal dealershipName={ctx.dealershipName} />
             <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900">

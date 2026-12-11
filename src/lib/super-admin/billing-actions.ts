@@ -228,6 +228,7 @@ const CommercialTermsSchema = z.object({
   negotiatedFeeCents: z.number().int().min(0).max(10_000_000).nullable(),
   billingCycle: z.enum(["monthly", "quarterly", "annual", "custom"]),
   customMaxVehicles: z.number().int().min(1).max(10_000).nullable(),
+  customMaxBranches: z.number().int().min(1).max(500).nullable().optional(),
 });
 
 export async function updateDealerCommercialTermsAction(rawInput: unknown): Promise<{
@@ -255,6 +256,7 @@ export async function updateDealerCommercialTermsAction(rawInput: unknown): Prom
         negotiated_fee_cents: parsed.data.negotiatedFeeCents,
         billing_cycle: parsed.data.billingCycle,
         custom_max_vehicles: parsed.data.customMaxVehicles,
+        custom_max_branches: parsed.data.customMaxBranches ?? null,
       })
       .eq("id", parsed.data.dealershipId);
 

@@ -17,6 +17,7 @@ export interface DealershipEntitlements {
   subscriptionStatus: string;
   trialEndsAt: string | null;
   maxVehicles: number;
+  maxBranches: number;
   publishedVehiclesCount: number;
   features: Record<FeatureKey, boolean>;
 }
@@ -94,12 +95,40 @@ export function evaluateVehiclePublishQuota(params: {
   return { allowed: true, maxVehicles };
 }
 
+export function evaluateBranchQuota(params: {
+  planId: PlanId;
+  multiBranchEnabled: boolean;
+  currentActiveBranchesCount: number;
+  customMaxBranches?: number | null;
+}): { allowed: boolean; maxBranches: number; error?: string } {
+  const plan = SAAS_PLANS.find((p) => p.id === params.planId) || SAAS_PLANS[0];
+  const baseLimit =
+    typeof params.customMaxBranches === "number" && params.customMaxBranches > 0
+      ? params.customMaxBranches
+      : plan.maxBranches;
+
+  const maxBranches = params.multiBranchEnabled ? Math.max(1, baseLimit) : 1;
+
+  if (params.currentActiveBranchesCount >= maxBranches) {
+    return {
+      allowed: false,
+      maxBranches,
+      error: params.multiBranchEnabled
+        ? `Branch limit reached (${maxBranches} branches max on ${plan.name}). Upgrade your plan or contact support for a custom branch limit.`
+        : `Multi-branch yards are locked on ${plan.name}. Upgrade to Growth/Scale or enable Multi-Branch in Super Admin.`,
+    };
+  }
+
+  return { allowed: true, maxBranches };
+}
+
 export async function getDealershipEntitlements(dealershipId: string): Promise<DealershipEntitlements> {
   let planId: PlanId = "plan_starter";
   let subscriptionStatus = "trialing";
   let trialEndsAt: string | null = null;
   let overrides: Record<string, unknown> | null = null;
   let customMaxVehicles: number | null = null;
+  let customMaxBranches: number | null = null;
   let publishedVehiclesCount = 0;
 
   const admin = createServiceRoleClient();
@@ -129,6 +158,9 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
         if (typeof row.custom_max_vehicles === "number") {
           customMaxVehicles = row.custom_max_vehicles;
         }
+        if (typeof row.custom_max_branches === "number") {
+          customMaxBranches = row.custom_max_branches;
+        }
       }
       if (typeof count === "number") {
         publishedVehiclesCount = count;
@@ -139,6 +171,11 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
   }
 
   const plan = SAAS_PLANS.find((p) => p.id === planId) || SAAS_PLANS[0];
+  const features = resolvePlanFeatures(planId, overrides);
+  const maxBranches = features.multi_branch
+    ? customMaxBranches || plan.maxBranches
+    : 1;
+
   return {
     dealershipId,
     planId,
@@ -146,8 +183,9 @@ export async function getDealershipEntitlements(dealershipId: string): Promise<D
     subscriptionStatus,
     trialEndsAt,
     maxVehicles: customMaxVehicles || plan.maxVehicles,
+    maxBranches,
     publishedVehiclesCount,
-    features: resolvePlanFeatures(planId, overrides),
+    features,
   };
 }
 
