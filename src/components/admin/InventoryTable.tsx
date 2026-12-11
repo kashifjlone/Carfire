@@ -131,7 +131,6 @@ export function InventoryTable({
               <th className="py-3.5 px-4">Stock # / VIN</th>
               <th className="py-3.5 px-4">Odometer</th>
               <th className="py-3.5 px-4">Drive Away Price</th>
-              <th className="py-3.5 px-4">Days in Yard</th>
               {canViewFinancials && <th className="py-3.5 px-4">Capital Locked</th>}
               {canViewFinancials && <th className="py-3.5 px-4">Holding Cost</th>}
               <th className="py-3.5 px-4">PPSR Title</th>
@@ -172,30 +171,6 @@ export function InventoryTable({
                       {formatAud(v.total_price_cents)}
                     </div>
                     <div className="text-[10px] text-slate-400 uppercase font-semibold">Drive Away</div>
-                  </td>
-
-                  {/* Days in Yard */}
-                  <td className="py-4 px-4">
-                    {(() => {
-                      const ageItem = ageingMap[v.id];
-                      const days = ageItem ? ageItem.daysInYard : calculateDaysInYard(v.created_at);
-                      const bucket = ageItem ? ageItem.bucket : classifyAgeingBucket(days);
-                      const badgeCls =
-                        bucket === "critical"
-                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-800"
-                          : bucket === "aged"
-                            ? "bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 border-orange-200 dark:border-orange-800"
-                            : bucket === "watch"
-                              ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                              : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
-                      return (
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}`}
-                        >
-                          {days}d
-                        </span>
-                      );
-                    })()}
                   </td>
 
                   {/* Capital Locked (Role-Gated) */}
