@@ -17,6 +17,7 @@ import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/
 import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
 import { getMaintenanceState } from "@/lib/super-admin/maintenance";
+import { requirePlatformAdmin } from "@/lib/super-admin/auth";
 import { Car, Shield } from "lucide-react";
 
 export default async function AdminLayout({
@@ -28,11 +29,12 @@ export default async function AdminLayout({
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
-  const [activeAnnouncement, maintenanceState, branches, cookieStore] = await Promise.all([
+  const [activeAnnouncement, maintenanceState, branches, cookieStore, platformAuth] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
     fetchDealershipBranchesAction(ctx.dealershipId),
     cookies(),
+    requirePlatformAdmin(),
   ]);
   const activeBranches = branches.filter((b) => b.isActive);
   const cookieBranch = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
@@ -101,6 +103,15 @@ export default async function AdminLayout({
 
         {/* Footer Account Status */}
         <div className="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-2">
+          {platformAuth.authorized && (
+            <Link
+              href="/super-admin"
+              className="flex items-center justify-between px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-300 font-bold transition"
+            >
+              <span>Super Admin Portal</span>
+              <span>→</span>
+            </Link>
+          )}
           <div className="flex items-center gap-2">
             <Shield className="w-3.5 h-3.5 text-blue-400" />
             <span>Role: Dealership Owner</span>
