@@ -57,7 +57,6 @@ const WEBSITE_SUB_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
-  { href: "/admin/audit", label: "Audit Logs", icon: Shield, iconColor: "text-slate-400" },
   { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
   { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
@@ -65,6 +64,7 @@ const BOTTOM_ITEMS: NavItem[] = [
 const ACCOUNT_MANAGEMENT_ITEMS: NavItem[] = [
   { href: "/admin/settings", label: "Branding & Identity", icon: Palette, iconColor: "text-pink-400" },
   { href: "/admin/billing", label: "Billing & Subscriptions", icon: CreditCard, iconColor: "text-amber-400" },
+  { href: "/admin/audit", label: "DMS Audit Logs", icon: Shield, iconColor: "text-slate-400" },
 ];
 
 export function filterAdminNavItems<T extends { label: string }>(items: T[], query: string): T[] {
