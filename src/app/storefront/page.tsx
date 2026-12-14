@@ -10,6 +10,7 @@ import { StorefrontHeroSearch } from "@/components/storefront/StorefrontHeroSear
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
+import { CheckCircle2 } from "lucide-react";
 
 interface StorefrontPageProps {
   searchParams: Promise<{
@@ -154,17 +155,36 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
 
       {/* Hero Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="rounded-3xl overflow-hidden shadow-lg relative bg-slate-950">
-          <h1 className="sr-only">
-            {config.name} — Find Your Next Vehicle
-          </h1>
+        <div className="rounded-3xl overflow-hidden shadow-xl relative bg-[#0b1324] min-h-[270px] sm:min-h-[330px] lg:min-h-[360px] flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/storefront-hero-banner.jpg"
             alt={`${config.name} — Find Your Next Vehicle`}
-            className="w-full h-auto block"
+            className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <div className="h-8 bg-gradient-to-t from-slate-950/60 to-transparent absolute inset-x-0 bottom-0 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0b1324] via-[#0b1324]/80 to-transparent" />
+
+          <div className="relative z-10 max-w-xl px-6 sm:px-12 pt-8 pb-16 text-white space-y-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-300/90">
+              {config.name} • Certified Vehicle Dealer
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] uppercase">
+              Find Your <span className="block text-sky-400">Next Vehicle</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200/90 max-w-md leading-relaxed">
+              Browse verified new and used drive-away vehicles ready for immediate delivery.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] font-semibold text-slate-200">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-400" />
+                <span>Verified PPSR</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-sky-400" />
+                <span>ACL Drive-Away Pricing</span>
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
