@@ -162,7 +162,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           <img
             src="/images/storefront-hero-banner.jpg"
             alt={`${config.name} — Find Your Next Vehicle`}
-            className="w-full h-56 sm:h-72 lg:h-80 object-cover object-center"
+            className="w-full h-auto block"
           />
           <div className="h-8 bg-gradient-to-t from-slate-950/60 to-transparent absolute inset-x-0 bottom-0 pointer-events-none" />
         </div>
