@@ -24,6 +24,8 @@ import {
   ArrowLeftRight,
   Building2,
   Wallet,
+  FileText,
+  AppWindow,
 } from "lucide-react";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 
@@ -49,8 +51,12 @@ const FINANCE_SUB_ITEMS: NavItem[] = [
   { href: "/admin/accounting", label: "Accounting & BAS", icon: Landmark, iconColor: "text-emerald-400" },
 ];
 
+const WEBSITE_SUB_ITEMS: NavItem[] = [
+  { href: "/admin/pages", label: "Web Pages", icon: FileText, iconColor: "text-cyan-400" },
+  { href: "/admin/domains", label: "Domains & DNS", icon: Globe, iconColor: "text-blue-400" },
+];
+
 const BOTTOM_ITEMS: NavItem[] = [
-  { href: "/admin/domains", label: "Domains & DNS", icon: Globe, iconColor: "text-cyan-400" },
   { href: "/admin/settings", label: "Storefront Branding", icon: Palette, iconColor: "text-pink-400" },
   { href: "/admin/audit", label: "Audit Logs", icon: Shield, iconColor: "text-slate-400" },
   { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
@@ -79,12 +85,24 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   );
   const [financeOpen, setFinanceOpen] = useState(isFinanceRouteActive);
 
+  const isWebsiteRouteActive = WEBSITE_SUB_ITEMS.some((item) =>
+    pathname.startsWith(item.href)
+  );
+  const [websiteOpen, setWebsiteOpen] = useState(isWebsiteRouteActive);
+
   const filteredTop = useMemo(() => filterAdminNavItems(TOP_ITEMS, search), [search]);
   const filteredFinance = useMemo(
     () =>
       search.trim() && "finance & accounts".includes(search.trim().toLowerCase())
         ? FINANCE_SUB_ITEMS
         : filterAdminNavItems(FINANCE_SUB_ITEMS, search),
+    [search]
+  );
+  const filteredWebsite = useMemo(
+    () =>
+      search.trim() && "manage website".includes(search.trim().toLowerCase())
+        ? WEBSITE_SUB_ITEMS
+        : filterAdminNavItems(WEBSITE_SUB_ITEMS, search),
     [search]
   );
   const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
@@ -97,9 +115,11 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   );
 
   const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
+  const showWebsiteExpanded = Boolean(search.trim()) || websiteOpen || isWebsiteRouteActive;
   const totalMatches =
     filteredTop.length +
     filteredFinance.length +
+    filteredWebsite.length +
     filteredBottom.length +
     (showBilling ? 1 : 0);
 
@@ -185,6 +205,38 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             {showFinanceExpanded && (
               <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
                 {filteredFinance.map((item) => renderLink(item, true))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Manage Website Collapsible Section */}
+        {filteredWebsite.length > 0 && (
+          <div className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setWebsiteOpen((prev) => !prev)}
+              aria-expanded={showWebsiteExpanded}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                isWebsiteRouteActive
+                  ? "bg-slate-800 text-white"
+                  : "hover:bg-slate-800 hover:text-white text-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <AppWindow className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Manage Website</span>
+              </span>
+              {showWebsiteExpanded ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {showWebsiteExpanded && (
+              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+                {filteredWebsite.map((item) => renderLink(item, true))}
               </div>
             )}
           </div>
