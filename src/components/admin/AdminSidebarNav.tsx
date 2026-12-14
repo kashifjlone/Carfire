@@ -97,7 +97,9 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   );
   const filteredWebsite = useMemo(
     () =>
-      search.trim() && "manage website".includes(search.trim().toLowerCase())
+      search.trim() &&
+      ("manage website".includes(search.trim().toLowerCase()) ||
+        "management".includes(search.trim().toLowerCase()))
         ? WEBSITE_SUB_ITEMS
         : filterAdminNavItems(WEBSITE_SUB_ITEMS, search),
     [search]
@@ -107,8 +109,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     const q = search.trim().toLowerCase();
     if (!q) return ACCOUNT_MANAGEMENT_ITEMS;
     if (
-      "website, branding & billing".includes(q) ||
-      "account, branding & billing".includes(q) ||
+      "management".includes(q) ||
       "manage branding".includes(q) ||
       "manage billing & subscriptions".includes(q)
     ) {
@@ -219,7 +220,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
           <>
             <div className="pt-4 pb-1">
               <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                Website, Branding &amp; Billing
+                Management
               </div>
             </div>
 
