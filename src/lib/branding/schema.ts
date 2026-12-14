@@ -61,6 +61,25 @@ export const StorefrontBrandingSchema = z.object({
     .optional()
     .default(""),
   payId: z.string().trim().max(100).optional().default(""),
+  // Per-Tenant Marketing & Retargeting Pixels
+  metaPixelId: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^\d{5,20}$/.test(v),
+      "Meta Pixel ID must be 5–20 digits (e.g. 123456789012345)"
+    )
+    .optional()
+    .default(""),
+  gaMeasurementId: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^(G|GT|AW)-[A-Z0-9]{4,20}$/i.test(v),
+      "Google Analytics ID must look like G-XXXXXXXXXX"
+    )
+    .optional()
+    .default(""),
 });
 
 export type StorefrontBranding = z.infer<typeof StorefrontBrandingSchema>;
@@ -88,6 +107,8 @@ export function getDefaultStorefrontBranding(dealershipId: string): StorefrontBr
     bankBsb: "",
     bankAccountNumber: "",
     payId: "",
+    metaPixelId: "",
+    gaMeasurementId: "",
   };
 }
 

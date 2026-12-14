@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Palette, Clock, CheckCircle2, AlertCircle, Loader2, Sparkles, Landmark, FileText } from "lucide-react";
+import { Palette, Clock, CheckCircle2, AlertCircle, Loader2, Sparkles, Landmark, FileText, Megaphone } from "lucide-react";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { updateStorefrontBrandingAction } from "@/lib/branding/actions";
 
@@ -290,6 +290,44 @@ export function BrandingSettingsForm({
                 value={form.payId || ""}
                 onChange={(e) => setForm((f) => ({ ...f, payId: e.target.value }))}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Marketing & Retargeting Pixels */}
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <Megaphone className="w-4 h-4 text-blue-600" />
+            <span>Marketing &amp; Retargeting Pixels (Facebook / Google)</span>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Add your own Meta Pixel ID to run Facebook &amp; Instagram dynamic retargeting ads on your dealership&apos;s storefront and vehicle pages.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Meta (Facebook) Pixel ID</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={20}
+                placeholder="e.g. 123456789012345"
+                value={form.metaPixelId || ""}
+                onChange={(e) => setForm((f) => ({ ...f, metaPixelId: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1">Google Analytics 4 ID (Optional)</label>
+              <input
+                type="text"
+                maxLength={25}
+                placeholder="e.g. G-XXXXXXXXXX"
+                value={form.gaMeasurementId || ""}
+                onChange={(e) => setForm((f) => ({ ...f, gaMeasurementId: e.target.value }))}
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
             </div>
           </div>
