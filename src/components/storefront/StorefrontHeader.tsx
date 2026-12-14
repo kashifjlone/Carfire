@@ -61,6 +61,9 @@ export function StorefrontHeader({
           <Link href="/storefront?condition=used" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             Used Cars
           </Link>
+          <Link href="/sell-your-car" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            Sell Your Car
+          </Link>
           <Link href="/about" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             About Us
           </Link>
@@ -85,6 +88,7 @@ export function StorefrontHeader({
         <Link href="/storefront" className="hover:text-blue-600 shrink-0">All Cars</Link>
         <Link href="/storefront?condition=new" className="hover:text-blue-600 shrink-0">New</Link>
         <Link href="/storefront?condition=used" className="hover:text-blue-600 shrink-0">Used</Link>
+        <Link href="/sell-your-car" className="hover:text-blue-600 shrink-0">Sell Car</Link>
         <Link href="/about" className="hover:text-blue-600 shrink-0">About Us</Link>
         <Link href="/blog" className="hover:text-blue-600 shrink-0">Blog</Link>
       </nav>

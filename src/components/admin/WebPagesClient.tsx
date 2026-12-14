@@ -116,6 +116,20 @@ export function WebPagesClient({
         icon: Car,
       },
       {
+        id: "sell-your-car",
+        name: "Sell Your Car (Seller Intake)",
+        badge: "Lead Intake",
+        badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+        category: "core",
+        path: "/sell-your-car",
+        previewPath: "/sell-your-car",
+        description:
+          "Public seller appraisal & cash-offer intake page with photo upload, Turnstile protection, and instant indicative estimate.",
+        icon: Car,
+        editHref: "/admin/leads",
+        editLabel: "View Seller Leads",
+      },
+      {
         id: "about",
         name: "About Us",
         badge: "Core Page",

@@ -29,13 +29,16 @@ interface TradeInAppraisalWidgetProps {
   vehicleTitle: string;
   vehicleStockNumber?: string;
   vehiclePriceCents: number;
+  mode?: "trade_in" | "sell_direct";
 }
 
 export function TradeInAppraisalWidget({
   vehicleTitle,
   vehicleStockNumber,
   vehiclePriceCents,
+  mode = "trade_in",
 }: TradeInAppraisalWidgetProps) {
+  const isSellDirect = mode === "sell_direct";
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Form State
@@ -196,14 +199,25 @@ export function TradeInAppraisalWidget({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
             <Sparkles className="w-4 h-4" />
-            <span>Instant Trade-In Valuation</span>
+            <span>{isSellDirect ? "Sell Your Vehicle Direct" : "Instant Trade-In Valuation"}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-            Value Your Current Car & Lower Your Price
+            {isSellDirect
+              ? "Get an Instant Valuation for Your Car"
+              : "Value Your Current Car & Lower Your Price"}
           </h2>
           <p className="text-xs text-slate-500 mt-1 max-w-xl">
-            Get an instant indicative trade-in valuation against this <strong>{vehicleTitle}</strong>.
-            All makes and models accepted.
+            {isSellDirect ? (
+              <>
+                Submit your car&apos;s details and optional photos to receive a fast purchase offer from{" "}
+                <strong>{vehicleTitle}</strong> — no purchase required.
+              </>
+            ) : (
+              <>
+                Get an instant indicative trade-in valuation against this <strong>{vehicleTitle}</strong>.
+                All makes and models accepted.
+              </>
+            )}
           </p>
         </div>
 
@@ -571,16 +585,20 @@ export function TradeInAppraisalWidget({
             <CheckCircle2 className="w-8 h-8" />
           </div>
 
-          <h3 className="text-2xl font-black">Trade-In Appraisal Received!</h3>
+          <h3 className="text-2xl font-black">
+            {isSellDirect ? "Vehicle Sale Enquiry Received!" : "Trade-In Appraisal Received!"}
+          </h3>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Thank you, <strong>{name}</strong>! Your trade-in valuation enquiry for your{" "}
+            Thank you, <strong>{name}</strong>! Your {isSellDirect ? "vehicle sale" : "trade-in valuation"} enquiry for your{" "}
             <strong>{year} {make} {model}</strong> has been forwarded to our dealership appraisal team.
           </p>
 
           <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md mx-auto text-xs text-left space-y-1.5">
             <div className="font-bold text-slate-900 dark:text-slate-100">Appraisal Summary:</div>
-            <div>Vehicle of Interest: <strong>{vehicleTitle}</strong></div>
-            <div>Your Trade-In: <strong>{year} {make} {model} (Rego: {rego} {regoState})</strong></div>
+            {!isSellDirect && (
+              <div>Vehicle of Interest: <strong>{vehicleTitle}</strong></div>
+            )}
+            <div>Your Vehicle: <strong>{year} {make} {model} (Rego: {rego} {regoState})</strong></div>
             <div>Indicative Valuation Range: <strong>${valuationResult.minAud.toLocaleString()} – ${valuationResult.maxAud.toLocaleString()} AUD</strong></div>
           </div>
 
