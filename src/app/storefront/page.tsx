@@ -154,23 +154,17 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
 
       {/* Hero Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div
-          className="rounded-3xl px-6 sm:px-12 pt-10 pb-20 text-white shadow-lg relative overflow-hidden"
-          style={{
-            background: `linear-gradient(135deg, ${branding.accentColor}, ${branding.primaryColor})`,
-          }}
-        >
-          <div className="max-w-2xl space-y-2 relative z-10">
-            <div className="text-xs font-bold uppercase tracking-widest text-white/80">
-              {config.name}
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-              Find Your Next Car
-            </h1>
-            <p className="text-sm sm:text-base text-white/85">
-              Browse {vehicles.length} drive-away vehicles ready for immediate delivery.
-            </p>
-          </div>
+        <div className="rounded-3xl overflow-hidden shadow-lg relative bg-slate-950">
+          <h1 className="sr-only">
+            {config.name} — Find Your Next Vehicle
+          </h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/storefront-hero-banner.jpg"
+            alt={`${config.name} — Find Your Next Vehicle`}
+            className="w-full h-56 sm:h-72 lg:h-80 object-cover object-center"
+          />
+          <div className="h-8 bg-gradient-to-t from-slate-950/60 to-transparent absolute inset-x-0 bottom-0 pointer-events-none" />
         </div>
       </section>
 
