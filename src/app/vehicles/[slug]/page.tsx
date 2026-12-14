@@ -188,16 +188,10 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                   className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
                     vehicle.condition === "new"
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : vehicle.condition === "demo"
-                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                        : "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      : "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   }`}
                 >
-                  {vehicle.condition === "new"
-                    ? "New Car"
-                    : vehicle.condition === "demo"
-                      ? "Demo Car"
-                      : "Used Car"}
+                  {vehicle.condition === "new" ? "New Car" : "Used Car"}
                 </span>
                 <span>Stock #{vehicle.stock_number}</span>
                 <span>•</span>

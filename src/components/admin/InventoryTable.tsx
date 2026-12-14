@@ -156,9 +156,7 @@ export function InventoryTable({
                         className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
                           v.condition === "new"
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : v.condition === "demo"
-                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                         }`}
                       >
                         {v.condition || "used"}

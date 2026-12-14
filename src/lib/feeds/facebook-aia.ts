@@ -56,7 +56,7 @@ export function generateFacebookAiaXml(params: {
       <image>
         <url>${escapeXml(coverImage)}</url>
       </image>
-      <state_of_vehicle>${v.condition === "new" ? "NEW" : v.condition === "demo" ? "CPO" : "USED"}</state_of_vehicle>
+      <state_of_vehicle>${v.condition === "new" ? "NEW" : "USED"}</state_of_vehicle>
       <availability>${v.availability === "in_stock" ? "IN_STOCK" : "PENDING"}</availability>
       <fuel_type>${escapeXml(v.fuel_type.toUpperCase())}</fuel_type>
       <address format="simple">

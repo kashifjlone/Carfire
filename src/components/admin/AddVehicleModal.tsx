@@ -378,7 +378,6 @@ export function AddVehicleModal({
                 >
                   <option value="used">Used</option>
                   <option value="new">New</option>
-                  <option value="demo">Demo</option>
                 </select>
               </div>
 

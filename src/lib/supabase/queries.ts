@@ -1,4 +1,4 @@
-﻿import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
 import { getGlobalLeads } from "@/lib/crm/leads-store";
 import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";

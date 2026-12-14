@@ -3,7 +3,7 @@ export type Availability = "in_stock" | "in_transit" | "under_offer" | "sold";
 export type BodyType = "sedan" | "suv" | "hatch" | "ute" | "wagon" | "coupe" | "convertible" | "van";
 export type Transmission = "automatic" | "manual";
 export type FuelType = "petrol" | "diesel" | "hybrid" | "electric";
-export type VehicleCondition = "new" | "demo" | "used";
+export type VehicleCondition = "new" | "used";
 export type StatutoryWarrantyClass = "nsw_standard" | "vic_standard" | "qld_class_a" | "qld_class_b" | "unwarranted";
 
 export interface Vehicle {

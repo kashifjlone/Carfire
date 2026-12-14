@@ -1,7 +1,7 @@
--- Add vehicle condition ('new', 'demo', 'used') for New + Demo + Used dealership inventory
+-- Add vehicle condition ('new', 'used') for New + Used dealership inventory
 alter table public.vehicles
   add column if not exists condition text not null default 'used'
-  check (condition in ('new', 'demo', 'used'));
+  check (condition in ('new', 'used'));
 
 create index if not exists vehicles_dealership_condition_idx
   on public.vehicles (dealership_id, condition)

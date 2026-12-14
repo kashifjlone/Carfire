@@ -46,9 +46,7 @@ export function VehicleCard({
           className={`absolute top-3 right-3 backdrop-blur text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md ${
             vehicle.condition === "new"
               ? "bg-emerald-600/90"
-              : vehicle.condition === "demo"
-                ? "bg-amber-600/90"
-                : "bg-slate-800/80"
+              : "bg-slate-800/80"
           }`}
         >
           {vehicle.condition || "used"}

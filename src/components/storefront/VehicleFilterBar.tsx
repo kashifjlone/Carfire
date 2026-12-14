@@ -29,7 +29,6 @@ export function VehicleFilterBar() {
           [
             { value: "", label: "All Stock" },
             { value: "new", label: "New Cars" },
-            { value: "demo", label: "Demo Cars" },
             { value: "used", label: "Used Cars" },
           ] as const
         ).map((tab) => (

@@ -106,7 +106,7 @@ export function WebPagesClient({
       },
       {
         id: "used-cars",
-        name: "Used & Demo Cars Showroom",
+        name: "Used Cars Showroom",
         badge: "Used Stock",
         badgeClass: "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20",
         category: "core",

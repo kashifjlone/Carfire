@@ -44,7 +44,7 @@ export function InventoryPageClient({
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
-  const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "demo" | "used">("all");
+  const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
 
   const ageingReport = useMemo(
     () => buildStockAgeingReport(initialVehicles, privateCostMap),
@@ -201,10 +201,6 @@ export function InventoryPageClient({
             {
               id: "new",
               label: `New (${initialVehicles.filter((v) => v.condition === "new").length})`,
-            },
-            {
-              id: "demo",
-              label: `Demo (${initialVehicles.filter((v) => v.condition === "demo").length})`,
             },
             {
               id: "used",
