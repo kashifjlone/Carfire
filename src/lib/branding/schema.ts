@@ -89,7 +89,7 @@ export function getDefaultStorefrontBranding(dealershipId: string): StorefrontBr
     dealershipId,
     primaryColor: "#2563eb",
     accentColor: "#0f172a",
-    heroHeadline: "Quality Used Cars, Transparent Drive-Away Pricing",
+    heroHeadline: "Quality Vehicles, Transparent Drive-Away Pricing",
     heroSubheadline:
       "Every vehicle includes a verified PPSR certificate, statutory warranty clarity, and 100% drive-away pricing under Australian Consumer Law.",
     openingHours: "Mon–Sat: 8:30 AM – 5:30 PM | Sun: 10:00 AM – 4:00 PM",
