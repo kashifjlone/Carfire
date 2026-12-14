@@ -3,6 +3,7 @@ export type Availability = "in_stock" | "in_transit" | "under_offer" | "sold";
 export type BodyType = "sedan" | "suv" | "hatch" | "ute" | "wagon" | "coupe" | "convertible" | "van";
 export type Transmission = "automatic" | "manual";
 export type FuelType = "petrol" | "diesel" | "hybrid" | "electric";
+export type VehicleCondition = "new" | "demo" | "used";
 export type StatutoryWarrantyClass = "nsw_standard" | "vic_standard" | "qld_class_a" | "qld_class_b" | "unwarranted";
 
 export interface Vehicle {
@@ -18,6 +19,7 @@ export interface Vehicle {
   body_type: BodyType;
   transmission: Transmission;
   fuel_type: FuelType;
+  condition?: VehicleCondition;
   odometer_km: number;
   total_price_cents: number;
   egc_price_cents?: number | null;
@@ -62,6 +64,7 @@ export interface PublicVehicleSummary {
   odometer_km: number;
   body_type: BodyType;
   transmission: Transmission;
+  condition?: VehicleCondition;
   cover_image_key?: string | null;
   published_at?: string | null;
 }
@@ -78,6 +81,7 @@ export interface PublicVehicleDetail {
   body_type: BodyType;
   transmission: Transmission;
   fuel_type: FuelType;
+  condition?: VehicleCondition;
   odometer_km: number;
   price: {
     total_drive_away_cents: number;

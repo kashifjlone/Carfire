@@ -148,8 +148,21 @@ export function InventoryTable({
                 <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
                   {/* Vehicle Title & Badge */}
                   <td className="py-4 px-4">
-                    <div className="font-bold text-slate-900 dark:text-slate-100">
-                      {v.year} {v.make} {v.model}
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {v.year} {v.make} {v.model}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
+                          v.condition === "new"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : v.condition === "demo"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        }`}
+                      >
+                        {v.condition || "used"}
+                      </span>
                     </div>
                     <div className="text-xs text-slate-500 capitalize">
                       {v.variant || ""} • {v.body_type} • {v.transmission}

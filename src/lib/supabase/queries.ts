@@ -364,7 +364,7 @@ export async function fetchTenantTeamMembers(dealershipId: string): Promise<Staf
  */
 export async function fetchStorefrontCatalogByHost(
   host: string,
-  filters: { body?: string; transmission?: string; sort?: string } = {}
+  filters: { body?: string; transmission?: string; condition?: string; sort?: string } = {}
 ): Promise<PublicVehicleSummary[] | null> {
   const admin = createServiceRoleClient();
   if (!admin || process.env.NODE_ENV === "test") return null;
@@ -382,12 +382,13 @@ export async function fetchStorefrontCatalogByHost(
 
     let query = admin
       .from("vehicles")
-      .select("id, slug, make, model, year, variant, total_price_cents, egc_price_cents, odometer_km, body_type, transmission, published_at")
+      .select("id, slug, make, model, year, variant, total_price_cents, egc_price_cents, odometer_km, body_type, transmission, condition, published_at")
       .eq("dealership_id", dealershipId)
       .eq("publication_status", "published");
 
     if (filters.body) query = query.eq("body_type", filters.body);
     if (filters.transmission) query = query.eq("transmission", filters.transmission);
+    if (filters.condition) query = query.eq("condition", filters.condition);
 
     if (filters.sort === "price_asc") {
       query = query.order("total_price_cents", { ascending: true });
@@ -478,6 +479,7 @@ export async function fetchStorefrontVehicleBySlug(
       body_type: v.body_type,
       transmission: v.transmission,
       fuel_type: v.fuel_type,
+      condition: v.condition || "used",
       odometer_km: v.odometer_km,
       price: {
         total_drive_away_cents: v.total_price_cents,

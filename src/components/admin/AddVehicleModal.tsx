@@ -8,7 +8,7 @@ import {
   getVehicleEditDetailsAction,
   updateVehicleAction,
 } from "@/lib/inventory/actions";
-import type { BodyType, Transmission, FuelType, PublicationStatus, Vehicle } from "@/lib/types/inventory";
+import type { BodyType, Transmission, FuelType, VehicleCondition, PublicationStatus, Vehicle } from "@/lib/types/inventory";
 
 interface AddVehicleModalProps {
   dealershipId: string;
@@ -40,6 +40,7 @@ export function AddVehicleModal({
   const [bodyType, setBodyType] = useState<BodyType>("suv");
   const [transmission, setTransmission] = useState<Transmission>("automatic");
   const [fuelType, setFuelType] = useState<FuelType>("petrol");
+  const [condition, setCondition] = useState<VehicleCondition>("used");
   const [odometerKm, setOdometerKm] = useState<number>(50000);
   const [totalPriceDollars, setTotalPriceDollars] = useState<number>(29990);
   const [egcPriceDollars, setEgcPriceDollars] = useState<number | "">("");
@@ -69,6 +70,7 @@ export function AddVehicleModal({
       setBodyType(editingVehicle.body_type);
       setTransmission(editingVehicle.transmission);
       setFuelType(editingVehicle.fuel_type);
+      setCondition(editingVehicle.condition || "used");
       setOdometerKm(editingVehicle.odometer_km);
       setTotalPriceDollars(Math.round(editingVehicle.total_price_cents / 100));
       setEgcPriceDollars(editingVehicle.egc_price_cents ? Math.round(editingVehicle.egc_price_cents / 100) : "");
@@ -98,6 +100,7 @@ export function AddVehicleModal({
       setBodyType("suv");
       setTransmission("automatic");
       setFuelType("petrol");
+      setCondition("used");
       setOdometerKm(50000);
       setTotalPriceDollars(29990);
       setEgcPriceDollars("");
@@ -176,6 +179,7 @@ export function AddVehicleModal({
       bodyType,
       transmission,
       fuelType,
+      condition,
       odometerKm: Number(odometerKm),
       totalPriceCents: Math.round(Number(totalPriceDollars) * 100),
       egcPriceCents: egcPriceDollars ? Math.round(Number(egcPriceDollars) * 100) : undefined,
@@ -356,6 +360,25 @@ export function AddVehicleModal({
                   <option value="diesel">Diesel</option>
                   <option value="hybrid">Hybrid</option>
                   <option value="electric">Electric</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Condition *</label>
+                <select
+                  value={condition}
+                  onChange={(e) => {
+                    const next = e.target.value as VehicleCondition;
+                    setCondition(next);
+                    if (!editingVehicle && next === "new" && odometerKm === 50000) {
+                      setOdometerKm(0);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                >
+                  <option value="used">Used</option>
+                  <option value="new">New</option>
+                  <option value="demo">Demo</option>
                 </select>
               </div>
 

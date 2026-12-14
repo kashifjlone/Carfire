@@ -12,6 +12,7 @@ export const VehicleFormSchema = z.object({
   bodyType: z.enum(["sedan", "suv", "hatch", "ute", "wagon", "coupe", "convertible", "van"]),
   transmission: z.enum(["automatic", "manual"]),
   fuelType: z.enum(["petrol", "diesel", "hybrid", "electric"]),
+  condition: z.enum(["new", "demo", "used"]).default("used"),
   odometerKm: z.number().int().nonnegative("Odometer must be zero or positive"),
   totalPriceCents: z.number().int().positive("Headline total drive-away price must be positive"),
   egcPriceCents: z.number().int().positive().optional().nullable(),

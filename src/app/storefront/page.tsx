@@ -14,6 +14,7 @@ interface StorefrontPageProps {
   searchParams: Promise<{
     body?: string;
     transmission?: string;
+    condition?: string;
     sort?: string;
     q?: string;
   }>;
@@ -40,6 +41,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
     p_host: host,
     p_body: query.body || null,
     p_transmission: query.transmission || null,
+    p_condition: query.condition || null,
     p_sort: query.sort || "newest",
     p_limit: 24,
     p_offset: 0,
@@ -56,6 +58,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         fetchStorefrontCatalogByHost(host, {
           body: query.body,
           transmission: query.transmission,
+          condition: query.condition,
           sort: query.sort,
         })
     ),

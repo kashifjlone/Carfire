@@ -44,6 +44,7 @@ export function InventoryPageClient({
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
+  const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "demo" | "used">("all");
 
   const ageingReport = useMemo(
     () => buildStockAgeingReport(initialVehicles, privateCostMap),
@@ -59,9 +60,16 @@ export function InventoryPageClient({
   }, [ageingReport.items]);
 
   const filteredVehicles = useMemo(() => {
-    if (selectedBucket === "all") return initialVehicles;
-    return initialVehicles.filter((v) => ageingMap[v.id]?.bucket === selectedBucket);
-  }, [initialVehicles, selectedBucket, ageingMap]);
+    return initialVehicles.filter((v) => {
+      if (selectedCondition !== "all" && (v.condition || "used") !== selectedCondition) {
+        return false;
+      }
+      if (selectedBucket !== "all" && ageingMap[v.id]?.bucket !== selectedBucket) {
+        return false;
+      }
+      return true;
+    });
+  }, [initialVehicles, selectedBucket, selectedCondition, ageingMap]);
 
   const totalCount = initialVehicles.length;
   const publishedCount = initialVehicles.filter((v) => v.publication_status === "published").length;
@@ -183,6 +191,41 @@ export function InventoryPageClient({
 
       {/* Facebook AIA Catalog Sync Card */}
       <FacebookFeedCard />
+
+      {/* Condition Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-bold text-slate-500 mr-1">Condition:</span>
+        {(
+          [
+            { id: "all", label: `All (${initialVehicles.length})` },
+            {
+              id: "new",
+              label: `New (${initialVehicles.filter((v) => v.condition === "new").length})`,
+            },
+            {
+              id: "demo",
+              label: `Demo (${initialVehicles.filter((v) => v.condition === "demo").length})`,
+            },
+            {
+              id: "used",
+              label: `Used (${initialVehicles.filter((v) => (v.condition || "used") === "used").length})`,
+            },
+          ] as const
+        ).map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => setSelectedCondition(c.id)}
+            className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+              selectedCondition === c.id
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
 
       {/* Stock Ageing Bucket Filter Pills */}
       <div className="flex flex-wrap items-center gap-2 text-xs">

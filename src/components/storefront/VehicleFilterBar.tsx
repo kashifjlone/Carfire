@@ -19,8 +19,35 @@ export function VehicleFilterBar() {
     router.push(`?${params.toString()}`);
   };
 
+  const activeCondition = searchParams.get("condition") || "";
+
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm mb-8">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm mb-8 space-y-3">
+      {/* Condition Quick Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { value: "", label: "All Stock" },
+            { value: "new", label: "New Cars" },
+            { value: "demo", label: "Demo Cars" },
+            { value: "used", label: "Used Cars" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.value || "all"}
+            type="button"
+            onClick={() => handleFilterChange("condition", tab.value)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+              activeCondition === tab.value
+                ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         {/* Search keyword */}
         <div className="relative">

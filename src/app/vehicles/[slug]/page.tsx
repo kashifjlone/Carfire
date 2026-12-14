@@ -130,6 +130,10 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
     modelDate: vehicle.year,
     brand: { "@type": "Brand", name: vehicle.make },
     model: vehicle.model,
+    itemCondition:
+      vehicle.condition === "new"
+        ? "https://schema.org/NewCondition"
+        : "https://schema.org/UsedCondition",
     mileageFromOdometer: {
       "@type": "QuantitativeValue",
       value: vehicle.odometer_km,
@@ -179,7 +183,22 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
 
             {/* Vehicle Header */}
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                    vehicle.condition === "new"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : vehicle.condition === "demo"
+                        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        : "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  {vehicle.condition === "new"
+                    ? "New Car"
+                    : vehicle.condition === "demo"
+                      ? "Demo Car"
+                      : "Used Car"}
+                </span>
                 <span>Stock #{vehicle.stock_number}</span>
                 <span>•</span>
                 <span className="font-mono">VIN: {vehicle.vin}</span>

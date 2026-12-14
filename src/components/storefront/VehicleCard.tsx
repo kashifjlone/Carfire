@@ -42,6 +42,17 @@ export function VehicleCard({
         <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur text-white text-xs font-semibold px-2.5 py-1 rounded-md">
           {vehicle.body_type.toUpperCase()}
         </div>
+        <div
+          className={`absolute top-3 right-3 backdrop-blur text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md ${
+            vehicle.condition === "new"
+              ? "bg-emerald-600/90"
+              : vehicle.condition === "demo"
+                ? "bg-amber-600/90"
+                : "bg-slate-800/80"
+          }`}
+        >
+          {vehicle.condition || "used"}
+        </div>
       </div>
 
       {/* Content */}

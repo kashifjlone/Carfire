@@ -47,7 +47,7 @@ export function generateGoogleVehiclesXml(params: {
       <g:description>${escapeXml(description)}</g:description>
       <g:link>${escapeXml(vehicleUrl)}</g:link>
       <g:image_link>${escapeXml(coverImage)}</g:image_link>
-      <g:condition>used</g:condition>
+      <g:condition>${v.condition === "new" ? "new" : "used"}</g:condition>
       <g:availability>${v.availability === "in_stock" ? "in_stock" : "limited_availability"}</g:availability>
       <g:price>${priceAud} AUD</g:price>
       <g:brand>${escapeXml(v.make)}</g:brand>
