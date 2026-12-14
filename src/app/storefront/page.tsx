@@ -155,7 +155,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
 
       {/* Hero Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="rounded-3xl overflow-hidden shadow-xl relative bg-[#0b1324] min-h-[270px] sm:min-h-[330px] lg:min-h-[360px] flex items-center">
+        <div className="rounded-3xl overflow-hidden shadow-xl relative bg-[#0b1324] min-h-[210px] sm:min-h-[245px] lg:min-h-[270px] flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/storefront-hero-banner.jpg"
@@ -164,11 +164,11 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#0b1324] via-[#0b1324]/80 to-transparent" />
 
-          <div className="relative z-10 max-w-xl px-6 sm:px-12 pt-8 pb-16 text-white space-y-3">
+          <div className="relative z-10 max-w-xl px-6 sm:px-12 pt-6 pb-14 text-white space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-300/90">
               {config.name} • Certified Vehicle Dealer
             </div>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] uppercase">
+            <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-[1.05] uppercase">
               Find Your <span className="block text-sky-400">Next Vehicle</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-200/90 max-w-md leading-relaxed">
