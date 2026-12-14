@@ -107,6 +107,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     const q = search.trim().toLowerCase();
     if (!q) return ACCOUNT_MANAGEMENT_ITEMS;
     if (
+      "website, branding & billing".includes(q) ||
       "account, branding & billing".includes(q) ||
       "manage branding".includes(q) ||
       "manage billing & subscriptions".includes(q)
@@ -212,47 +213,48 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
           </div>
         )}
 
-        {/* Manage Website Collapsible Section */}
-        {filteredWebsite.length > 0 && (
-          <div className="space-y-1 pt-0.5">
-            <button
-              type="button"
-              onClick={() => setWebsiteOpen((prev) => !prev)}
-              aria-expanded={showWebsiteExpanded}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
-                isWebsiteRouteActive
-                  ? "bg-slate-800 text-white"
-                  : "hover:bg-slate-800 hover:text-white text-slate-300"
-              }`}
-            >
-              <span className="flex items-center gap-3">
-                <AppWindow className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>Manage Website</span>
-              </span>
-              {showWebsiteExpanded ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              )}
-            </button>
-
-            {showWebsiteExpanded && (
-              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
-                {filteredWebsite.map((item) => renderLink(item, true))}
-              </div>
-            )}
-          </div>
-        )}
-
         {filteredBottom.map((item) => renderLink(item))}
 
-        {filteredAccountManagement.length > 0 && (
+        {(filteredWebsite.length > 0 || filteredAccountManagement.length > 0) && (
           <>
             <div className="pt-4 pb-1">
               <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                Account, Branding &amp; Billing
+                Website, Branding &amp; Billing
               </div>
             </div>
+
+            {/* Manage Website Collapsible Section */}
+            {filteredWebsite.length > 0 && (
+              <div className="space-y-1 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setWebsiteOpen((prev) => !prev)}
+                  aria-expanded={showWebsiteExpanded}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                    isWebsiteRouteActive
+                      ? "bg-slate-800 text-white"
+                      : "hover:bg-slate-800 hover:text-white text-slate-300"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <AppWindow className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>Manage Website</span>
+                  </span>
+                  {showWebsiteExpanded ? (
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  )}
+                </button>
+
+                {showWebsiteExpanded && (
+                  <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+                    {filteredWebsite.map((item) => renderLink(item, true))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {filteredAccountManagement.map((item) => renderLink(item))}
           </>
         )}
