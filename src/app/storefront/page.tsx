@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontCatalogByHost } from "@/lib/supabase/queries";
 import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
+import { StorefrontHeroSearch } from "@/components/storefront/StorefrontHeroSearch";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
 import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
@@ -15,6 +16,8 @@ interface StorefrontPageProps {
     body?: string;
     transmission?: string;
     condition?: string;
+    make?: string;
+    model?: string;
     sort?: string;
     q?: string;
   }>;
@@ -39,6 +42,8 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
   // 2. Query published vehicles via allowlisted security-definer RPC, or host-resolved service query
   const { data: rpcVehiclesData } = await supabase.rpc("public_vehicles", {
     p_host: host,
+    p_make: query.make || null,
+    p_model: query.model || null,
     p_body: query.body || null,
     p_transmission: query.transmission || null,
     p_condition: query.condition || null,
@@ -59,6 +64,8 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           body: query.body,
           transmission: query.transmission,
           condition: query.condition,
+          make: query.make,
+          model: query.model,
           sort: query.sort,
         })
     ),
@@ -121,6 +128,18 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
 
   const licence = config.licences?.[0];
 
+  const makeModelsMap = new Map<string, Set<string>>();
+  for (const v of vehicles) {
+    if (!makeModelsMap.has(v.make)) makeModelsMap.set(v.make, new Set());
+    makeModelsMap.get(v.make)!.add(v.model);
+  }
+  const makeModels = Array.from(makeModelsMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([make, modelsSet]) => ({
+      make,
+      models: Array.from(modelsSet).sort(),
+    }));
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <StorefrontHeader
@@ -133,15 +152,38 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         logoUrl={branding.logoUrl}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight">{branding.heroHeadline}</h1>
-          <p className="text-sm text-slate-500 mt-1">{branding.heroSubheadline}</p>
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mt-2">
-            Hours: {branding.openingHours}
-          </p>
+      {/* Hero Banner */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div
+          className="rounded-3xl px-6 sm:px-12 pt-10 pb-20 text-white shadow-lg relative overflow-hidden"
+          style={{
+            background: `linear-gradient(135deg, ${branding.accentColor}, ${branding.primaryColor})`,
+          }}
+        >
+          <div className="max-w-2xl space-y-3 relative z-10">
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
+              {branding.heroHeadline}
+            </h1>
+            <p className="text-sm sm:text-base text-white/90 leading-relaxed">
+              {branding.heroSubheadline}
+            </p>
+            <p className="text-xs font-semibold text-white/80 pt-1">
+              Hours: {branding.openingHours}
+            </p>
+          </div>
         </div>
+      </section>
 
+      {/* Overlapping Floating Search Card (Buy / Sell + Body Type / Make / Model) */}
+      <Suspense fallback={<div className="max-w-4xl mx-auto -mt-12 h-28 bg-white rounded-3xl animate-pulse" />}>
+        <StorefrontHeroSearch
+          makeModels={makeModels}
+          totalCount={vehicles.length}
+          primaryColor={branding.primaryColor}
+        />
+      </Suspense>
+
+      <main id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Filter Bar */}
         <Suspense fallback={<div className="h-16 bg-white rounded-2xl animate-pulse mb-8" />}>
           <VehicleFilterBar />
