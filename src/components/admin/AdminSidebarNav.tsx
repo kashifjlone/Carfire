@@ -57,11 +57,17 @@ const WEBSITE_SUB_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
-  { href: "/admin/settings", label: "Storefront Branding", icon: Palette, iconColor: "text-pink-400" },
   { href: "/admin/audit", label: "Audit Logs", icon: Shield, iconColor: "text-slate-400" },
   { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
   { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
+
+const BRANDING_ITEM: NavItem = {
+  href: "/admin/settings",
+  label: "Branding & Identity",
+  icon: Palette,
+  iconColor: "text-pink-400",
+};
 
 const BILLING_ITEM: NavItem = {
   href: "/admin/billing",
@@ -106,6 +112,13 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     [search]
   );
   const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
+  const showBranding = useMemo(
+    () =>
+      !search.trim() ||
+      "manage branding".includes(search.trim().toLowerCase()) ||
+      BRANDING_ITEM.label.toLowerCase().includes(search.trim().toLowerCase()),
+    [search]
+  );
   const showBilling = useMemo(
     () =>
       !search.trim() ||
@@ -121,6 +134,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     filteredFinance.length +
     filteredWebsite.length +
     filteredBottom.length +
+    (showBranding ? 1 : 0) +
     (showBilling ? 1 : 0);
 
   const renderLink = (item: NavItem, compact = false) => {
@@ -243,6 +257,17 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
         )}
 
         {filteredBottom.map((item) => renderLink(item))}
+
+        {showBranding && (
+          <>
+            <div className="pt-4 pb-1">
+              <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                Manage Branding
+              </div>
+            </div>
+            {renderLink(BRANDING_ITEM)}
+          </>
+        )}
 
         {showBilling && (
           <>
