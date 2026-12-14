@@ -18,10 +18,12 @@ import {
   Share2,
   ExternalLink,
   ChevronRight,
+  ChevronDown,
   Search,
   X,
   ArrowLeftRight,
   Building2,
+  Wallet,
 } from "lucide-react";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 
@@ -33,16 +35,22 @@ interface NavItem {
   badge?: "leads";
 }
 
-const NAV_ITEMS: NavItem[] = [
+const TOP_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard Home", icon: LayoutDashboard, iconColor: "text-cyan-400" },
   { href: "/admin/inventory", label: "Inventory", icon: Car, iconColor: "text-blue-400" },
   { href: "/admin/leads", label: "Leads & CRM", icon: Users, iconColor: "text-indigo-400", badge: "leads" },
   { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-400" },
   { href: "/admin/branches", label: "Branches & Yards", icon: Building2, iconColor: "text-cyan-400" },
+];
+
+const FINANCE_SUB_ITEMS: NavItem[] = [
   { href: "/admin/discount-audit", label: "Discount Audit & Pay", icon: BadgePercent, iconColor: "text-amber-400" },
   { href: "/admin/cash-flow", label: "Cash Flow Ledger", icon: ArrowLeftRight, iconColor: "text-emerald-400" },
   { href: "/admin/billing", label: "Billing & Tax Invoices", icon: CreditCard, iconColor: "text-amber-400" },
   { href: "/admin/accounting", label: "Accounting & BAS", icon: Landmark, iconColor: "text-emerald-400" },
+];
+
+const BOTTOM_ITEMS: NavItem[] = [
   { href: "/admin/domains", label: "Domains & DNS", icon: Globe, iconColor: "text-cyan-400" },
   { href: "/admin/settings", label: "Storefront Branding", icon: Palette, iconColor: "text-pink-400" },
   { href: "/admin/audit", label: "Audit Logs", icon: Shield, iconColor: "text-slate-400" },
@@ -60,7 +68,48 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
 
-  const filteredItems = useMemo(() => filterAdminNavItems(NAV_ITEMS, search), [search]);
+  const isFinanceRouteActive = FINANCE_SUB_ITEMS.some((item) =>
+    pathname.startsWith(item.href)
+  );
+  const [financeOpen, setFinanceOpen] = useState(isFinanceRouteActive);
+
+  const filteredTop = useMemo(() => filterAdminNavItems(TOP_ITEMS, search), [search]);
+  const filteredFinance = useMemo(
+    () =>
+      search.trim() && "finance & accounts".includes(search.trim().toLowerCase())
+        ? FINANCE_SUB_ITEMS
+        : filterAdminNavItems(FINANCE_SUB_ITEMS, search),
+    [search]
+  );
+  const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
+
+  const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
+  const totalMatches =
+    filteredTop.length + filteredFinance.length + filteredBottom.length;
+
+  const renderLink = (item: NavItem, compact = false) => {
+    const Icon = item.icon;
+    const isActive =
+      item.href === "/admin"
+        ? pathname === "/admin"
+        : pathname.startsWith(item.href);
+
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`flex items-center gap-3 px-3 ${compact ? "py-2 text-xs" : "py-2.5"} rounded-xl transition ${
+          isActive
+            ? "bg-blue-600/20 text-white border border-blue-500/30"
+            : "hover:bg-slate-800 hover:text-white text-slate-300"
+        }`}
+      >
+        <Icon className={`${compact ? "w-3.5 h-3.5" : "w-4 h-4"} ${item.iconColor} shrink-0`} />
+        <span>{item.label}</span>
+        {item.badge === "leads" && <NewLeadBadge initialCount={newLeadsCount} />}
+      </Link>
+    );
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -91,31 +140,43 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
 
       {/* Navigation Menu */}
       <nav className="flex-1 px-4 py-2 space-y-1 text-sm font-medium overflow-y-auto">
-        {filteredItems.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            item.href === "/admin"
-              ? pathname === "/admin"
-              : pathname.startsWith(item.href);
+        {filteredTop.map((item) => renderLink(item))}
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition ${
-                isActive
-                  ? "bg-blue-600/20 text-white border border-blue-500/30"
+        {/* Finance & Accounts Collapsible Section */}
+        {filteredFinance.length > 0 && (
+          <div className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setFinanceOpen((prev) => !prev)}
+              aria-expanded={showFinanceExpanded}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                isFinanceRouteActive
+                  ? "bg-slate-800 text-white"
                   : "hover:bg-slate-800 hover:text-white text-slate-300"
               }`}
             >
-              <Icon className={`w-4 h-4 ${item.iconColor}`} />
-              <span>{item.label}</span>
-              {item.badge === "leads" && <NewLeadBadge initialCount={newLeadsCount} />}
-            </Link>
-          );
-        })}
+              <span className="flex items-center gap-3">
+                <Wallet className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Finance &amp; Accounts</span>
+              </span>
+              {showFinanceExpanded ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
 
-        {filteredItems.length === 0 && (
+            {showFinanceExpanded && (
+              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+                {filteredFinance.map((item) => renderLink(item, true))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {filteredBottom.map((item) => renderLink(item))}
+
+        {totalMatches === 0 && (
           <div className="px-3 py-4 text-xs text-slate-500 text-center">
             No menu items match &ldquo;{search}&rdquo;.
           </div>
