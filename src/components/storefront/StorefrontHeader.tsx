@@ -36,10 +36,10 @@ export function StorefrontHeader({
         <span>ACL Single Drive-Away Price Guaranteed</span>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
         <Link
           href="/storefront"
-          className="flex items-center gap-2 font-bold text-xl"
+          className="flex items-center gap-2 font-bold text-xl shrink-0"
           style={{ color: primaryColor }}
         >
           {logoUrl ? (
@@ -51,7 +51,25 @@ export function StorefrontHeader({
           <span>{dealershipName}</span>
         </Link>
 
-        <div className="flex items-center gap-4">
+        <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          <Link href="/storefront" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            All Cars
+          </Link>
+          <Link href="/storefront?condition=new" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            New Cars
+          </Link>
+          <Link href="/storefront?condition=used" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            Used Cars
+          </Link>
+          <Link href="/about" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            About Us
+          </Link>
+          <Link href="/blog" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            Blog
+          </Link>
+        </nav>
+
+        <div className="flex items-center gap-4 shrink-0">
           <a
             href={`tel:${phone}`}
             className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 transition"
@@ -61,6 +79,15 @@ export function StorefrontHeader({
           </a>
         </div>
       </div>
+
+      {/* Mobile Navigation */}
+      <nav className="md:hidden border-t border-slate-100 dark:border-slate-800 px-4 py-2 flex items-center justify-center gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300 overflow-x-auto">
+        <Link href="/storefront" className="hover:text-blue-600 shrink-0">All Cars</Link>
+        <Link href="/storefront?condition=new" className="hover:text-blue-600 shrink-0">New</Link>
+        <Link href="/storefront?condition=used" className="hover:text-blue-600 shrink-0">Used</Link>
+        <Link href="/about" className="hover:text-blue-600 shrink-0">About Us</Link>
+        <Link href="/blog" className="hover:text-blue-600 shrink-0">Blog</Link>
+      </nav>
     </header>
   );
 }

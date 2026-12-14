@@ -116,6 +116,32 @@ export function WebPagesClient({
         icon: Car,
       },
       {
+        id: "about",
+        name: "About Us",
+        badge: "Core Page",
+        badgeClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+        category: "core",
+        path: "/about",
+        previewPath: "/about",
+        description:
+          "Dealership story, ACL s 48 promise, opening hours, ABN, and motor dealer licence details synced from Branding & Identity.",
+        icon: FileText,
+        editHref: "/admin/settings",
+        editLabel: "Edit About Text",
+      },
+      {
+        id: "blog",
+        name: "Blog & Buying Guides",
+        badge: "Editorial",
+        badgeClass: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20",
+        category: "core",
+        path: "/blog",
+        previewPath: "/blog",
+        description:
+          "Dealership blog & Australian car-buying guides (/blog & /blog/[slug]) to drive organic search traffic.",
+        icon: FileText,
+      },
+      {
         id: "vdp",
         name: "Vehicle Detail Page (VDP)",
         badge: "Dynamic Route",
