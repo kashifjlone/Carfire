@@ -62,19 +62,10 @@ const BOTTOM_ITEMS: NavItem[] = [
   { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
 
-const BRANDING_ITEM: NavItem = {
-  href: "/admin/settings",
-  label: "Branding & Identity",
-  icon: Palette,
-  iconColor: "text-pink-400",
-};
-
-const BILLING_ITEM: NavItem = {
-  href: "/admin/billing",
-  label: "Billing & Subscriptions",
-  icon: CreditCard,
-  iconColor: "text-amber-400",
-};
+const ACCOUNT_MANAGEMENT_ITEMS: NavItem[] = [
+  { href: "/admin/settings", label: "Branding & Identity", icon: Palette, iconColor: "text-pink-400" },
+  { href: "/admin/billing", label: "Billing & Subscriptions", icon: CreditCard, iconColor: "text-amber-400" },
+];
 
 export function filterAdminNavItems<T extends { label: string }>(items: T[], query: string): T[] {
   const q = query.trim().toLowerCase();
@@ -112,20 +103,18 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     [search]
   );
   const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
-  const showBranding = useMemo(
-    () =>
-      !search.trim() ||
-      "manage branding".includes(search.trim().toLowerCase()) ||
-      BRANDING_ITEM.label.toLowerCase().includes(search.trim().toLowerCase()),
-    [search]
-  );
-  const showBilling = useMemo(
-    () =>
-      !search.trim() ||
-      "manage billing & subscriptions".includes(search.trim().toLowerCase()) ||
-      BILLING_ITEM.label.toLowerCase().includes(search.trim().toLowerCase()),
-    [search]
-  );
+  const filteredAccountManagement = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return ACCOUNT_MANAGEMENT_ITEMS;
+    if (
+      "account, branding & billing".includes(q) ||
+      "manage branding".includes(q) ||
+      "manage billing & subscriptions".includes(q)
+    ) {
+      return ACCOUNT_MANAGEMENT_ITEMS;
+    }
+    return filterAdminNavItems(ACCOUNT_MANAGEMENT_ITEMS, search);
+  }, [search]);
 
   const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
   const showWebsiteExpanded = Boolean(search.trim()) || websiteOpen || isWebsiteRouteActive;
@@ -134,8 +123,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     filteredFinance.length +
     filteredWebsite.length +
     filteredBottom.length +
-    (showBranding ? 1 : 0) +
-    (showBilling ? 1 : 0);
+    filteredAccountManagement.length;
 
   const renderLink = (item: NavItem, compact = false) => {
     const Icon = item.icon;
@@ -258,25 +246,14 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
 
         {filteredBottom.map((item) => renderLink(item))}
 
-        {showBranding && (
+        {filteredAccountManagement.length > 0 && (
           <>
             <div className="pt-4 pb-1">
               <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                Manage Branding
+                Account, Branding &amp; Billing
               </div>
             </div>
-            {renderLink(BRANDING_ITEM)}
-          </>
-        )}
-
-        {showBilling && (
-          <>
-            <div className="pt-4 pb-1">
-              <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
-                Manage Billing &amp; Subscriptions
-              </div>
-            </div>
-            {renderLink(BILLING_ITEM)}
+            {filteredAccountManagement.map((item) => renderLink(item))}
           </>
         )}
 
