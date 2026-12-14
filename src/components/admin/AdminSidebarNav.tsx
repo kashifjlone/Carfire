@@ -46,7 +46,6 @@ const TOP_ITEMS: NavItem[] = [
 const FINANCE_SUB_ITEMS: NavItem[] = [
   { href: "/admin/discount-audit", label: "Discount Audit & Pay", icon: BadgePercent, iconColor: "text-amber-400" },
   { href: "/admin/cash-flow", label: "Cash Flow Ledger", icon: ArrowLeftRight, iconColor: "text-emerald-400" },
-  { href: "/admin/billing", label: "Billing & Tax Invoices", icon: CreditCard, iconColor: "text-amber-400" },
   { href: "/admin/accounting", label: "Accounting & BAS", icon: Landmark, iconColor: "text-emerald-400" },
 ];
 
@@ -57,6 +56,13 @@ const BOTTOM_ITEMS: NavItem[] = [
   { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
   { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
+
+const BILLING_ITEM: NavItem = {
+  href: "/admin/billing",
+  label: "Billing & Subscriptions",
+  icon: CreditCard,
+  iconColor: "text-amber-400",
+};
 
 export function filterAdminNavItems<T extends { label: string }>(items: T[], query: string): T[] {
   const q = query.trim().toLowerCase();
@@ -82,10 +88,20 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     [search]
   );
   const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
+  const showBilling = useMemo(
+    () =>
+      !search.trim() ||
+      "manage billing & subscriptions".includes(search.trim().toLowerCase()) ||
+      BILLING_ITEM.label.toLowerCase().includes(search.trim().toLowerCase()),
+    [search]
+  );
 
   const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
   const totalMatches =
-    filteredTop.length + filteredFinance.length + filteredBottom.length;
+    filteredTop.length +
+    filteredFinance.length +
+    filteredBottom.length +
+    (showBilling ? 1 : 0);
 
   const renderLink = (item: NavItem, compact = false) => {
     const Icon = item.icon;
@@ -175,6 +191,17 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
         )}
 
         {filteredBottom.map((item) => renderLink(item))}
+
+        {showBilling && (
+          <>
+            <div className="pt-4 pb-1">
+              <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                Manage Billing &amp; Subscriptions
+              </div>
+            </div>
+            {renderLink(BILLING_ITEM)}
+          </>
+        )}
 
         {totalMatches === 0 && (
           <div className="px-3 py-4 text-xs text-slate-500 text-center">
