@@ -5,10 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontCatalogByHost } from "@/lib/supabase/queries";
 import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
+import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { StorefrontHeroSearch } from "@/components/storefront/StorefrontHeroSearch";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
-import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
 
 interface StorefrontPageProps {
@@ -160,15 +160,15 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
             background: `linear-gradient(135deg, ${branding.accentColor}, ${branding.primaryColor})`,
           }}
         >
-          <div className="max-w-2xl space-y-3 relative z-10">
+          <div className="max-w-2xl space-y-2 relative z-10">
+            <div className="text-xs font-bold uppercase tracking-widest text-white/80">
+              {config.name}
+            </div>
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-              {branding.heroHeadline}
+              Find Your Next Car
             </h1>
-            <p className="text-sm sm:text-base text-white/90 leading-relaxed">
-              {branding.heroSubheadline}
-            </p>
-            <p className="text-xs font-semibold text-white/80 pt-1">
-              Hours: {branding.openingHours}
+            <p className="text-sm sm:text-base text-white/85">
+              Browse {vehicles.length} drive-away vehicles ready for immediate delivery.
             </p>
           </div>
         </div>
@@ -197,15 +197,14 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         </div>
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 py-6 mt-12 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-center gap-4">
-          <span>{config.name} • {licence?.jurisdiction || "NSW"} {licence?.number || "MD089123"}</span>
-          <Link href="/privacy" className="text-blue-600 hover:underline font-semibold">
-            Privacy Policy &amp; APP 8 Notice
-          </Link>
-          <PoweredByCarfire />
-        </div>
-      </footer>
+      <StorefrontFooter
+        dealershipName={config.name}
+        phone={config.phone}
+        licenceLabel={`${licence?.jurisdiction || "NSW"} ${licence?.number || "MD089123"}`}
+        heroHeadline={branding.heroHeadline}
+        heroSubheadline={branding.heroSubheadline}
+        openingHours={branding.openingHours}
+      />
     </div>
   );
 }
