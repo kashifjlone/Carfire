@@ -93,7 +93,6 @@ export function BodyTypeCarousel() {
                     src={cat.imageSrc}
                     alt={cat.label}
                     className="w-full h-full object-contain"
-                    loading="lazy"
                   />
                 </div>
               </button>
