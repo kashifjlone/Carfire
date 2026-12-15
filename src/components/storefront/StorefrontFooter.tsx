@@ -62,6 +62,7 @@ export function StorefrontFooter({
               <Link href="/locations" className="hover:text-white transition">Our Yards</Link>
             )}
             <Link href="/about" className="hover:text-white transition">About Us</Link>
+            <Link href="/contact" className="hover:text-white transition">Contact Us</Link>
             <Link href="/blog" className="hover:text-white transition">Blog</Link>
             <Link href="/privacy" className="hover:text-white transition col-span-2">
               Privacy Policy &amp; APP 8 Notice

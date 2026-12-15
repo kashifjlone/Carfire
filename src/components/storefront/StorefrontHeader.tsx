@@ -68,6 +68,9 @@ export function StorefrontHeader({
           <Link href="/about" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             About Us
           </Link>
+          <Link href="/contact" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+            Contact Us
+          </Link>
           <Link href="/blog" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             Blog
           </Link>
@@ -92,6 +95,7 @@ export function StorefrontHeader({
           <Link href="/locations" className="hover:text-blue-600 shrink-0">Locations</Link>
         )}
         <Link href="/about" className="hover:text-blue-600 shrink-0">About Us</Link>
+        <Link href="/contact" className="hover:text-blue-600 shrink-0">Contact</Link>
         <Link href="/blog" className="hover:text-blue-600 shrink-0">Blog</Link>
       </nav>
     </header>

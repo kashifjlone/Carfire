@@ -158,6 +158,20 @@ export function WebPagesClient({
         editLabel: "Edit About Text",
       },
       {
+        id: "contact",
+        name: "Contact Us",
+        badge: "Core Page",
+        badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+        category: "core",
+        path: "/contact",
+        previewPath: "/contact",
+        description:
+          "Public enquiry form (Turnstile + rate-limited CRM ingestion), showroom hours, phone, and branch addresses.",
+        icon: FileText,
+        editHref: "/admin/leads",
+        editLabel: "View Enquiries",
+      },
+      {
         id: "blog",
         name: "Blog & Buying Guides",
         badge: "Editorial",
