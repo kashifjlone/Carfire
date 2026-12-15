@@ -19,3 +19,25 @@ body {
   background: var(--background);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body:has(#window-card-print-root) > *:not(#window-card-print-root),
+  body.printing-window-card > *:not(#window-card-print-root) {
+    display: none !important;
+  }
+
+  #window-card-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+}

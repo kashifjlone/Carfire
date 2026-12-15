@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Printer,
@@ -45,6 +46,11 @@ export function WindowCardModal({
 }: WindowCardModalProps) {
   const [selectedState, setSelectedState] = useState<AustralianState>("NSW");
   const [qrSvg, setQrSvg] = useState<string>("");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const origin =
     typeof window !== "undefined" && window.location.origin
@@ -90,14 +96,23 @@ export function WindowCardModal({
     };
   }, [isOpen, cardData?.vdpUrl]);
 
-  if (!isOpen || !vehicle || !cardData) return null;
+  if (!mounted || !isOpen || !vehicle || !cardData) return null;
 
   const handlePrint = () => {
+    document.body.classList.add("printing-window-card");
+    const cleanup = () => {
+      document.body.classList.remove("printing-window-card");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm print:static print:bg-white print:p-0">
+  return createPortal(
+    <div
+      id="window-card-print-root"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm print:static print:bg-white print:p-0"
+    >
       <div className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-slate-900 dark:text-slate-100 print:max-h-none print:max-w-none print:shadow-none print:border-none print:rounded-none print:p-0 print:overflow-visible print:bg-white print:text-slate-900">
         {/* Modal Toolbar (Hidden when printing) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200 dark:border-slate-800 print:hidden">
@@ -352,6 +367,7 @@ export function WindowCardModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
