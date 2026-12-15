@@ -5,12 +5,19 @@ import { Users, UserPlus, Shield, CheckCircle2, Clock } from "lucide-react";
 import { TeamMembersTable } from "./TeamMembersTable";
 import { InviteStaffModal } from "./InviteStaffModal";
 import type { StaffMember } from "@/lib/types/team";
+import type { DealershipBranch } from "@/lib/branches/branch-store";
 
 interface TeamManagementViewProps {
   initialMembers: StaffMember[];
+  dealershipId: string;
+  branches: DealershipBranch[];
 }
 
-export function TeamManagementView({ initialMembers }: TeamManagementViewProps) {
+export function TeamManagementView({
+  initialMembers,
+  dealershipId,
+  branches,
+}: TeamManagementViewProps) {
   const [members] = useState<StaffMember[]>(initialMembers);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
@@ -92,6 +99,8 @@ export function TeamManagementView({ initialMembers }: TeamManagementViewProps) 
         isOpen={isInviteModalOpen}
         onClose={() => setIsInviteModalOpen(false)}
         onSuccess={handleRefresh}
+        dealershipId={dealershipId}
+        branches={branches}
       />
     </div>
   );

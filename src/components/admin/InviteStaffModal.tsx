@@ -4,19 +4,31 @@ import React, { useState } from "react";
 import { X, UserPlus, Shield, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { inviteStaffMemberAction } from "@/lib/team/actions";
 import { ROLE_PERMISSIONS, type StaffRole } from "@/lib/types/team";
+import type { DealershipBranch } from "@/lib/branches/branch-store";
 
 interface InviteStaffModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  dealershipId: string;
+  branches: DealershipBranch[];
 }
 
-export function InviteStaffModal({ isOpen, onClose, onSuccess }: InviteStaffModalProps) {
+export function InviteStaffModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  dealershipId,
+  branches,
+}: InviteStaffModalProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<StaffRole>("sales");
   const [allBranches, setAllBranches] = useState(true);
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(() =>
+    branches[0] ? [branches[0].id] : []
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,18 +36,31 @@ export function InviteStaffModal({ isOpen, onClose, onSuccess }: InviteStaffModa
 
   if (!isOpen) return null;
 
+  const toggleBranch = (branchId: string) => {
+    setSelectedBranchIds((prev) =>
+      prev.includes(branchId) ? prev.filter((id) => id !== branchId) : [...prev, branchId]
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!allBranches && selectedBranchIds.length === 0) {
+      setError("Please select at least one branch for this staff member.");
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
     setSuccessMessage(null);
 
     const res = await inviteStaffMemberAction({
+      dealershipId,
       name,
       email,
       phone,
       role,
       allBranches,
+      branchIds: allBranches ? undefined : selectedBranchIds,
     });
 
     setIsSubmitting(false);
@@ -190,11 +215,55 @@ export function InviteStaffModal({ isOpen, onClose, onSuccess }: InviteStaffModa
                   type="radio"
                   name="branch_scope"
                   checked={!allBranches}
-                  onChange={() => setAllBranches(false)}
+                  onChange={() => {
+                    setAllBranches(false);
+                    if (selectedBranchIds.length === 0 && branches[0]) {
+                      setSelectedBranchIds([branches[0].id]);
+                    }
+                  }}
                   className="text-blue-600 focus:ring-blue-500"
                 />
-                <span className="font-medium">Single Branch Only (Main Showroom - Granville, NSW)</span>
+                <span className="font-medium">
+                  Specific Branches / Yards Only ({branches.length} available)
+                </span>
               </label>
+
+              {!allBranches && (
+                <div className="ml-4 pl-3 border-l-2 border-blue-500/30 space-y-1.5 pt-1">
+                  {branches.length === 0 ? (
+                    <div className="text-xs text-slate-500">
+                      No active branches found. Add branches in Branches &amp; Yards first.
+                    </div>
+                  ) : (
+                    branches.map((branch) => {
+                      const checked = selectedBranchIds.includes(branch.id);
+                      return (
+                        <label
+                          key={branch.id}
+                          className={`flex items-center justify-between gap-2 p-2 rounded-xl border cursor-pointer text-xs transition ${
+                            checked
+                              ? "border-blue-500 bg-blue-50/70 dark:bg-blue-950/30"
+                              : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleBranch(branch.id)}
+                              className="rounded text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="font-semibold">{branch.name}</span>
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {[branch.suburb, branch.state].filter(Boolean).join(", ")}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
