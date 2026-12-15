@@ -56,7 +56,7 @@ const FINANCE_SUB_ITEMS: NavItem[] = [
 ];
 
 const MARKETING_SUB_ITEMS: NavItem[] = [
-  { href: "/admin/marketing/window-cards", label: "Print Window Card", icon: QrCode, iconColor: "text-cyan-400" },
+  { href: "/admin/marketing/window-cards", label: "Print Windscreen Cards", icon: QrCode, iconColor: "text-cyan-400" },
   { href: "/admin/marketing/email", label: "Email Marketing", icon: Mail, iconColor: "text-blue-400" },
   { href: "/admin/marketing/sms", label: "SMS", icon: MessageSquare, iconColor: "text-indigo-400" },
   { href: "/admin/marketing/social", label: "Social Media", icon: Share2, iconColor: "text-pink-400" },
