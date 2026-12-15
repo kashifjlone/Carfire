@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function BlogIndexPage() {
   const headerStore = await headers();
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
-  const { config, branding } = await fetchPublicStorefrontContext(host);
+  const { config, branding, branches } = await fetchPublicStorefrontContext(host);
   const licence = config.licences?.[0];
   const articles = getDealershipBlogArticles(config.name);
 
@@ -28,6 +28,7 @@ export default async function BlogIndexPage() {
         primaryColor={branding.primaryColor}
         accentColor={branding.accentColor}
         logoUrl={branding.logoUrl}
+        showLocationsLink={branches.length > 1}
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">

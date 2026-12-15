@@ -4,7 +4,11 @@ import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 
-export function VehicleFilterBar() {
+export function VehicleFilterBar({
+  branches = [],
+}: {
+  branches?: Array<{ id: string; name: string }>;
+} = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -99,6 +103,24 @@ export function VehicleFilterBar() {
           <option value="km_asc">Lowest Kilometers</option>
         </select>
       </div>
+
+      {branches.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-xs font-bold text-slate-500">Yard / Location:</span>
+          <select
+            value={searchParams.get("branch") || ""}
+            onChange={(e) => handleFilterChange("branch", e.target.value)}
+            className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+          >
+            <option value="">All Yards ({branches.length})</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }

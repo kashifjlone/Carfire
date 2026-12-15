@@ -20,7 +20,7 @@ export default async function BlogArticlePage({
   const { slug } = await params;
   const headerStore = await headers();
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
-  const { config, branding } = await fetchPublicStorefrontContext(host);
+  const { config, branding, branches } = await fetchPublicStorefrontContext(host);
   const licence = config.licences?.[0];
 
   const articles = getDealershipBlogArticles(config.name);
@@ -37,6 +37,7 @@ export default async function BlogArticlePage({
         primaryColor={branding.primaryColor}
         accentColor={branding.accentColor}
         logoUrl={branding.logoUrl}
+        showLocationsLink={branches.length > 1}
       />
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">

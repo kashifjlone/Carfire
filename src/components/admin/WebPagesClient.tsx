@@ -130,6 +130,20 @@ export function WebPagesClient({
         editLabel: "View Seller Leads",
       },
       {
+        id: "locations",
+        name: "Dealership Yards & Locations",
+        badge: "Multi-Branch",
+        badgeClass: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20",
+        category: "core",
+        path: "/locations",
+        previewPath: "/locations",
+        description:
+          "Auto-activated when you have 2+ active branches. Shows each yard's address, phone, stock count, and View Yard Inventory button.",
+        icon: Globe,
+        editHref: "/admin/branches",
+        editLabel: "Manage Branches",
+      },
+      {
         id: "about",
         name: "About Us",
         badge: "Core Page",

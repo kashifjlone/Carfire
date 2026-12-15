@@ -10,6 +10,7 @@ interface StorefrontHeaderProps {
   primaryColor?: string;
   accentColor?: string;
   logoUrl?: string;
+  showLocationsLink?: boolean;
 }
 
 export function StorefrontHeader({
@@ -20,6 +21,7 @@ export function StorefrontHeader({
   primaryColor = "#2563eb",
   accentColor = "#0f172a",
   logoUrl,
+  showLocationsLink = false,
 }: StorefrontHeaderProps) {
   return (
     <header className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-50">
@@ -58,6 +60,11 @@ export function StorefrontHeader({
           <Link href="/sell-your-car" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             Sell Your Car
           </Link>
+          {showLocationsLink && (
+            <Link href="/locations" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
+              Locations
+            </Link>
+          )}
           <Link href="/about" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
             About Us
           </Link>
@@ -81,6 +88,9 @@ export function StorefrontHeader({
       <nav className="md:hidden border-t border-slate-100 dark:border-slate-800 px-4 py-2 flex items-center justify-center gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300 overflow-x-auto">
         <Link href="/storefront" className="hover:text-blue-600 shrink-0">Buy</Link>
         <Link href="/sell-your-car" className="hover:text-blue-600 shrink-0">Sell Car</Link>
+        {showLocationsLink && (
+          <Link href="/locations" className="hover:text-blue-600 shrink-0">Locations</Link>
+        )}
         <Link href="/about" className="hover:text-blue-600 shrink-0">About Us</Link>
         <Link href="/blog" className="hover:text-blue-600 shrink-0">Blog</Link>
       </nav>

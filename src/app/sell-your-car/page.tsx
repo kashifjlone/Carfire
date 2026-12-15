@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function SellYourCarPage() {
   const headerStore = await headers();
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
-  const { config, branding } = await fetchPublicStorefrontContext(host);
+  const { config, branding, branches } = await fetchPublicStorefrontContext(host);
   const licence = config.licences?.[0];
 
   return (
@@ -24,6 +24,7 @@ export default async function SellYourCarPage() {
         primaryColor={branding.primaryColor}
         accentColor={branding.accentColor}
         logoUrl={branding.logoUrl}
+        showLocationsLink={branches.length > 1}
       />
 
       <main className="flex-1">

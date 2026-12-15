@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import type { StorefrontBranding } from "@/lib/branding/schema";
+import { extractWildcardSubdomain, normalizeHost } from "@/lib/domains/resolver";
 
 export interface PublicStorefrontConfig {
   name: string;
@@ -8,14 +10,99 @@ export interface PublicStorefrontConfig {
   licences: Array<{ type: string; number: string; jurisdiction: string }>;
 }
 
+export interface PublicBranchCard {
+  id: string;
+  name: string;
+  address: string;
+  suburb: string;
+  state: string;
+  postcode: string;
+  phone: string;
+  vehicleCount: number;
+}
+
+export async function resolvePublicDealershipIdByHost(host: string): Promise<string> {
+  const defaultDealerId = "11111111-1111-1111-1111-111111111111";
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") return defaultDealerId;
+
+  try {
+    const cleanHost = normalizeHost(host);
+    const { data: domainRow } = await admin
+      .from("dealership_domains")
+      .select("dealership_id")
+      .eq("hostname", cleanHost)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (domainRow?.dealership_id) return String(domainRow.dealership_id);
+
+    const wildcardSlug = extractWildcardSubdomain(host);
+    if (wildcardSlug) {
+      const { data: slugDealer } = await admin
+        .from("dealerships")
+        .select("id")
+        .eq("slug", wildcardSlug)
+        .maybeSingle();
+      if (slugDealer?.id) return String(slugDealer.id);
+    }
+  } catch {
+    // Fallback to default
+  }
+  return defaultDealerId;
+}
+
+export async function fetchPublicBranchesByHost(host: string): Promise<PublicBranchCard[]> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") return [];
+
+  try {
+    const dealershipId = await resolvePublicDealershipIdByHost(host);
+    const [{ data: branchRows }, { data: vehicleRows }] = await Promise.all([
+      admin
+        .from("branches")
+        .select("id, name, address, suburb, state, postcode, phone")
+        .eq("dealership_id", dealershipId)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true }),
+      admin
+        .from("vehicles")
+        .select("branch_id")
+        .eq("dealership_id", dealershipId)
+        .eq("publication_status", "published"),
+    ]);
+
+    const counts = new Map<string, number>();
+    for (const v of vehicleRows || []) {
+      const bid = String(v.branch_id);
+      counts.set(bid, (counts.get(bid) || 0) + 1);
+    }
+
+    return (branchRows || []).map((b) => ({
+      id: String(b.id),
+      name: String(b.name),
+      address: String(b.address || ""),
+      suburb: String(b.suburb || ""),
+      state: String(b.state || ""),
+      postcode: String(b.postcode || ""),
+      phone: String(b.phone || ""),
+      vehicleCount: counts.get(String(b.id)) || 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchPublicStorefrontContext(host: string): Promise<{
   config: PublicStorefrontConfig;
   branding: StorefrontBranding;
+  branches: PublicBranchCard[];
 }> {
   const supabase = await createClient();
-  const [{ data: configData }, branding] = await Promise.all([
+  const [{ data: configData }, branding, branches] = await Promise.all([
     supabase.rpc("public_storefront_config", { p_host: host }),
     fetchStorefrontBrandingByHost(host),
+    fetchPublicBranchesByHost(host),
   ]);
 
   const config: PublicStorefrontConfig = configData || {
@@ -24,7 +111,7 @@ export async function fetchPublicStorefrontContext(host: string): Promise<{
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],
   };
 
-  return { config, branding };
+  return { config, branding, branches };
 }
 
 export interface BlogArticle {

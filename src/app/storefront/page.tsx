@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontCatalogByHost } from "@/lib/supabase/queries";
 import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
+import { fetchPublicBranchesByHost } from "@/lib/website/tenant-public";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { StorefrontHeroSearch } from "@/components/storefront/StorefrontHeroSearch";
@@ -19,6 +20,7 @@ interface StorefrontPageProps {
     transmission?: string;
     condition?: string;
     fuel?: string;
+    branch?: string;
     make?: string;
     model?: string;
     sort?: string;
@@ -50,12 +52,13 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
     p_body: query.body || null,
     p_transmission: query.transmission || null,
     p_condition: query.condition || null,
+    p_branch: query.branch || null,
     p_sort: query.sort || "newest",
     p_limit: 24,
     p_offset: 0,
   });
 
-  const [liveCatalog, branding] = await Promise.all([
+  const [liveCatalog, branding, branches] = await Promise.all([
     Promise.resolve(
       !query.fuel && Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
         ? (rpcVehiclesData as PublicVehicleSummary[])
@@ -68,12 +71,14 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           transmission: query.transmission,
           condition: query.condition,
           fuel: query.fuel,
+          branch: query.branch,
           make: query.make,
           model: query.model,
           sort: query.sort,
         })
     ),
     fetchStorefrontBrandingByHost(host),
+    fetchPublicBranchesByHost(host),
   ]);
 
   const r2PublicDomain =
@@ -154,6 +159,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         primaryColor={branding.primaryColor}
         accentColor={branding.accentColor}
         logoUrl={branding.logoUrl}
+        showLocationsLink={branches.length > 1}
       />
 
       {/* Hero Banner */}
@@ -208,7 +214,9 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
       <main id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Filter Bar */}
         <Suspense fallback={<div className="h-16 bg-white rounded-2xl animate-pulse mb-8" />}>
-          <VehicleFilterBar />
+          <VehicleFilterBar
+            branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+          />
         </Suspense>
 
         {/* Vehicle Catalog Grid */}
@@ -226,6 +234,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         heroHeadline={branding.heroHeadline}
         heroSubheadline={branding.heroSubheadline}
         openingHours={branding.openingHours}
+        showLocationsLink={branches.length > 1}
       />
     </div>
   );

@@ -10,6 +10,7 @@ interface StorefrontFooterProps {
   heroHeadline: string;
   heroSubheadline: string;
   openingHours: string;
+  showLocationsLink?: boolean;
 }
 
 export function StorefrontFooter({
@@ -19,6 +20,7 @@ export function StorefrontFooter({
   heroHeadline,
   heroSubheadline,
   openingHours,
+  showLocationsLink = false,
 }: StorefrontFooterProps) {
   return (
     <footer className="border-t border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-300 mt-14">
@@ -56,6 +58,9 @@ export function StorefrontFooter({
             <Link href="/storefront?condition=new" className="hover:text-white transition">New Cars</Link>
             <Link href="/storefront?condition=used" className="hover:text-white transition">Used Cars</Link>
             <Link href="/sell-your-car" className="hover:text-white transition">Sell Your Car</Link>
+            {showLocationsLink && (
+              <Link href="/locations" className="hover:text-white transition">Our Yards</Link>
+            )}
             <Link href="/about" className="hover:text-white transition">About Us</Link>
             <Link href="/blog" className="hover:text-white transition">Blog</Link>
             <Link href="/privacy" className="hover:text-white transition col-span-2">
