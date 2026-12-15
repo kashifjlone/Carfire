@@ -13,14 +13,14 @@ interface CategoryCard {
 }
 
 const CATEGORIES: CategoryCard[] = [
-  { id: "suv", label: "SUVs", paramKey: "body", paramValue: "suv", imageSrc: "/images/categories/suv.jpg" },
-  { id: "ute", label: "Utes", paramKey: "body", paramValue: "ute", imageSrc: "/images/categories/ute.jpg" },
-  { id: "sedan", label: "Sedans", paramKey: "body", paramValue: "sedan", imageSrc: "/images/categories/sedan.jpg" },
-  { id: "hatch", label: "Hatchbacks", paramKey: "body", paramValue: "hatch", imageSrc: "/images/categories/hatch.jpg" },
-  { id: "hybrid", label: "Hybrids", paramKey: "fuel", paramValue: "hybrid", imageSrc: "/images/categories/hybrid.jpg" },
-  { id: "electric", label: "Electrics", paramKey: "fuel", paramValue: "electric", imageSrc: "/images/categories/electric.jpg" },
-  { id: "wagon", label: "Wagons", paramKey: "body", paramValue: "wagon", imageSrc: "/images/categories/wagon.jpg" },
-  { id: "van", label: "Vans", paramKey: "body", paramValue: "van", imageSrc: "/images/categories/van.jpg" },
+  { id: "suv", label: "SUVs", paramKey: "body", paramValue: "suv", imageSrc: "/images/categories/suv.png" },
+  { id: "ute", label: "Utes", paramKey: "body", paramValue: "ute", imageSrc: "/images/categories/ute.png" },
+  { id: "sedan", label: "Sedans", paramKey: "body", paramValue: "sedan", imageSrc: "/images/categories/sedan.png" },
+  { id: "hatch", label: "Hatchbacks", paramKey: "body", paramValue: "hatch", imageSrc: "/images/categories/hatch.png" },
+  { id: "hybrid", label: "Hybrids", paramKey: "fuel", paramValue: "hybrid", imageSrc: "/images/categories/hybrid.png" },
+  { id: "electric", label: "Electrics", paramKey: "fuel", paramValue: "electric", imageSrc: "/images/categories/electric.png" },
+  { id: "wagon", label: "Wagons", paramKey: "body", paramValue: "wagon", imageSrc: "/images/categories/wagon.png" },
+  { id: "van", label: "Vans", paramKey: "body", paramValue: "van", imageSrc: "/images/categories/van.png" },
 ];
 
 export function BodyTypeCarousel() {
@@ -78,21 +78,21 @@ export function BodyTypeCarousel() {
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelect(cat)}
-                className={`shrink-0 w-36 sm:w-40 rounded-2xl px-3 py-2.5 text-left transition border overflow-hidden ${
+                className={`shrink-0 w-40 sm:w-44 rounded-2xl px-3.5 py-2.5 text-left transition border overflow-hidden ${
                   isActive
                     ? "bg-[#eef4ff] dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20"
                     : "bg-[#f4f5f7] dark:bg-slate-900 border-slate-200/70 dark:border-slate-800 hover:bg-[#eceef2] dark:hover:bg-slate-800"
                 }`}
               >
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mb-1">
+                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mb-1.5">
                   {cat.label}
                 </div>
-                <div className="h-12 flex items-center justify-center overflow-hidden">
+                <div className="h-14 flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={cat.imageSrc}
                     alt={cat.label}
-                    className="w-full h-full object-contain mix-blend-multiply dark:mix-blend-normal rounded-lg"
+                    className="w-full h-full object-contain"
                     loading="lazy"
                   />
                 </div>
