@@ -26,6 +26,10 @@ import {
   Wallet,
   FileText,
   AppWindow,
+  Megaphone,
+  QrCode,
+  Mail,
+  MessageSquare,
 } from "lucide-react";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 
@@ -49,6 +53,14 @@ const FINANCE_SUB_ITEMS: NavItem[] = [
   { href: "/admin/discount-audit", label: "Discount Audit & Pay", icon: BadgePercent, iconColor: "text-amber-400" },
   { href: "/admin/cash-flow", label: "Cash Flow Ledger", icon: ArrowLeftRight, iconColor: "text-emerald-400" },
   { href: "/admin/accounting", label: "Accounting & BAS", icon: Landmark, iconColor: "text-emerald-400" },
+];
+
+const MARKETING_SUB_ITEMS: NavItem[] = [
+  { href: "/admin/marketing/window-cards", label: "Print Window Card", icon: QrCode, iconColor: "text-cyan-400" },
+  { href: "/admin/marketing/email", label: "Email Marketing", icon: Mail, iconColor: "text-blue-400" },
+  { href: "/admin/marketing/sms", label: "SMS", icon: MessageSquare, iconColor: "text-indigo-400" },
+  { href: "/admin/marketing/social", label: "Social Media", icon: Share2, iconColor: "text-pink-400" },
+  { href: "/admin/marketing/google-ads", label: "Google Ads", icon: Megaphone, iconColor: "text-amber-400" },
 ];
 
 const WEBSITE_SUB_ITEMS: NavItem[] = [
@@ -87,12 +99,24 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   );
   const [websiteOpen, setWebsiteOpen] = useState(isWebsiteRouteActive);
 
+  const isMarketingRouteActive = MARKETING_SUB_ITEMS.some((item) =>
+    pathname.startsWith(item.href)
+  );
+  const [marketingOpen, setMarketingOpen] = useState(isMarketingRouteActive);
+
   const filteredTop = useMemo(() => filterAdminNavItems(TOP_ITEMS, search), [search]);
   const filteredFinance = useMemo(
     () =>
       search.trim() && "finance & accounts".includes(search.trim().toLowerCase())
         ? FINANCE_SUB_ITEMS
         : filterAdminNavItems(FINANCE_SUB_ITEMS, search),
+    [search]
+  );
+  const filteredMarketing = useMemo(
+    () =>
+      search.trim() && "marketing".includes(search.trim().toLowerCase())
+        ? MARKETING_SUB_ITEMS
+        : filterAdminNavItems(MARKETING_SUB_ITEMS, search),
     [search]
   );
   const filteredWebsite = useMemo(
@@ -119,10 +143,12 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   }, [search]);
 
   const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
+  const showMarketingExpanded = Boolean(search.trim()) || marketingOpen || isMarketingRouteActive;
   const showWebsiteExpanded = Boolean(search.trim()) || websiteOpen || isWebsiteRouteActive;
   const totalMatches =
     filteredTop.length +
     filteredFinance.length +
+    filteredMarketing.length +
     filteredWebsite.length +
     filteredBottom.length +
     filteredAccountManagement.length;
@@ -209,6 +235,38 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             {showFinanceExpanded && (
               <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
                 {filteredFinance.map((item) => renderLink(item, true))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Marketing Collapsible Section */}
+        {filteredMarketing.length > 0 && (
+          <div className="space-y-1 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setMarketingOpen((prev) => !prev)}
+              aria-expanded={showMarketingExpanded}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                isMarketingRouteActive
+                  ? "bg-slate-800 text-white"
+                  : "hover:bg-slate-800 hover:text-white text-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Megaphone className="w-4 h-4 text-pink-400 shrink-0" />
+                <span>Marketing</span>
+              </span>
+              {showMarketingExpanded ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {showMarketingExpanded && (
+              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+                {filteredMarketing.map((item) => renderLink(item, true))}
               </div>
             )}
           </div>
