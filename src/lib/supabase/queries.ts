@@ -364,7 +364,7 @@ export async function fetchTenantTeamMembers(dealershipId: string): Promise<Staf
  */
 export async function fetchStorefrontCatalogByHost(
   host: string,
-  filters: { body?: string; transmission?: string; condition?: string; make?: string; model?: string; sort?: string } = {}
+  filters: { body?: string; transmission?: string; condition?: string; fuel?: string; make?: string; model?: string; sort?: string } = {}
 ): Promise<PublicVehicleSummary[] | null> {
   const admin = createServiceRoleClient();
   if (!admin || process.env.NODE_ENV === "test") return null;
@@ -389,6 +389,7 @@ export async function fetchStorefrontCatalogByHost(
     if (filters.body) query = query.eq("body_type", filters.body);
     if (filters.transmission) query = query.eq("transmission", filters.transmission);
     if (filters.condition) query = query.eq("condition", filters.condition);
+    if (filters.fuel) query = query.eq("fuel_type", filters.fuel);
     if (filters.make) query = query.eq("make", filters.make);
     if (filters.model) query = query.eq("model", filters.model);
 

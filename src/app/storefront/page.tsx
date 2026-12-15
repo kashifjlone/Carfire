@@ -7,6 +7,7 @@ import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { StorefrontHeroSearch } from "@/components/storefront/StorefrontHeroSearch";
+import { BodyTypeCarousel } from "@/components/storefront/BodyTypeCarousel";
 import { VehicleCard } from "@/components/storefront/VehicleCard";
 import { VehicleFilterBar } from "@/components/storefront/VehicleFilterBar";
 import type { PublicVehicleSummary } from "@/lib/types/inventory";
@@ -17,6 +18,7 @@ interface StorefrontPageProps {
     body?: string;
     transmission?: string;
     condition?: string;
+    fuel?: string;
     make?: string;
     model?: string;
     sort?: string;
@@ -55,7 +57,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
 
   const [liveCatalog, branding] = await Promise.all([
     Promise.resolve(
-      Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
+      !query.fuel && Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
         ? (rpcVehiclesData as PublicVehicleSummary[])
         : null
     ).then(
@@ -65,6 +67,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           body: query.body,
           transmission: query.transmission,
           condition: query.condition,
+          fuel: query.fuel,
           make: query.make,
           model: query.model,
           sort: query.sort,
@@ -197,7 +200,12 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         />
       </Suspense>
 
-      <main id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Body Type & Fuel Quick Carousel */}
+      <Suspense fallback={<div className="max-w-7xl mx-auto px-4 pt-8 h-28" />}>
+        <BodyTypeCarousel />
+      </Suspense>
+
+      <main id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Filter Bar */}
         <Suspense fallback={<div className="h-16 bg-white rounded-2xl animate-pulse mb-8" />}>
           <VehicleFilterBar />
