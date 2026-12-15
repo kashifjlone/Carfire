@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
             </div>
             <h1 className="text-3xl font-black tracking-tight">Privacy Policy &amp; APP 8 Disclosure</h1>
             <p className="text-xs text-slate-500 mt-1">
-              Last Updated: December 2026 • Carfire Australia Pty Ltd
+              Last Updated: December 2026 • Carfire Australia
             </p>
           </div>
 

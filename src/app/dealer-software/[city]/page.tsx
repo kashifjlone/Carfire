@@ -129,7 +129,7 @@ export default async function CityDealerSoftwarePage({
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-3">
             <Car className="w-6 h-6 text-purple-600" />
-            <h2 className="font-bold text-base">EasyCars &amp; CSV Migration</h2>
+            <h2 className="font-bold text-base">Legacy DMS &amp; CSV Migration</h2>
             <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />

@@ -30,7 +30,7 @@ export default function MarketingLandingPage() {
 
   const faqs = [
     {
-      q: "Can I import my existing car stock from EasyCars, Virtual Yard, or Excel?",
+      q: "Can I import my existing car stock from a legacy DMS or Excel?",
       a: "Yes, 100%. Carfire includes an intelligent CSV Stock & Photo Migration Engine. You can export your inventory CSV from your current software and drop it into Carfire. It automatically maps fields (VIN, Make, Model, Price, Odometer, Rego) and securely re-hosts all vehicle photos to your lot in minutes.",
     },
     {
@@ -269,7 +269,7 @@ export default function MarketingLandingPage() {
                     <th className="py-4 px-6 font-black text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 rounded-t-2xl">
                       Carfire Australia
                     </th>
-                    <th className="py-4 px-6 font-semibold text-slate-600 dark:text-slate-300">EasyCars / Virtual Yard</th>
+                    <th className="py-4 px-6 font-semibold text-slate-600 dark:text-slate-300">Legacy Dealer DMS</th>
                     <th className="py-4 px-6 font-semibold text-slate-600 dark:text-slate-300">Generic WordPress Agency</th>
                   </tr>
                 </thead>
@@ -508,7 +508,7 @@ export default function MarketingLandingPage() {
           </div>
 
           <div className="pt-6 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] text-slate-600">
-            <div>© {new Date().getFullYear()} Carfire Australia Pty Ltd. All rights reserved.</div>
+            <div>© {new Date().getFullYear()} Carfire Australia. All rights reserved.</div>
             <div className="flex gap-4">
               <span>Privacy Policy</span>
               <span>Terms of Service</span>
