@@ -76,35 +76,33 @@ export default async function AdminRootPage() {
 
   const ageingBuckets = { fresh: 0, watch: 0, aged: 0, critical: 0 };
   const bodyCounts = new Map<string, number>();
-  const yardPreview = activeVehicles
-    .map((v) => {
-      const days = calculateDaysInYard(v.created_at);
-      const bucket = classifyAgeingBucket(days);
-      ageingBuckets[bucket] += 1;
-      bodyCounts.set(v.body_type, (bodyCounts.get(v.body_type) || 0) + 1);
-      return {
-        id: v.id,
-        slug: v.slug,
-        stockNumber: v.stock_number,
-        title: `${v.year} ${v.make} ${v.model}${v.variant ? ` ${v.variant}` : ""}`,
-        condition: (v.condition || "used") as "new" | "used",
-        bodyType: v.body_type,
-        odometerKm: v.odometer_km,
-        totalPriceCents: v.total_price_cents,
-        daysInYard: days,
-        publicationStatus: v.publication_status,
-        ppsrStatus: v.ppsr_status,
-      };
-    })
-    .sort((a, b) => b.daysInYard - a.daysInYard)
-    .slice(0, 4);
+  for (const v of activeVehicles) {
+    const days = calculateDaysInYard(v.created_at);
+    const bucket = classifyAgeingBucket(days);
+    ageingBuckets[bucket] += 1;
+    bodyCounts.set(v.body_type, (bodyCounts.get(v.body_type) || 0) + 1);
+  }
 
   const bodyBreakdown = Array.from(bodyCounts.entries())
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([bodyType, count]) => ({ bodyType, count }));
 
-  const activeBranchesCount = branches.filter((b) => b.isActive).length;
+  const activeBranches = branches.filter((b) => b.isActive);
+  const branchBreakdown = activeBranches
+    .map((b) => {
+      const branchVehicles = activeVehicles.filter((v) => v.branch_id === b.id);
+      return {
+        id: b.id,
+        name: b.name,
+        suburbState: [b.suburb, b.state].filter(Boolean).join(", "),
+        vehicleCount: branchVehicles.length,
+        stockValueCents: branchVehicles.reduce((sum, v) => sum + v.total_price_cents, 0),
+      };
+    })
+    .sort((a, b) => b.vehicleCount - a.vehicleCount);
+
+  const activeBranchesCount = activeBranches.length;
   const primaryDomain =
     domains.find((d) => d.is_primary)?.hostname ||
     domains.find((d) => d.status === "active")?.hostname ||
@@ -137,7 +135,7 @@ export default async function AdminRootPage() {
       inventoryInsights={{
         ageingBuckets,
         bodyBreakdown,
-        yardPreview,
+        branchBreakdown,
       }}
       leadsFunnel={{
         total: leads.length,

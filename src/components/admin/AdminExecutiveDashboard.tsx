@@ -24,10 +24,8 @@ import {
   CreditCard,
   ExternalLink,
   Palette,
-  Gauge,
-  ShieldCheck,
 } from "lucide-react";
-import { formatAud, formatKm } from "@/lib/utils";
+import { formatAud } from "@/lib/utils";
 import { OnboardingChecklistPopup } from "@/components/admin/OnboardingChecklistPopup";
 
 export interface ExecutiveDashboardProps {
@@ -61,18 +59,12 @@ export interface ExecutiveDashboardProps {
       critical: number;
     };
     bodyBreakdown: Array<{ bodyType: string; count: number }>;
-    yardPreview: Array<{
+    branchBreakdown: Array<{
       id: string;
-      slug: string;
-      stockNumber: string;
-      title: string;
-      condition: "new" | "used";
-      bodyType: string;
-      odometerKm: number;
-      totalPriceCents: number;
-      daysInYard: number;
-      publicationStatus: string;
-      ppsrStatus: string;
+      name: string;
+      suburbState: string;
+      vehicleCount: number;
+      stockValueCents: number;
     }>;
   };
   leadsFunnel: {
@@ -195,7 +187,8 @@ export function AdminExecutiveDashboard({
   ];
 
   const totalActive = Math.max(1, kpis.activeInventoryCount);
-  const { ageingBuckets, bodyBreakdown, yardPreview } = inventoryInsights;
+  const { ageingBuckets, bodyBreakdown, branchBreakdown } = inventoryInsights;
+  const maxBranchVehicles = Math.max(1, ...branchBreakdown.map((b) => b.vehicleCount));
 
   return (
     <div className="space-y-7">
@@ -404,17 +397,71 @@ export function AdminExecutiveDashboard({
           </div>
         </div>
 
-        {/* Ageing Bar + Body Types + Live Yard Preview */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-1">
-          {/* Left: Yard Ageing + Body Mix */}
-          <div className="space-y-5">
+        {/* Per-Yard Inventory Graph (Left) + Stock Ageing & Body Type (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+          {/* Left: Per-Yard / Branch Inventory with Graph */}
+          <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold">
+                <Building2 className="w-4 h-4 text-cyan-600" />
+                <span>Inventory by Yard / Branch</span>
+              </div>
+              <Link href="/admin/branches" className="text-[11px] font-bold text-blue-600 hover:underline">
+                Manage Yards →
+              </Link>
+            </div>
+
+            {branchBreakdown.length === 0 ? (
+              <div className="text-xs text-slate-400 py-4">No active branches configured.</div>
+            ) : (
+              <div className="space-y-3.5">
+                {branchBreakdown.map((branch) => {
+                  const barPct = Math.max(
+                    branch.vehicleCount > 0 ? 8 : 2,
+                    Math.round((branch.vehicleCount / maxBranchVehicles) * 100)
+                  );
+                  return (
+                    <div key={branch.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900 dark:text-white truncate">
+                            {branch.name}
+                          </span>
+                          {branch.suburbState && (
+                            <span className="text-[11px] text-slate-400 ml-1.5">
+                              ({branch.suburbState})
+                            </span>
+                          )}
+                        </div>
+                        <div className="shrink-0 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                          {branch.vehicleCount} {branch.vehicleCount === 1 ? "car" : "cars"} •{" "}
+                          <span className="text-blue-600 dark:text-blue-400">
+                            {maskOrMoney(branch.stockValueCents)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-700/60 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-500"
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Stock Ageing Distribution + Body Type */}
+          <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-5">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span>Stock Ageing Distribution</span>
                 <span className="text-slate-400 font-normal">{kpis.activeInventoryCount} active</span>
               </div>
 
-              <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+              <div className="h-3 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden flex">
                 <div
                   className="bg-emerald-500 h-full"
                   style={{ width: `${(ageingBuckets.fresh / totalActive) * 100}%` }}
@@ -467,10 +514,10 @@ export function AdminExecutiveDashboard({
                     <Link
                       key={item.bodyType}
                       href="/admin/inventory"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-xs font-bold capitalize transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 hover:border-blue-500/50 text-xs font-bold capitalize transition"
                     >
                       <span>{item.bodyType}</span>
-                      <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-[10px] font-black text-blue-600 dark:text-blue-400">
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-black text-blue-600 dark:text-blue-400">
                         {item.count}
                       </span>
                     </Link>
@@ -478,80 +525,6 @@ export function AdminExecutiveDashboard({
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Right 2 cols: Vehicles on the Yard (sorted by oldest days in yard) */}
-          <div className="lg:col-span-2 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-bold">Vehicles in Yard (Longest Standing First)</div>
-              <Link href="/admin/inventory" className="text-xs font-bold text-blue-600 hover:underline">
-                Manage All →
-              </Link>
-            </div>
-
-            {yardPreview.length === 0 ? (
-              <div className="p-6 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500">
-                No active vehicles yet. Add your first vehicle in Inventory.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {yardPreview.map((v) => (
-                  <Link
-                    key={v.id}
-                    href="/admin/inventory"
-                    className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-blue-500/40 transition flex flex-col justify-between gap-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-slate-900 dark:text-white truncate">
-                          {v.title}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-mono">
-                          #{v.stockNumber} • {v.bodyType.toUpperCase()}
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${
-                          v.condition === "new"
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
-                        }`}
-                      >
-                        {v.condition}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="inline-flex items-center gap-1 text-slate-500">
-                        <Gauge className="w-3.5 h-3.5" />
-                        <span>{formatKm(v.odometerKm)}</span>
-                      </span>
-                      <span className="font-black text-sm text-blue-600 dark:text-blue-400">
-                        {formatAud(v.totalPriceCents)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/60 text-[10px] font-bold">
-                      <span
-                        className={
-                          v.daysInYard >= 60
-                            ? "text-rose-600"
-                            : v.daysInYard >= 31
-                              ? "text-amber-600"
-                              : "text-emerald-600"
-                        }
-                      >
-                        {v.daysInYard}d in yard
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-slate-500">
-                        <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                        <span>PPSR: {v.ppsrStatus.replace("_", " ")}</span>
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </section>
