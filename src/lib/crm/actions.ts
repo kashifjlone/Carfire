@@ -8,6 +8,9 @@ import { requireTenantRole } from "@/lib/auth/rbac";
 import { GeneralEnquirySchema } from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
+import { updateGlobalLeadStage } from "@/lib/crm/leads-store";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface FormSubmissionResult {
   success: boolean;
@@ -166,6 +169,17 @@ export async function updateLeadStageAction({
     return { success: false, error: rbac.error || "Forbidden" };
   }
 
+  // Handle in-memory / demo leads (non-UUID IDs like "lead-1")
+  if (!UUID_REGEX.test(leadId)) {
+    updateGlobalLeadStage(leadId, stage);
+    try {
+      revalidatePath("/admin/leads");
+    } catch {
+      // Non-blocking outside request context
+    }
+    return { success: true };
+  }
+
   const supabase = createServiceRoleClient() || (await createClient());
 
   const { error } = await supabase
@@ -185,6 +199,12 @@ export async function updateLeadStageAction({
     activity_type: "status_change",
     details: { stage },
   });
+
+  try {
+    revalidatePath("/admin/leads");
+  } catch {
+    // Non-blocking outside request context
+  }
 
   return { success: true };
 }

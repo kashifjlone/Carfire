@@ -95,13 +95,15 @@ export function LeadDetailModal({
                 <Calendar className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   Received{" "}
-                  {new Date(lead.createdAt).toLocaleString("en-AU", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {Number.isNaN(new Date(lead.createdAt).getTime())
+                    ? lead.createdAt
+                    : new Date(lead.createdAt).toLocaleString("en-AU", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                 </span>
               </div>
             </div>

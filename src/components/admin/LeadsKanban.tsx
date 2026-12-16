@@ -94,7 +94,7 @@ function getInitials(name: string): string {
 
 function formatRelativeTime(isoDate: string): string {
   const ts = new Date(isoDate).getTime();
-  if (Number.isNaN(ts)) return "";
+  if (Number.isNaN(ts)) return isoDate;
   const diffMins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
   if (diffMins < 1) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
@@ -170,7 +170,7 @@ export function LeadsKanban({
       setLeads((prev) =>
         prev.map((l) => (l.id === leadId ? { ...l, stage: prevLead.stage } : l))
       );
-      alert("Failed to update lead stage");
+      alert(res.error || "Failed to update lead stage");
     }
   };
 
