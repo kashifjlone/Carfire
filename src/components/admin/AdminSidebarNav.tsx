@@ -65,15 +65,12 @@ const MARKETING_SUB_ITEMS: NavItem[] = [
   { href: "/admin/marketing/sms", label: "SMS", icon: MessageSquare, iconColor: "text-indigo-400" },
   { href: "/admin/marketing/social", label: "Social Media", icon: Share2, iconColor: "text-pink-400" },
   { href: "/admin/marketing/google-ads", label: "Google Ads", icon: Megaphone, iconColor: "text-amber-400" },
+  { href: "/admin/syndication", label: "Car Portals", icon: Share2, iconColor: "text-sky-400" },
 ];
 
 const WEBSITE_SUB_ITEMS: NavItem[] = [
   { href: "/admin/pages", label: "Web Pages", icon: FileText, iconColor: "text-cyan-400" },
   { href: "/admin/domains", label: "Domains & DNS", icon: Globe, iconColor: "text-blue-400" },
-];
-
-const BOTTOM_ITEMS: NavItem[] = [
-  { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
 
 const ACCOUNT_MANAGEMENT_ITEMS: NavItem[] = [
@@ -132,7 +129,6 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
         : filterAdminNavItems(WEBSITE_SUB_ITEMS, search),
     [search]
   );
-  const filteredBottom = useMemo(() => filterAdminNavItems(BOTTOM_ITEMS, search), [search]);
   const filteredAccountManagement = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return ACCOUNT_MANAGEMENT_ITEMS;
@@ -155,7 +151,6 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
     filteredMid.length +
     filteredMarketing.length +
     filteredWebsite.length +
-    filteredBottom.length +
     filteredAccountManagement.length;
 
   const renderLink = (item: NavItem, compact = false) => {
@@ -278,8 +273,6 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             )}
           </div>
         )}
-
-        {filteredBottom.map((item) => renderLink(item))}
 
         {(filteredWebsite.length > 0 || filteredAccountManagement.length > 0) && (
           <>

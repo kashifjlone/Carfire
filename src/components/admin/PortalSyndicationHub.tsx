@@ -14,23 +14,6 @@ interface FeedChannel {
 
 const CHANNELS: FeedChannel[] = [
   {
-    id: "google",
-    name: "Google Vehicle Listings (Free Organic)",
-    format: "XML (Google Merchant Center)",
-    endpoint: "/api/feeds/google-vehicles.xml",
-    description:
-      "Free organic vehicle listings on Google Search & Google Business Profile via Merchant Center — zero ad spend required.",
-    badge: "Free Organic",
-  },
-  {
-    id: "facebook",
-    name: "Facebook Automotive Inventory Ads (AIA)",
-    format: "XML (Meta Catalog)",
-    endpoint: "/api/feeds/facebook-aia.xml",
-    description: "Automated dynamic retargeting across Facebook Marketplace & Instagram within 25km.",
-    badge: "Zero Lead Fees",
-  },
-  {
     id: "carsales",
     name: "Carsales / Nexgate (TPLS)",
     format: "XML (TPLS Spec)",
