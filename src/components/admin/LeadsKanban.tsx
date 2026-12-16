@@ -207,11 +207,11 @@ export function LeadsKanban({
           </div>
 
           {/* View Mode Switcher */}
-          <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start lg:self-auto">
+          <div className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 viewMode === "list"
                   ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
                   : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -223,7 +223,7 @@ export function LeadsKanban({
             <button
               type="button"
               onClick={() => setViewMode("board")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 viewMode === "board"
                   ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
                   : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -235,13 +235,13 @@ export function LeadsKanban({
           </div>
         </div>
 
-        {/* Stage Filter Pills */}
+        {/* Stage Filter Pills (Swipeable on mobile, wrapped on desktop) */}
         {viewMode === "list" && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
             <button
               type="button"
               onClick={() => setStageFilter("all")}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition whitespace-nowrap shrink-0 ${
                 stageFilter === "all"
                   ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
@@ -257,7 +257,7 @@ export function LeadsKanban({
                   key={st.key}
                   type="button"
                   onClick={() => setStageFilter(st.key)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition whitespace-nowrap shrink-0 ${
                     isSelected
                       ? "bg-blue-600 text-white shadow-sm"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
@@ -330,7 +330,33 @@ export function LeadsKanban({
                     </p>
                   )}
 
-                  <div className="flex items-center justify-end pt-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <a
+                      href={`tel:${lead.phone}`}
+                      className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span>{lead.phone}</span>
+                    </a>
+                    <span className="truncate">{lead.email}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                    <select
+                      aria-label={`Stage for ${lead.name}`}
+                      value={lead.stage}
+                      onChange={(e) =>
+                        handleStageChange(lead.id, e.target.value as LeadItem["stage"])
+                      }
+                      className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                    >
+                      {STAGES.map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+
                     <button
                       type="button"
                       onClick={() => setDetailLeadId(lead.id)}
@@ -474,7 +500,7 @@ export function LeadsKanban({
                     setDraggedLeadId(null);
                   }
                 }}
-                className="flex flex-col bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-h-[340px]"
+                className="flex flex-col bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden min-h-[140px] md:min-h-[340px]"
               >
                 <div className={`h-1.5 w-full ${col.topBar}`} />
 

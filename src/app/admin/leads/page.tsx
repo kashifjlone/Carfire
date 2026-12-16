@@ -41,50 +41,50 @@ export default async function AdminLeadsPage() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
             <span>New Enquiries</span>
-            <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+            <Sparkles className="w-3.5 h-3.5 text-blue-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black mt-1 text-blue-600">{newEnquiriesCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Awaiting first contact</div>
+          <div className="text-xl sm:text-2xl font-black mt-1 text-blue-600">{newEnquiriesCount}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Awaiting first contact</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
             <span>In Progress</span>
-            <Clock className="w-3.5 h-3.5 text-amber-500" />
+            <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black mt-1 text-amber-600">{inProgressCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Contacted &amp; negotiating</div>
+          <div className="text-xl sm:text-2xl font-black mt-1 text-amber-600">{inProgressCount}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Contacted &amp; negotiating</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
             <span>Test Drives</span>
-            <CalendarCheck className="w-3.5 h-3.5 text-indigo-500" />
+            <CalendarCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black mt-1 text-indigo-600">{testDrivesCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Booked appointments</div>
+          <div className="text-xl sm:text-2xl font-black mt-1 text-indigo-600">{testDrivesCount}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Booked appointments</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
             <span>Won / Sold</span>
-            <Trophy className="w-3.5 h-3.5 text-emerald-500" />
+            <Trophy className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black mt-1 text-emerald-600">{wonCount}</div>
-          <div className="text-[11px] text-slate-400 mt-1">Of {sampleLeads.length} total leads</div>
+          <div className="text-xl sm:text-2xl font-black mt-1 text-emerald-600">{wonCount}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Of {sampleLeads.length} total leads</div>
         </div>
 
-        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 font-medium">
             <span>Win Conversion</span>
-            <TrendingUp className="w-3.5 h-3.5 text-purple-500" />
+            <TrendingUp className="w-3.5 h-3.5 text-purple-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black mt-1 text-purple-600">{conversionPct}%</div>
-          <div className="text-[11px] text-slate-400 mt-1">Close rate</div>
+          <div className="text-xl sm:text-2xl font-black mt-1 text-purple-600">{conversionPct}%</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Close rate</div>
         </div>
       </div>
 
