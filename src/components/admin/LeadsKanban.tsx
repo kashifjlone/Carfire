@@ -7,13 +7,11 @@ import {
   Car,
   Camera,
   Lock,
-  MessageSquare,
-  MessageCircle,
   Search,
   X,
   LayoutGrid,
   List,
-  SlidersHorizontal,
+  Eye,
   Clock,
 } from "lucide-react";
 import { updateLeadStageAction } from "@/lib/crm/actions";
@@ -103,15 +101,6 @@ function formatRelativeTime(isoDate: string): string {
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) return `${diffDays}d ago`;
   return new Date(ts).toLocaleDateString("en-AU", { day: "2-digit", month: "short" });
-}
-
-function buildWhatsAppHref(lead: LeadItem): string {
-  const digits = lead.phone.replace(/[^0-9]/g, "");
-  const intl = digits.startsWith("0") ? `61${digits.slice(1)}` : digits;
-  const text = lead.vehicleTitle
-    ? `Hi ${lead.name}, thanks for your enquiry on the ${lead.vehicleTitle}.`
-    : `Hi ${lead.name}, thanks for contacting our dealership.`;
-  return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
 }
 
 export function LeadsKanban({
@@ -341,41 +330,14 @@ export function LeadsKanban({
                     </p>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={`tel:${lead.phone}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold"
-                      >
-                        <Phone className="w-3 h-3" />
-                        <span>Call</span>
-                      </a>
-                      <a
-                        href={buildWhatsAppHref(lead)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold"
-                      >
-                        <MessageCircle className="w-3 h-3" />
-                        <span>WhatsApp</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setSmsLead(lead)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold"
-                      >
-                        <MessageSquare className="w-3 h-3" />
-                        <span>SMS</span>
-                      </button>
-                    </div>
-
+                  <div className="flex items-center justify-end pt-1">
                     <button
                       type="button"
                       onClick={() => setDetailLeadId(lead.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
                     >
-                      <SlidersHorizontal className="w-3 h-3 text-blue-500" />
-                      <span>Manage</span>
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View</span>
                     </button>
                   </div>
                 </div>
@@ -481,33 +443,14 @@ export function LeadsKanban({
 
                     {/* Actions */}
                     <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <a
-                          href={buildWhatsAppHref(lead)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Chat on WhatsApp"
-                          className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setSmsLead(lead)}
-                          title="Send Two-Way SMS"
-                          className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDetailLeadId(lead.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
-                        >
-                          <SlidersHorizontal className="w-3 h-3 text-blue-500" />
-                          <span>Manage</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDetailLeadId(lead.id)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
+                      >
+                        <Eye className="w-3 h-3 text-blue-500" />
+                        <span>View</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -648,33 +591,14 @@ export function LeadsKanban({
 
                       {/* Quick Actions + Stage */}
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1">
-                          <a
-                            href={buildWhatsAppHref(lead)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="WhatsApp"
-                            className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
-                          >
-                            <MessageCircle className="w-3 h-3" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => setSmsLead(lead)}
-                            title="Send SMS"
-                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition"
-                          >
-                            <MessageSquare className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDetailLeadId(lead.id)}
-                            title="Manage Lead"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-                          >
-                            <SlidersHorizontal className="w-3 h-3" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDetailLeadId(lead.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-700 text-[11px] font-semibold transition"
+                        >
+                          <Eye className="w-3 h-3 text-blue-500" />
+                          <span>View</span>
+                        </button>
 
                         <select
                           value={lead.stage}
