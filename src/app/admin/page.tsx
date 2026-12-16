@@ -11,6 +11,9 @@ import { calculateAccountingSummary } from "@/lib/accounting/calculator";
 import { calculateTrueNetProfitCents } from "@/lib/accounting/finance-types";
 import { calculateDaysInYard } from "@/lib/reports/ageing";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
+import { getDealershipEntitlements } from "@/lib/billing/entitlements";
+import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
+import { getDealershipDomainsAction } from "@/lib/domains/actions";
 import { AdminExecutiveDashboard } from "@/components/admin/AdminExecutiveDashboard";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +27,9 @@ export default async function AdminRootPage() {
     financeOps,
     branding,
     members,
+    entitlements,
+    branches,
+    domains,
   ] = await Promise.all([
     fetchTenantVehicles(ctx.dealershipId),
     fetchTenantLeads(ctx.dealershipId),
@@ -31,6 +37,9 @@ export default async function AdminRootPage() {
     fetchFinanceOperationsAction(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
     fetchTenantTeamMembers(ctx.dealershipId),
+    getDealershipEntitlements(ctx.dealershipId),
+    fetchDealershipBranchesAction(ctx.dealershipId),
+    getDealershipDomainsAction(ctx.dealershipId),
   ]);
 
   const metrics = calculateAccountingSummary(sales);
@@ -42,12 +51,34 @@ export default async function AdminRootPage() {
     totalCommissionsCents,
   });
 
+  const activeVehicles = vehicles.filter((v) => v.availability !== "sold");
+  const publishedCount = activeVehicles.filter((v) => v.publication_status === "published").length;
+  const newVehiclesCount = activeVehicles.filter((v) => v.condition === "new").length;
+  const usedVehiclesCount = activeVehicles.filter((v) => (v.condition || "used") === "used").length;
+  const underOfferCount = activeVehicles.filter((v) => v.availability === "under_offer").length;
+  const totalRetailStockValueCents = activeVehicles.reduce(
+    (sum, v) => sum + v.total_price_cents,
+    0
+  );
+
   const newLeadsCount = leads.filter((l) => l.stage === "new").length;
-  const ageingOver60Count = vehicles.filter(
-    (v) => v.availability !== "sold" && calculateDaysInYard(v.created_at) >= 60
+  const contactedLeadsCount = leads.filter((l) => l.stage === "contacted").length;
+  const negotiationLeadsCount = leads.filter(
+    (l) => l.stage === "test_drive_booked" || l.stage === "negotiating"
   ).length;
-  const missingPpsrCount = vehicles.filter((v) => v.ppsr_status === "not_checked").length;
-  const draftVehiclesCount = vehicles.filter((v) => v.publication_status === "draft").length;
+  const wonLeadsCount = leads.filter((l) => l.stage === "won").length;
+
+  const ageingOver60Count = activeVehicles.filter(
+    (v) => calculateDaysInYard(v.created_at) >= 60
+  ).length;
+  const missingPpsrCount = activeVehicles.filter((v) => v.ppsr_status === "not_checked").length;
+  const draftVehiclesCount = activeVehicles.filter((v) => v.publication_status === "draft").length;
+
+  const activeBranchesCount = branches.filter((b) => b.isActive).length;
+  const primaryDomain =
+    domains.find((d) => d.is_primary)?.hostname ||
+    domains.find((d) => d.status === "active")?.hostname ||
+    null;
 
   return (
     <AdminExecutiveDashboard
@@ -60,7 +91,12 @@ export default async function AdminRootPage() {
         draftVehiclesCount,
       }}
       kpis={{
-        activeInventoryCount: vehicles.length,
+        activeInventoryCount: activeVehicles.length,
+        publishedCount,
+        newVehiclesCount,
+        usedVehiclesCount,
+        underOfferCount,
+        totalRetailStockValueCents,
         totalSalesCents: metrics.totalGrossSalesCents,
         grossDealerProfitCents: metrics.totalNetProfitCents,
         totalExpensesCents,
@@ -68,6 +104,21 @@ export default async function AdminRootPage() {
         trueNetProfitCents,
         soldUnitsCount: sales.length,
       }}
+      leadsFunnel={{
+        total: leads.length,
+        newCount: newLeadsCount,
+        contactedCount: contactedLeadsCount,
+        negotiationCount: negotiationLeadsCount,
+        wonCount: wonLeadsCount,
+      }}
+      recentLeads={leads.slice(0, 4).map((l) => ({
+        id: l.id,
+        name: l.name || "Buyer Enquiry",
+        phone: l.phone || l.email || "",
+        vehicleTitle: l.vehicleTitle || "General Enquiry",
+        stage: l.stage,
+        createdAt: l.createdAt,
+      }))}
       recentSales={sales.map((s) => ({
         invoiceNumber: s.invoiceNumber,
         label: `${s.year} ${s.make} ${s.model}`,
@@ -75,6 +126,16 @@ export default async function AdminRootPage() {
         grossMarginCents: s.grossMarginCents,
         saleDate: s.saleDate,
       }))}
+      platformStatus={{
+        planName: entitlements.planName,
+        maxVehicles: entitlements.maxVehicles,
+        activeBranchesCount,
+        maxBranches: entitlements.maxBranches,
+        staffCount: members.length,
+        primaryDomain,
+        hasMetaPixel: Boolean(branding.metaPixelId),
+        hasGoogleTag: Boolean(branding.gaMeasurementId),
+      }}
       onboardingStatus={{
         hasLogoOrColor: Boolean(branding.logoUrl || branding.primaryColor !== "#2563eb"),
         hasBankDetails: Boolean(branding.bankBsb && branding.bankAccountNumber),
