@@ -1,8 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { cleanAbn, formatAbn, isReservedSubdomain, isValidAustralianAbn, normaliseSubdomainSlug } from "./abn";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
 
 const OnboardingInputSchema = z.object({
   dealershipName: z.string().min(2, "Dealership name must be at least 2 characters").max(100),
@@ -31,6 +33,7 @@ const OnboardingInputSchema = z.object({
       message: "This subdomain is reserved by the platform (ADR-12).",
     }),
   plan: z.enum(["starter", "growth", "scale"]).default("growth"),
+  turnstileToken: z.string().optional().default(""),
 });
 
 export type OnboardingInput = z.infer<typeof OnboardingInputSchema>;
@@ -61,6 +64,21 @@ export async function completeDealershipOnboardingAction(rawInput: unknown): Pro
   }
 
   const data = parsed.data;
+  if (process.env.NODE_ENV !== "test") {
+    const headerStore = await headers();
+    const clientIp = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const turnstileResult = await verifyTurnstileToken({
+      token: data.turnstileToken,
+      remoteIp: clientIp,
+    });
+    if (!turnstileResult.success) {
+      return {
+        success: false,
+        error: "Security verification failed. Please complete the Turnstile check and try again.",
+      };
+    }
+  }
+
   const trialEnds = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toLocaleDateString("en-AU", {
     day: "numeric",
     month: "short",

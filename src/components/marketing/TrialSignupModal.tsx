@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { X, CheckCircle2, ShieldCheck, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 interface TrialSignupModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ export function TrialSignupModal({ isOpen, onClose, defaultPlan = "Growth Plan" 
   const [phone, setPhone] = useState("");
   const [state, setState] = useState("NSW");
   const [inventorySize, setInventorySize] = useState("20-50");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -23,6 +26,11 @@ export function TrialSignupModal({ isOpen, onClose, defaultPlan = "Growth Plan" 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+    if (!turnstileToken) {
+      setError("Please complete the Turnstile security check first.");
+      return;
+    }
     setIsSubmitting(true);
 
     // Simulate instant onboarding provision
@@ -181,6 +189,17 @@ export function TrialSignupModal({ isOpen, onClose, defaultPlan = "Growth Plan" 
                   </select>
                 </div>
               </div>
+
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                onExpire={() => setTurnstileToken("")}
+              />
+
+              {error && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500">

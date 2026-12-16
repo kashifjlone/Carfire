@@ -17,11 +17,13 @@ import {
 } from "lucide-react";
 import { completeDealershipOnboardingAction, type OnboardingResult } from "@/lib/onboarding/actions";
 import { isReservedSubdomain, isValidAustralianAbn, normaliseSubdomainSlug } from "@/lib/onboarding/abn";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 export function OnboardingWizard() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   // Step 1: Dealership & ABN
   const [dealershipName, setDealershipName] = useState("");
@@ -87,6 +89,7 @@ export function OnboardingWizard() {
       streetAddress,
       subdomain: normalisedSubdomain,
       plan,
+      turnstileToken,
     });
 
     setIsSubmitting(false);
@@ -229,6 +232,11 @@ export function OnboardingWizard() {
               </div>
             </div>
 
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
+
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -317,6 +325,11 @@ export function OnboardingWizard() {
                 />
               </div>
             </div>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
 
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
@@ -414,6 +427,11 @@ export function OnboardingWizard() {
                 Privacy Act APP 8: Your dealership data is hosted on enterprise cloud infrastructure in Sydney (`ap-southeast-2`) with Row-Level Security isolation.
               </span>
             </div>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
 
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">

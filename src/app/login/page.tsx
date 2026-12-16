@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Car, Lock, Mail, ArrowRight, AlertCircle, Sparkles, Loader2, ShieldCheck } from "lucide-react";
 import { signInDealerAction, startDemoSessionAction } from "@/lib/auth/actions";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 export default function DealerLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +21,7 @@ export default function DealerLoginPage() {
     setError(null);
     setLoading(true);
 
-    const res = await signInDealerAction({ email, password });
+    const res = await signInDealerAction({ email, password, turnstileToken });
     setLoading(false);
 
     if (!res.success) {
@@ -89,6 +91,11 @@ export default function DealerLoginPage() {
                 />
               </div>
             </div>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
 
             {error && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">

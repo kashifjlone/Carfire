@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Car, CheckCircle2, AlertCircle, Loader2, ArrowLeft } from "lucide-react";
 import { submitDealerQuoteAction } from "@/lib/seo/quote-actions";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 
 export default function GetQuotePage() {
   const [dealershipName, setDealershipName] = useState("");
@@ -14,6 +15,7 @@ export default function GetQuotePage() {
   const [stockSize, setStockSize] = useState<"1-25" | "26-50" | "51-100" | "100+">("1-25");
   const [notes, setNotes] = useState("");
   const [honeypot, setHoneypot] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -30,6 +32,7 @@ export default function GetQuotePage() {
       stockSize,
       notes,
       honeypot,
+      turnstileToken,
     });
     setSubmitting(false);
     setResult({
@@ -161,6 +164,11 @@ export default function GetQuotePage() {
                 className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
             </div>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
 
             {result && (
               <div

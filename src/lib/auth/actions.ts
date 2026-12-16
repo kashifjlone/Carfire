@@ -1,13 +1,15 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
 
 const LoginSchema = z.object({
   email: z.string().email("Please enter a valid dealership email"),
   password: z.string().min(6, "Password must be at least 6 characters"),
+  turnstileToken: z.string().optional().default(""),
 });
 
 export interface AuthActionResult {
@@ -26,7 +28,21 @@ export async function signInDealerAction(rawInput: unknown): Promise<AuthActionR
     };
   }
 
-  const { email, password } = parsed.data;
+  const { email, password, turnstileToken } = parsed.data;
+  const headerStore = await headers();
+  const clientIp = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+
+  const turnstileResult = await verifyTurnstileToken({
+    token: turnstileToken,
+    remoteIp: clientIp,
+  });
+  if (!turnstileResult.success) {
+    return {
+      success: false,
+      error: "Security verification failed. Please complete the Turnstile check and try again.",
+    };
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 
   if (!supabaseUrl || supabaseUrl.includes("mock-project")) {
