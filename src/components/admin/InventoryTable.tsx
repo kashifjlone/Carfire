@@ -12,7 +12,7 @@ import { VehicleDetailModal } from "@/components/admin/VehicleDetailModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
-import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, Pencil, Trash2, Maximize2 } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Loader2, SlidersHorizontal } from "lucide-react";
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
@@ -190,47 +190,14 @@ export function InventoryTable({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-1.5 pt-1">
+              <div className="flex items-center justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => setViewingVehicleId(v.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
                 >
-                  <Maximize2 className="w-3 h-3 text-blue-500" />
-                  <span>View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingVehicle(v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
-                >
-                  <Pencil className="w-3 h-3 text-slate-500" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => togglePublication(v.id, v.publication_status)}
-                  title={v.publication_status === "published" ? "Unpublish" : "Publish Online"}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                >
-                  {v.publication_status === "published" ? (
-                    <EyeOff className="w-3.5 h-3.5 text-amber-600" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(v)}
-                  disabled={deletingId === v.id}
-                  title="Delete Vehicle"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 disabled:opacity-50"
-                >
-                  {deletingId === v.id ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-3.5 h-3.5" />
-                  )}
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Manage</span>
                 </button>
               </div>
             </div>
@@ -378,51 +345,15 @@ export function InventoryTable({
 
                   {/* Actions */}
                   <td className="py-2.5 px-2.5 align-middle text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setViewingVehicleId(v.id)}
-                        title="View Full Vehicle Details"
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
-                      >
-                        <Maximize2 className="w-3 h-3 text-blue-500" />
-                        <span>View</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingVehicle(v)}
-                        title="Edit Vehicle & Photos"
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
-                      >
-                        <Pencil className="w-3 h-3 text-slate-500" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePublication(v.id, v.publication_status)}
-                        title={v.publication_status === "published" ? "Unpublish" : "Publish Online"}
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                      >
-                        {v.publication_status === "published" ? (
-                          <EyeOff className="w-3.5 h-3.5 text-amber-600" />
-                        ) : (
-                          <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(v)}
-                        disabled={deletingId === v.id}
-                        title="Delete Vehicle"
-                        className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition disabled:opacity-50"
-                      >
-                        {deletingId === v.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingVehicleId(v.id)}
+                      title="Manage Vehicle (View, Edit, Publish & Delete)"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
+                    >
+                      <SlidersHorizontal className="w-3 h-3 text-blue-500" />
+                      <span>Manage</span>
+                    </button>
                   </td>
                 </tr>
               );
