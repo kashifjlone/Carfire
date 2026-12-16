@@ -16,14 +16,11 @@ import {
   BadgePercent,
   BarChart3,
   CheckCircle2,
-  Plus,
-  QrCode,
   Globe,
   Megaphone,
   Building2,
   CreditCard,
   ExternalLink,
-  Palette,
 } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import { OnboardingChecklistPopup } from "@/components/admin/OnboardingChecklistPopup";
@@ -178,14 +175,6 @@ export function AdminExecutiveDashboard({
     },
   ];
 
-  const quickActions = [
-    { href: "/admin/inventory", label: "Manage Inventory", icon: Plus, tone: "bg-blue-600 text-white hover:bg-blue-700" },
-    { href: "/admin/leads", label: "Leads & CRM", icon: Users, tone: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800" },
-    { href: "/admin/marketing/window-cards", label: "Print Windscreen Cards", icon: QrCode, tone: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800" },
-    { href: "/admin/marketing/social", label: "Social & FB Ads", icon: Megaphone, tone: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800" },
-    { href: "/admin/settings", label: "Branding & Pixel", icon: Palette, tone: "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800" },
-  ];
-
   const totalActive = Math.max(1, kpis.activeInventoryCount);
   const { ageingBuckets, bodyBreakdown, branchBreakdown } = inventoryInsights;
   const maxBranchVehicles = Math.max(1, ...branchBreakdown.map((b) => b.vehicleCount));
@@ -250,23 +239,6 @@ export function AdminExecutiveDashboard({
         </div>
       </div>
 
-      {/* Quick Actions Bar */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        {quickActions.map((qa) => {
-          const Icon = qa.icon;
-          return (
-            <Link
-              key={qa.href}
-              href={qa.href}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-sm ${qa.tone}`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{qa.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-
       {/* 1. Actionable Work Queue */}
       <section aria-label="Daily Work Queue" className="space-y-3">
         <div className="flex items-center justify-between">
@@ -322,22 +294,13 @@ export function AdminExecutiveDashboard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/admin/marketing/window-cards"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition inline-flex items-center gap-1.5"
-            >
-              <QrCode className="w-3.5 h-3.5 text-cyan-600" />
-              <span>Print Cards</span>
-            </Link>
-            <Link
-              href="/admin/inventory"
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm"
-            >
-              <span>Open Full Inventory</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          <Link
+            href="/admin/inventory"
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm self-start sm:self-auto"
+          >
+            <span>Open Full Inventory</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         {/* Top 6 Inventory & Yards Metrics */}
