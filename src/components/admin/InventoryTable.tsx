@@ -354,7 +354,7 @@ export function InventoryTable({
                 disabled={deletingId === deleteTarget.id || deleteReason.trim().length < 3}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold"
               >
-                {deletingId === deleteTarget.id ? "Deleting..." : "Confirm & Log Deletion"}
+                {deletingId === deleteTarget.id ? "Moving..." : "Move to Trash Box"}
               </button>
             </div>
           </form>

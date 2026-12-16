@@ -51,7 +51,9 @@ export default async function AdminRootPage() {
     totalCommissionsCents,
   });
 
-  const activeVehicles = vehicles.filter((v) => v.availability !== "sold");
+  const activeVehicles = vehicles.filter(
+    (v) => v.availability !== "sold" && !v.deleted_at && v.publication_status !== "archived"
+  );
   const publishedCount = activeVehicles.filter((v) => v.publication_status === "published").length;
   const newVehiclesCount = activeVehicles.filter((v) => v.condition === "new").length;
   const usedVehiclesCount = activeVehicles.filter((v) => (v.condition || "used") === "used").length;

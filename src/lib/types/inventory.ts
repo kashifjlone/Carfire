@@ -35,6 +35,8 @@ export interface Vehicle {
   niche_attributes: Record<string, unknown>;
   cover_image_key?: string | null;
   published_at?: string | null;
+  deleted_at?: string | null;
+  deleted_reason?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -3,10 +3,14 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown } from "lucide-react";
+import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2 } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import { FacebookFeedCard } from "@/components/admin/FacebookFeedCard";
+import {
+  restoreVehicleAction,
+  permanentlyDeleteVehicleAction,
+} from "@/lib/inventory/actions";
 import type { Vehicle } from "@/lib/types/inventory";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import {
@@ -43,12 +47,30 @@ export function InventoryPageClient({
 }: InventoryPageClientProps) {
   const router = useRouter();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [showTrashBox, setShowTrashBox] = useState(false);
+  const [trashActionId, setTrashActionId] = useState<string | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
   const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
 
+  const activeVehicles = useMemo(
+    () =>
+      initialVehicles.filter(
+        (v) => !v.deleted_at && v.publication_status !== "archived"
+      ),
+    [initialVehicles]
+  );
+
+  const trashedVehicles = useMemo(
+    () =>
+      initialVehicles.filter(
+        (v) => Boolean(v.deleted_at) || v.publication_status === "archived"
+      ),
+    [initialVehicles]
+  );
+
   const ageingReport = useMemo(
-    () => buildStockAgeingReport(initialVehicles, privateCostMap),
-    [initialVehicles, privateCostMap]
+    () => buildStockAgeingReport(activeVehicles, privateCostMap),
+    [activeVehicles, privateCostMap]
   );
 
   const ageingMap = useMemo(() => {
@@ -60,7 +82,7 @@ export function InventoryPageClient({
   }, [ageingReport.items]);
 
   const filteredVehicles = useMemo(() => {
-    return initialVehicles.filter((v) => {
+    return activeVehicles.filter((v) => {
       if (selectedCondition !== "all" && (v.condition || "used") !== selectedCondition) {
         return false;
       }
@@ -69,12 +91,37 @@ export function InventoryPageClient({
       }
       return true;
     });
-  }, [initialVehicles, selectedBucket, selectedCondition, ageingMap]);
+  }, [activeVehicles, selectedBucket, selectedCondition, ageingMap]);
 
-  const totalCount = initialVehicles.length;
-  const publishedCount = initialVehicles.filter((v) => v.publication_status === "published").length;
-  const draftCount = initialVehicles.filter((v) => v.publication_status === "draft").length;
-  const underOfferOrSoldCount = initialVehicles.filter(
+  const handleRestoreFromTrash = async (vehicleId: string) => {
+    setTrashActionId(vehicleId);
+    const res = await restoreVehicleAction({ dealershipId, vehicleId });
+    setTrashActionId(null);
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.error || "Failed to restore vehicle.");
+    }
+  };
+
+  const handlePermanentDelete = async (v: Vehicle) => {
+    if (!confirm(`Permanently delete ${v.year} ${v.make} ${v.model} (${v.stock_number})? This cannot be undone.`)) {
+      return;
+    }
+    setTrashActionId(v.id);
+    const res = await permanentlyDeleteVehicleAction({ dealershipId, vehicleId: v.id });
+    setTrashActionId(null);
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.error || "Failed to permanently delete vehicle.");
+    }
+  };
+
+  const totalCount = activeVehicles.length;
+  const publishedCount = activeVehicles.filter((v) => v.publication_status === "published").length;
+  const draftCount = activeVehicles.filter((v) => v.publication_status === "draft").length;
+  const underOfferOrSoldCount = activeVehicles.filter(
     (v) => v.availability === "under_offer" || v.availability === "sold"
   ).length;
 
@@ -99,7 +146,20 @@ export function InventoryPageClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowTrashBox((prev) => !prev)}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold transition shadow-sm ${
+              showTrashBox
+                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Trash2 className="w-4 h-4 text-rose-500" />
+            <span>Trash Box ({trashedVehicles.length})</span>
+          </button>
+
           <Link
             href="/admin/import"
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-sm font-semibold transition shadow-sm"
@@ -192,7 +252,84 @@ export function InventoryPageClient({
       {/* Facebook AIA Catalog Sync Card */}
       <FacebookFeedCard />
 
-      {/* Condition Filter Pills */}
+      {showTrashBox ? (
+        <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-black text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <Trash2 className="w-4 h-4" />
+                <span>Inventory Trash Box ({trashedVehicles.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Deleted vehicles are stored here safely. Restore them back to Draft or delete permanently.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTrashBox(false)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Back to Active Stock
+            </button>
+          </div>
+
+          {trashedVehicles.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">
+              Trash Box is empty.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {trashedVehicles.map((v) => (
+                <div
+                  key={v.id}
+                  className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {v.year} {v.make} {v.model} {v.variant || ""}
+                    </div>
+                    <div className="text-xs text-slate-500 font-mono">
+                      Stock #{v.stock_number} • VIN: {v.vin} • {formatAud(v.total_price_cents)}
+                    </div>
+                    <div className="text-xs text-rose-600 dark:text-rose-400">
+                      Reason: <strong>{v.deleted_reason || "Moved to Trash Box"}</strong>
+                      {v.deleted_at ? ` • Deleted ${new Date(v.deleted_at).toLocaleDateString("en-AU")}` : ""}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={trashActionId === v.id}
+                      onClick={() => handleRestoreFromTrash(v.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {trashActionId === v.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      )}
+                      <span>Restore</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={trashActionId === v.id}
+                      onClick={() => handlePermanentDelete(v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Permanently</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Condition Filter Pills */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="font-bold text-slate-500 mr-1">Condition:</span>
         {(
@@ -275,6 +412,8 @@ export function InventoryPageClient({
         ageingMap={ageingMap}
         canViewFinancials={canViewFinancials}
       />
+        </>
+      )}
 
       {/* Add Vehicle Modal */}
       <AddVehicleModal

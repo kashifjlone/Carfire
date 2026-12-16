@@ -411,12 +411,114 @@ export async function updateVehicleAction(
 }
 
 /**
- * Server Action: Delete a vehicle and its R2 media
+ * Server Action: Soft-delete a vehicle into the Trash Box (preserves photos & audit reason)
  */
 export async function deleteVehicleAction(params: {
   dealershipId: string;
   vehicleId: string;
   reason?: string;
+}): Promise<ActionResult> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
+  const reason = params.reason?.trim() || "Moved to Trash Box";
+
+  const { error } = await supabase
+    .from("vehicles")
+    .update({
+      publication_status: "archived",
+      deleted_at: new Date().toISOString(),
+      deleted_reason: reason,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.vehicleId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  try {
+    await supabase.from("audit_logs").insert({
+      dealership_id: params.dealershipId,
+      actor_id: rbac.context?.isAuthenticated ? rbac.context.userId : null,
+      action: "vehicle_trashed",
+      resource_type: "vehicles",
+      resource_id: params.vehicleId,
+      metadata: {
+        actor_role: rbac.context?.role || "owner",
+        reason,
+      },
+    });
+  } catch {
+    // Non-blocking audit log
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/inventory");
+  revalidatePath("/storefront");
+  return { success: true };
+}
+
+/**
+ * Server Action: Restore a soft-deleted vehicle from Trash Box back to Draft inventory
+ */
+export async function restoreVehicleAction(params: {
+  dealershipId: string;
+  vehicleId: string;
+}): Promise<ActionResult> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Unauthorized" };
+  }
+
+  const supabase = createServiceRoleClient() || (await createClient());
+
+  const { error } = await supabase
+    .from("vehicles")
+    .update({
+      publication_status: "draft",
+      deleted_at: null,
+      deleted_reason: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.vehicleId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  try {
+    await supabase.from("audit_logs").insert({
+      dealership_id: params.dealershipId,
+      actor_id: rbac.context?.isAuthenticated ? rbac.context.userId : null,
+      action: "vehicle_restored",
+      resource_type: "vehicles",
+      resource_id: params.vehicleId,
+      metadata: {
+        actor_role: rbac.context?.role || "owner",
+      },
+    });
+  } catch {
+    // Non-blocking audit log
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/inventory");
+  revalidatePath("/storefront");
+  return { success: true };
+}
+
+/**
+ * Server Action: Permanently delete a vehicle from Trash Box and purge its R2 media
+ */
+export async function permanentlyDeleteVehicleAction(params: {
+  dealershipId: string;
+  vehicleId: string;
 }): Promise<ActionResult> {
   const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
   if (!rbac.authorized) {
@@ -452,18 +554,18 @@ export async function deleteVehicleAction(params: {
     await supabase.from("audit_logs").insert({
       dealership_id: params.dealershipId,
       actor_id: rbac.context?.isAuthenticated ? rbac.context.userId : null,
-      action: "vehicle_deleted",
+      action: "vehicle_permanently_deleted",
       resource_type: "vehicles",
       resource_id: params.vehicleId,
       metadata: {
         actor_role: rbac.context?.role || "owner",
-        reason: params.reason?.trim() || "Removed from inventory",
       },
     });
   } catch {
     // Non-blocking audit log
   }
 
+  revalidatePath("/admin");
   revalidatePath("/admin/inventory");
   revalidatePath("/storefront");
   return { success: true };
