@@ -8,7 +8,6 @@ import { fetchStorefrontVehicleBySlug } from "@/lib/supabase/queries";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
-import { TradeInAppraisalWidget } from "@/components/storefront/TradeInAppraisalWidget";
 import { VehicleEnquiryForm } from "@/components/storefront/VehicleEnquiryForm";
 import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
 import { formatAud, formatKm } from "@/lib/utils";
@@ -284,13 +283,6 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 </ul>
               </div>
             )}
-
-            {/* Online Trade-In Appraisal & Valuation Widget */}
-            <TradeInAppraisalWidget
-              vehicleTitle={title}
-              vehicleStockNumber={vehicle.stock_number}
-              vehiclePriceCents={vehicle.price.total_drive_away_cents}
-            />
           </div>
 
           {/* Sidebar Column: Price & Conversion CTAs */}
