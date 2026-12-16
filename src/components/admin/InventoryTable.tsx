@@ -179,11 +179,10 @@ export function InventoryTable({
                   </td>
 
                   {/* Drive Away Price (ACL Hero Price) */}
-                  <td className="py-4 px-4">
+                  <td className="py-4 px-4 whitespace-nowrap">
                     <div className="font-extrabold text-blue-600 dark:text-blue-400">
                       {formatAud(v.total_price_cents)}
                     </div>
-                    <div className="text-[10px] text-slate-400 uppercase font-semibold">Drive Away</div>
                   </td>
 
                   {/* Capital Locked (Role-Gated) */}
