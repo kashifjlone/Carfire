@@ -154,7 +154,10 @@ export function VehicleEnquiryForm({
         autoComplete="off"
       />
 
-      <TurnstileWidget onToken={setTurnstileToken} />
+      <TurnstileWidget
+        onToken={setTurnstileToken}
+        onExpire={() => setTurnstileToken("")}
+      />
 
       <button
         type="submit"
