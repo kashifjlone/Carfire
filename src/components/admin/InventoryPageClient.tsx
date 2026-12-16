@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2, Search, X } from "lucide-react";
+import { Plus, FileSpreadsheet, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2, Search, X } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import {
@@ -72,6 +72,11 @@ export function InventoryPageClient({
   const ageingReport = useMemo(
     () => buildStockAgeingReport(activeVehicles, privateCostMap),
     [activeVehicles, privateCostMap]
+  );
+
+  const totalDriveAwayCents = useMemo(
+    () => activeVehicles.reduce((sum, v) => sum + (v.total_price_cents || 0), 0),
+    [activeVehicles]
   );
 
   const ageingMap = useMemo(() => {
@@ -228,17 +233,13 @@ export function InventoryPageClient({
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-              <span>Yard Velocity</span>
-              <Clock className="w-3.5 h-3.5 text-blue-500" />
+              <span>Total Drive-Away Value</span>
+              <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
             </div>
-            <div className="text-2xl font-black mt-1">
-              {ageingReport.summary.averageDaysInYard}{" "}
-              <span className="text-xs font-semibold text-slate-400">days avg</span>
+            <div className="text-2xl font-black mt-1 text-emerald-600">
+              {formatAud(totalDriveAwayCents)}
             </div>
-            <div className="flex items-center gap-1 text-[11px] font-semibold mt-2 text-rose-600">
-              <Flame className="w-3 h-3" />
-              <span>{ageingReport.summary.criticalOver60Count} critical (61+d)</span>
-            </div>
+            <div className="text-[11px] text-slate-400 mt-2">ACL s 48 total stock value</div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
