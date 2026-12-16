@@ -8,7 +8,8 @@ import { requireTenantRole } from "@/lib/auth/rbac";
 import { GeneralEnquirySchema } from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
-import { updateGlobalLeadStage } from "@/lib/crm/leads-store";
+import { addGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
+import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -207,4 +208,237 @@ export async function updateLeadStageAction({
   }
 
   return { success: true };
+}
+
+export interface LeadActivityEntry {
+  id: string;
+  activityType: "note" | "status_change" | "email_sent" | "whatsapp_click" | "call_logged";
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+/**
+ * Server Action: Create a manual walk-in, phone, or external portal lead (Staff CRM)
+ */
+export async function createManualLeadAction(input: {
+  dealershipId: string;
+  name: string;
+  phone: string;
+  email?: string;
+  source: string;
+  vehicleTitle?: string;
+  message?: string;
+}): Promise<{ success: boolean; lead?: LeadItem; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], input.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const name = input.name.trim();
+  const phone = input.phone.trim();
+  const email = (input.email || "").trim().toLowerCase();
+  const source = input.source.trim() || "Walk-In";
+  const vehicleTitle = input.vehicleTitle?.trim() || undefined;
+  const message = input.message?.trim() || undefined;
+
+  if (name.length < 2 || phone.length < 6) {
+    return { success: false, error: "Buyer name and phone number are required." };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase || process.env.NODE_ENV === "test") {
+    const newLead: LeadItem = {
+      id: `lead-${Date.now()}`,
+      name,
+      email: email || "walkin@customer.local",
+      phone,
+      vehicleTitle,
+      source,
+      stage: "new",
+      createdAt: new Date().toISOString(),
+      message,
+    };
+    addGlobalLead(newLead);
+    return { success: true, lead: newLead };
+  }
+
+  let customerId: string | null = null;
+  if (email) {
+    const { data: existing } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("dealership_id", input.dealershipId)
+      .eq("email", email)
+      .maybeSingle();
+    customerId = existing?.id || null;
+  }
+
+  if (!customerId) {
+    const { data: createdCust, error: custErr } = await supabase
+      .from("customers")
+      .insert({
+        dealership_id: input.dealershipId,
+        name,
+        email: email || `${phone.replace(/[^0-9]/g, "")}@walkin.local`,
+        phone,
+      })
+      .select("id")
+      .single();
+    if (custErr || !createdCust) {
+      return { success: false, error: custErr?.message || "Failed to save customer." };
+    }
+    customerId = createdCust.id;
+  }
+
+  const { data: leadRow, error: leadErr } = await supabase
+    .from("leads")
+    .insert({
+      dealership_id: input.dealershipId,
+      customer_id: customerId,
+      stage: "new",
+    })
+    .select("id, created_at")
+    .single();
+
+  if (leadErr || !leadRow) {
+    return { success: false, error: leadErr?.message || "Failed to create lead." };
+  }
+
+  const noteText = [
+    `Source: ${source}`,
+    vehicleTitle ? `Vehicle: ${vehicleTitle}` : null,
+    message ? `Notes: ${message}` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  await supabase.from("lead_activities").insert({
+    dealership_id: input.dealershipId,
+    lead_id: leadRow.id,
+    user_id: rbac.context?.userId || null,
+    activity_type: "note",
+    details: { note: noteText },
+  });
+
+  try {
+    revalidatePath("/admin/leads");
+  } catch {
+    // Non-blocking
+  }
+
+  return {
+    success: true,
+    lead: {
+      id: String(leadRow.id),
+      name,
+      email: email || "",
+      phone,
+      vehicleTitle,
+      source,
+      stage: "new",
+      createdAt: String(leadRow.created_at),
+      message,
+    },
+  };
+}
+
+/**
+ * Server Action: Fetch activity timeline for a lead
+ */
+export async function getLeadActivitiesAction(params: {
+  dealershipId: string;
+  leadId: string;
+}): Promise<{ success: boolean; activities: LeadActivityEntry[] }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized || !UUID_REGEX.test(params.leadId)) {
+    return { success: true, activities: [] };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: true, activities: [] };
+
+  const { data, error } = await supabase
+    .from("lead_activities")
+    .select("id, activity_type, details, created_at")
+    .eq("dealership_id", params.dealershipId)
+    .eq("lead_id", params.leadId)
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error || !data) return { success: true, activities: [] };
+
+  return {
+    success: true,
+    activities: data.map((row) => ({
+      id: String(row.id),
+      activityType: row.activity_type as LeadActivityEntry["activityType"],
+      details: (row.details as Record<string, unknown>) || {},
+      createdAt: String(row.created_at),
+    })),
+  };
+}
+
+/**
+ * Server Action: Add an internal sales note or log a call on a lead
+ */
+export async function addLeadNoteAction(params: {
+  dealershipId: string;
+  leadId: string;
+  note: string;
+  activityType?: "note" | "call_logged";
+}): Promise<{ success: boolean; activity?: LeadActivityEntry; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const cleanNote = params.note.trim();
+  if (!cleanNote) {
+    return { success: false, error: "Note cannot be empty." };
+  }
+
+  const activityType = params.activityType || "note";
+
+  if (!UUID_REGEX.test(params.leadId)) {
+    return {
+      success: true,
+      activity: {
+        id: `act-${Date.now()}`,
+        activityType,
+        details: { note: cleanNote },
+        createdAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) {
+    return { success: false, error: "Database unavailable." };
+  }
+
+  const { data, error } = await supabase
+    .from("lead_activities")
+    .insert({
+      dealership_id: params.dealershipId,
+      lead_id: params.leadId,
+      user_id: rbac.context?.userId || null,
+      activity_type: activityType,
+      details: { note: cleanNote },
+    })
+    .select("id, activity_type, details, created_at")
+    .single();
+
+  if (error || !data) {
+    return { success: false, error: error?.message || "Failed to save note." };
+  }
+
+  return {
+    success: true,
+    activity: {
+      id: String(data.id),
+      activityType: data.activity_type as LeadActivityEntry["activityType"],
+      details: (data.details as Record<string, unknown>) || {},
+      createdAt: String(data.created_at),
+    },
+  };
 }

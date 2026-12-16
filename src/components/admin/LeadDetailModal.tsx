@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   Phone,
@@ -12,11 +12,21 @@ import {
   Lock,
   MessageCircle,
   CheckCircle2,
+  Send,
+  History,
+  PhoneCall,
+  Loader2,
 } from "lucide-react";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
+import {
+  addLeadNoteAction,
+  getLeadActivitiesAction,
+  type LeadActivityEntry,
+} from "@/lib/crm/actions";
 
 interface LeadDetailModalProps {
   lead: LeadItem | null;
+  dealershipId: string;
   stages: Array<{
     key: LeadItem["stage"];
     label: string;
@@ -49,12 +59,46 @@ function formatAuWhatsAppHref(phone: string, lead: LeadItem): string {
  */
 export function LeadDetailModal({
   lead,
+  dealershipId,
   stages,
   onClose,
   onStageChange,
   onOpenSms,
 }: LeadDetailModalProps) {
+  const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
+  const [loadingActivities, setLoadingActivities] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+
+  useEffect(() => {
+    if (!lead) return;
+    setNoteText("");
+    setLoadingActivities(true);
+    getLeadActivitiesAction({ dealershipId, leadId: lead.id }).then((res) => {
+      setLoadingActivities(false);
+      if (res.success) {
+        setActivities(res.activities);
+      }
+    });
+  }, [lead, dealershipId]);
+
   if (!lead) return null;
+
+  const handleSaveNote = async (activityType: "note" | "call_logged") => {
+    if (!noteText.trim()) return;
+    setSavingNote(true);
+    const res = await addLeadNoteAction({
+      dealershipId,
+      leadId: lead.id,
+      note: noteText,
+      activityType,
+    });
+    setSavingNote(false);
+    if (res.success && res.activity) {
+      setActivities((prev) => [res.activity!, ...prev]);
+      setNoteText("");
+    }
+  };
 
   const activeStage = stages.find((s) => s.key === lead.stage);
 
@@ -232,6 +276,85 @@ export function LeadDetailModal({
                 );
               })}
             </div>
+          </div>
+
+          {/* Sales Follow-Up Notes & Activity Timeline */}
+          <div className="space-y-3 pt-1">
+            <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5" />
+              <span>Sales Follow-Up &amp; Activity Log</span>
+            </div>
+
+            <div className="space-y-2">
+              <textarea
+                rows={2}
+                placeholder="Add internal note (e.g. Called buyer, booked test drive for Saturday 11am)..."
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingNote || !noteText.trim()}
+                  onClick={() => void handleSaveNote("call_logged")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-[11px] font-bold disabled:opacity-50 transition"
+                >
+                  <PhoneCall className="w-3 h-3 text-emerald-600" />
+                  <span>Log Call</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={savingNote || !noteText.trim()}
+                  onClick={() => void handleSaveNote("note")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold disabled:opacity-50 transition"
+                >
+                  {savingNote ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Send className="w-3 h-3" />
+                  )}
+                  <span>Save Note</span>
+                </button>
+              </div>
+            </div>
+
+            {loadingActivities ? (
+              <div className="text-[11px] text-slate-400 flex items-center gap-1.5 py-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Loading activity history...</span>
+              </div>
+            ) : activities.length > 0 ? (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {activities.map((act) => {
+                  const summary =
+                    typeof act.details.note === "string"
+                      ? act.details.note
+                      : typeof act.details.stage === "string"
+                      ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
+                      : act.activityType.replace(/_/g, " ");
+                  return (
+                    <div
+                      key={act.id}
+                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 mr-1.5">
+                          {act.activityType.replace(/_/g, " ")}
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-200">{summary}</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {new Date(act.createdAt).toLocaleDateString("en-AU", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
 
           {/* Trade-In Photos */}

@@ -13,8 +13,10 @@ import {
   List,
   Eye,
   Clock,
+  Plus,
+  Loader2,
 } from "lucide-react";
-import { updateLeadStageAction } from "@/lib/crm/actions";
+import { createManualLeadAction, updateLeadStageAction } from "@/lib/crm/actions";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
 
@@ -115,9 +117,19 @@ export function LeadsKanban({
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | LeadItem["stage"]>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name">("newest");
   const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addName, setAddName] = useState("");
+  const [addPhone, setAddPhone] = useState("");
+  const [addEmail, setAddEmail] = useState("");
+  const [addSource, setAddSource] = useState("Walk-In");
+  const [addVehicle, setAddVehicle] = useState("");
+  const [addMessage, setAddMessage] = useState("");
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const sources = useMemo(() => {
     const set = new Set<string>();
@@ -129,7 +141,7 @@ export function LeadsKanban({
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return leads.filter((l) => {
+    const list = leads.filter((l) => {
       if (stageFilter !== "all" && l.stage !== stageFilter) return false;
       if (sourceFilter !== "all" && l.source !== sourceFilter) return false;
       if (q) {
@@ -138,7 +150,46 @@ export function LeadsKanban({
       }
       return true;
     });
-  }, [leads, searchQuery, stageFilter, sourceFilter]);
+
+    if (sortBy === "name") {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (sortBy === "oldest") {
+      return [...list].sort((a, b) => {
+        const ta = new Date(a.createdAt).getTime();
+        const tb = new Date(b.createdAt).getTime();
+        return (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb);
+      });
+    }
+    return list;
+  }, [leads, searchQuery, stageFilter, sourceFilter, sortBy]);
+
+  const handleCreateManualLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddError(null);
+    setAddSaving(true);
+    const res = await createManualLeadAction({
+      dealershipId,
+      name: addName,
+      phone: addPhone,
+      email: addEmail,
+      source: addSource,
+      vehicleTitle: addVehicle,
+      message: addMessage,
+    });
+    setAddSaving(false);
+    if (!res.success || !res.lead) {
+      setAddError(res.error || "Failed to add lead.");
+      return;
+    }
+    setLeads((prev) => [res.lead!, ...prev]);
+    setAddName("");
+    setAddPhone("");
+    setAddEmail("");
+    setAddVehicle("");
+    setAddMessage("");
+    setIsAddOpen(false);
+  };
 
   const detailLead = detailLeadId ? leads.find((l) => l.id === detailLeadId) ?? null : null;
 
@@ -204,34 +255,56 @@ export function LeadsKanban({
                 </option>
               ))}
             </select>
+
+            <select
+              aria-label="Sort leads"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "newest" | "oldest" | "name")}
+              className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="name">Buyer Name (A–Z)</option>
+            </select>
           </div>
 
-          {/* View Mode Switcher */}
-          <div className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setViewMode("list")}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                viewMode === "list"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              }`}
+              onClick={() => setIsAddOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition shrink-0"
             >
-              <List className="w-3.5 h-3.5" />
-              <span>List View</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Lead</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("board")}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                viewMode === "board"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Pipeline Board</span>
-            </button>
+
+            {/* View Mode Switcher */}
+            <div className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === "list"
+                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>List View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("board")}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  viewMode === "board"
+                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Pipeline Board</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -652,11 +725,137 @@ export function LeadsKanban({
       {/* Lead Detail Modal */}
       <LeadDetailModal
         lead={detailLead}
+        dealershipId={dealershipId}
         stages={STAGES}
         onClose={() => setDetailLeadId(null)}
         onStageChange={(id, stage) => void handleStageChange(id, stage)}
         onOpenSms={(lead) => setSmsLead(lead)}
       />
+
+      {/* Add Walk-In / Phone Lead Modal */}
+      {isAddOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleCreateManualLead}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-3.5"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-black text-slate-900 dark:text-slate-100">
+                Add Walk-In / Phone Lead
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {addError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs">
+                {addError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Buyer Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Liam Cooper"
+                  value={addName}
+                  onChange={(e) => setAddName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Phone *</label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="0412 345 678"
+                  value={addPhone}
+                  onChange={(e) => setAddPhone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Email (Optional)</label>
+                <input
+                  type="email"
+                  placeholder="buyer@email.com"
+                  value={addEmail}
+                  onChange={(e) => setAddEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Lead Source</label>
+                <select
+                  value={addSource}
+                  onChange={(e) => setAddSource(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                >
+                  <option value="Walk-In">Walk-In</option>
+                  <option value="Phone Call">Phone Call</option>
+                  <option value="Facebook Marketplace">Facebook Marketplace</option>
+                  <option value="Carsales">Carsales</option>
+                  <option value="Referral">Referral</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="block font-semibold mb-1">Vehicle of Interest (Optional)</label>
+              <input
+                type="text"
+                placeholder="e.g. 2022 Toyota Hilux SR5"
+                value={addVehicle}
+                onChange={(e) => setAddVehicle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+
+            <div className="text-xs">
+              <label className="block font-semibold mb-1">Notes (Optional)</label>
+              <textarea
+                rows={2}
+                placeholder="Budget, trade-in details, or preferred inspection time..."
+                value={addMessage}
+                onChange={(e) => setAddMessage(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsAddOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={addSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {addSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Save Lead</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Two-Way SMS Modal */}
       <LeadSmsModal
