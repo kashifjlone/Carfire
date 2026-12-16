@@ -363,67 +363,56 @@ export function InventoryPageClient({
               ))}
             </div>
 
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                aria-label="Search inventory"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search make, model, stock #, VIN..."
-                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <div className="flex items-center gap-2">
+                <label htmlFor="yard-age-filter" className="font-bold text-slate-500 whitespace-nowrap">
+                  Yard Age:
+                </label>
+                <select
+                  id="yard-age-filter"
+                  value={selectedBucket}
+                  onChange={(e) => setSelectedBucket(e.target.value as AgeingBucket | "all")}
+                  className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+                  <option value="all">All ({activeVehicles.length})</option>
+                  <option value="fresh">
+                    0–30d Fresh ({ageingReport.items.filter((i) => i.bucket === "fresh").length})
+                  </option>
+                  <option value="watch">
+                    31–45d Watch ({ageingReport.items.filter((i) => i.bucket === "watch").length})
+                  </option>
+                  <option value="aged">
+                    46–60d Aged ({ageingReport.items.filter((i) => i.bucket === "aged").length})
+                  </option>
+                  <option value="critical">
+                    61+d Critical ({ageingReport.items.filter((i) => i.bucket === "critical").length})
+                  </option>
+                </select>
+              </div>
+
+              <div className="relative flex-1 sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  aria-label="Search inventory"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search make, model, stock #, VIN..."
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-
-      {/* Stock Ageing Bucket Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-bold text-slate-500 mr-1">Filter by Yard Age:</span>
-        {(
-          [
-            { id: "all", label: `All (${initialVehicles.length})` },
-            {
-              id: "fresh",
-              label: `0–30d Fresh (${ageingReport.items.filter((i) => i.bucket === "fresh").length})`,
-            },
-            {
-              id: "watch",
-              label: `31–45d Watch (${ageingReport.items.filter((i) => i.bucket === "watch").length})`,
-            },
-            {
-              id: "aged",
-              label: `46–60d Aged (${ageingReport.items.filter((i) => i.bucket === "aged").length})`,
-            },
-            {
-              id: "critical",
-              label: `61+d Critical (${ageingReport.items.filter((i) => i.bucket === "critical").length})`,
-            },
-          ] as const
-        ).map((pill) => (
-          <button
-            key={pill.id}
-            type="button"
-            onClick={() => setSelectedBucket(pill.id)}
-            className={`px-3 py-1.5 rounded-xl font-bold border transition ${
-              selectedBucket === pill.id
-                ? "bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
-            }`}
-          >
-            {pill.label}
-          </button>
-        ))}
-      </div>
 
       {/* Inventory Table */}
       <InventoryTable
