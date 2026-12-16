@@ -12,11 +12,15 @@ import {
   CheckCircle2,
   X,
   Pencil,
-  Ban,
+  Trash2,
+  RotateCcw,
+  Loader2,
 } from "lucide-react";
 import {
   createBranchAction,
-  toggleBranchActiveAction,
+  deleteBranchAction,
+  restoreBranchAction,
+  permanentlyDeleteBranchAction,
   updateBranchAction,
 } from "@/lib/branches/actions";
 import type { DealershipBranch } from "@/lib/branches/branch-store";
@@ -38,6 +42,10 @@ export function BranchesManagementView({
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showTrashBox, setShowTrashBox] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DealershipBranch | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [trashActionId, setTrashActionId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [form, setForm] = useState({
     name: "",
@@ -49,7 +57,9 @@ export function BranchesManagementView({
     licenceNumber: "",
   });
 
-  const activeCount = branches.filter((b) => b.isActive).length;
+  const activeBranches = branches.filter((b) => b.isActive);
+  const trashedBranches = branches.filter((b) => !b.isActive);
+  const activeCount = activeBranches.length;
   const canAddMore = multiBranchEnabled && activeCount < maxBranches;
 
   const openCreate = () => {
@@ -112,19 +122,67 @@ export function BranchesManagementView({
     }
   };
 
-  const handleToggleActive = async (b: DealershipBranch) => {
+  const handleMoveToTrash = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
     setNotice(null);
-    const res = await toggleBranchActiveAction({
-      branchId: b.id,
-      isActive: !b.isActive,
+    setTrashActionId(deleteTarget.id);
+    const reason = deleteReason.trim() || "Moved to Trash Box";
+    const res = await deleteBranchAction({
+      branchId: deleteTarget.id,
+      reason,
     });
+    setTrashActionId(null);
+
     if (!res.success) {
-      setNotice({ type: "err", text: res.error || "Failed to change branch status." });
+      setNotice({ type: "err", text: res.error || "Failed to delete branch." });
+      setDeleteTarget(null);
+      return;
+    }
+
+    setBranches((prev) =>
+      prev.map((item) =>
+        item.id === deleteTarget.id
+          ? { ...item, isActive: false, deletedAt: new Date().toISOString(), deletedReason: reason }
+          : item
+      )
+    );
+    setNotice({ type: "ok", text: `Branch "${deleteTarget.name}" moved to Trash Box.` });
+    setDeleteTarget(null);
+    setDeleteReason("");
+  };
+
+  const handleRestoreBranch = async (b: DealershipBranch) => {
+    setNotice(null);
+    setTrashActionId(b.id);
+    const res = await restoreBranchAction({ branchId: b.id });
+    setTrashActionId(null);
+    if (!res.success) {
+      setNotice({ type: "err", text: res.error || "Failed to restore branch." });
       return;
     }
     setBranches((prev) =>
-      prev.map((item) => (item.id === b.id ? { ...item, isActive: !b.isActive } : item))
+      prev.map((item) =>
+        item.id === b.id
+          ? { ...item, isActive: true, deletedAt: null, deletedReason: null }
+          : item
+      )
     );
+    setNotice({ type: "ok", text: `Branch "${b.name}" restored.` });
+  };
+
+  const handlePermanentDeleteBranch = async (b: DealershipBranch) => {
+    if (!confirm(`Permanently delete "${b.name}"? This cannot be undone.`)) return;
+    setNotice(null);
+    setTrashActionId(b.id);
+    const res = await permanentlyDeleteBranchAction({ branchId: b.id });
+    setTrashActionId(null);
+    if (!res.success) {
+      setNotice({ type: "err", text: res.error || "Failed to permanently delete branch." });
+      return;
+    }
+    setBranches((prev) => prev.filter((item) => item.id !== b.id));
+    setNotice({ type: "ok", text: `Branch "${b.name}" permanently deleted.` });
   };
 
   return (
@@ -139,7 +197,20 @@ export function BranchesManagementView({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowTrashBox((prev) => !prev)}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition shadow-sm ${
+              showTrashBox
+                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Trash2 className="w-4 h-4 text-rose-500" />
+            <span>Trash Box ({trashedBranches.length})</span>
+          </button>
+
           {canAddMore ? (
             <button
               type="button"
@@ -203,9 +274,83 @@ export function BranchesManagementView({
         </div>
       )}
 
-      {/* Branches Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {branches.map((b) => (
+      {showTrashBox ? (
+        <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-3xl shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-black text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <Trash2 className="w-4 h-4" />
+                <span>Branches Trash Box ({trashedBranches.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Deleted branches are kept here safely. Restore them back or delete permanently.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTrashBox(false)}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Back to Active Branches
+            </button>
+          </div>
+
+          {trashedBranches.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500">
+              Branches Trash Box is empty.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {trashedBranches.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="font-black text-sm">{b.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {[b.address, b.suburb, b.state, b.postcode].filter(Boolean).join(", ")} • {b.phone}
+                    </div>
+                    <div className="text-xs text-rose-600 dark:text-rose-400">
+                      Reason: <strong>{b.deletedReason || "Moved to Trash Box"}</strong>
+                      {b.deletedAt ? ` • Deleted ${new Date(b.deletedAt).toLocaleDateString("en-AU")}` : ""}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={trashActionId === b.id}
+                      onClick={() => handleRestoreBranch(b)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {trashActionId === b.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      )}
+                      <span>Restore</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={trashActionId === b.id}
+                      onClick={() => handlePermanentDeleteBranch(b)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Permanently</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Active Branches Grid */
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {activeBranches.map((b) => (
           <div
             key={b.id}
             className={`bg-white dark:bg-slate-900 border rounded-3xl p-5 shadow-sm space-y-4 ${
@@ -248,11 +393,14 @@ export function BranchesManagementView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleToggleActive(b)}
-                  title={b.isActive ? "Deactivate Branch" : "Activate Branch"}
-                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                  onClick={() => {
+                    setDeleteReason("");
+                    setDeleteTarget(b);
+                  }}
+                  title="Move Branch to Trash Box"
+                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                 >
-                  <Ban className="w-3.5 h-3.5 text-slate-500" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -272,6 +420,7 @@ export function BranchesManagementView({
           </div>
         ))}
       </div>
+      )}
 
       {/* Create / Edit Modal */}
       {modalMode && (
@@ -399,6 +548,54 @@ export function BranchesManagementView({
                 className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
               >
                 {busy ? "Saving..." : modalMode === "create" ? "Create Branch" : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Move Branch to Trash Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleMoveToTrash}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="font-black text-base text-rose-600">
+              Move Branch to Trash Box
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Move <strong>{deleteTarget.name}</strong> to the Trash Box? You can restore it anytime from Trash Box.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Reason for Removal *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={200}
+                placeholder="e.g. Yard closed / Consolidated location"
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={trashActionId === deleteTarget.id || deleteReason.trim().length < 3}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold"
+              >
+                {trashActionId === deleteTarget.id ? "Moving..." : "Move to Trash Box"}
               </button>
             </div>
           </form>

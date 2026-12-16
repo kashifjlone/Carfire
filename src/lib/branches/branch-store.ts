@@ -11,6 +11,8 @@ export interface DealershipBranch {
   phone: string;
   licenceNumber: string;
   isActive: boolean;
+  deletedAt?: string | null;
+  deletedReason?: string | null;
   createdAt: string;
 }
 
