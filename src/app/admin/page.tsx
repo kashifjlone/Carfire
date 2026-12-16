@@ -9,7 +9,7 @@ import {
 import { fetchFinanceOperationsAction } from "@/lib/accounting/ledger-actions";
 import { calculateAccountingSummary } from "@/lib/accounting/calculator";
 import { calculateTrueNetProfitCents } from "@/lib/accounting/finance-types";
-import { calculateDaysInYard } from "@/lib/reports/ageing";
+import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { getDealershipEntitlements } from "@/lib/billing/entitlements";
 import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
@@ -74,6 +74,36 @@ export default async function AdminRootPage() {
   const missingPpsrCount = activeVehicles.filter((v) => v.ppsr_status === "not_checked").length;
   const draftVehiclesCount = activeVehicles.filter((v) => v.publication_status === "draft").length;
 
+  const ageingBuckets = { fresh: 0, watch: 0, aged: 0, critical: 0 };
+  const bodyCounts = new Map<string, number>();
+  const yardPreview = activeVehicles
+    .map((v) => {
+      const days = calculateDaysInYard(v.created_at);
+      const bucket = classifyAgeingBucket(days);
+      ageingBuckets[bucket] += 1;
+      bodyCounts.set(v.body_type, (bodyCounts.get(v.body_type) || 0) + 1);
+      return {
+        id: v.id,
+        slug: v.slug,
+        stockNumber: v.stock_number,
+        title: `${v.year} ${v.make} ${v.model}${v.variant ? ` ${v.variant}` : ""}`,
+        condition: (v.condition || "used") as "new" | "used",
+        bodyType: v.body_type,
+        odometerKm: v.odometer_km,
+        totalPriceCents: v.total_price_cents,
+        daysInYard: days,
+        publicationStatus: v.publication_status,
+        ppsrStatus: v.ppsr_status,
+      };
+    })
+    .sort((a, b) => b.daysInYard - a.daysInYard)
+    .slice(0, 4);
+
+  const bodyBreakdown = Array.from(bodyCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([bodyType, count]) => ({ bodyType, count }));
+
   const activeBranchesCount = branches.filter((b) => b.isActive).length;
   const primaryDomain =
     domains.find((d) => d.is_primary)?.hostname ||
@@ -103,6 +133,11 @@ export default async function AdminRootPage() {
         totalCommissionsCents,
         trueNetProfitCents,
         soldUnitsCount: sales.length,
+      }}
+      inventoryInsights={{
+        ageingBuckets,
+        bodyBreakdown,
+        yardPreview,
       }}
       leadsFunnel={{
         total: leads.length,
