@@ -203,78 +203,70 @@ export function InventoryPageClient({
       </div>
 
       {!showTrashBox && (
-        <>
-      {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Total Vehicles</div>
-          <div className="text-2xl font-black mt-1">{totalCount}</div>
-        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
+            <div className="text-xs text-slate-500 font-medium">Stock Overview</div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-2xl font-black">{totalCount}</span>
+              <span className="text-xs font-medium text-slate-400">total</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                {publishedCount} Live
+              </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                {draftCount} Draft
+              </span>
+            </div>
+          </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Live on Storefront</div>
-          <div className="text-2xl font-black mt-1 text-emerald-600">{publishedCount}</div>
-        </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div className="text-xs text-slate-500 font-medium">Under Offer / Sold</div>
+            <div className="text-2xl font-black mt-1 text-blue-600">{underOfferOrSoldCount}</div>
+            <div className="text-[11px] text-slate-400 mt-2">Pending settlement</div>
+          </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Drafts / In Recon</div>
-          <div className="text-2xl font-black mt-1 text-amber-600">{draftCount}</div>
-        </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+              <span>Yard Velocity</span>
+              <Clock className="w-3.5 h-3.5 text-blue-500" />
+            </div>
+            <div className="text-2xl font-black mt-1">
+              {ageingReport.summary.averageDaysInYard}{" "}
+              <span className="text-xs font-semibold text-slate-400">days avg</span>
+            </div>
+            <div className="flex items-center gap-1 text-[11px] font-semibold mt-2 text-rose-600">
+              <Flame className="w-3 h-3" />
+              <span>{ageingReport.summary.criticalOver60Count} critical (61+d)</span>
+            </div>
+          </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Under Offer / Sold</div>
-          <div className="text-2xl font-black mt-1 text-blue-600">{underOfferOrSoldCount}</div>
-        </div>
-      </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+              <span>Capital Locked</span>
+              <DollarSign className="w-3.5 h-3.5 text-amber-500" />
+            </div>
+            <div className="text-2xl font-black mt-1">
+              {canViewFinancials
+                ? formatAud(ageingReport.summary.totalCapitalLockedCents)
+                : "Restricted"}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-2">Active stock cost</div>
+          </div>
 
-      {/* Stock Ageing & Yard Velocity KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Avg Days in Yard</span>
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
-          </div>
-          <div className="text-2xl font-black mt-1">
-            {ageingReport.summary.averageDaysInYard}{" "}
-            <span className="text-xs font-semibold text-slate-400">days</span>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Critical Aged (61+d)</span>
-            <Flame className="w-3.5 h-3.5 text-rose-500" />
-          </div>
-          <div className="text-2xl font-black mt-1 text-rose-600">
-            {ageingReport.summary.criticalOver60Count}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+              <span>Accrued Holding Cost</span>
+              <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
+            </div>
+            <div className="text-2xl font-black mt-1 text-rose-600">
+              {canViewFinancials
+                ? formatAud(ageingReport.summary.totalAccruedHoldingCostCents)
+                : "Restricted"}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-2">Cumulative floorplan</div>
           </div>
         </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Capital Locked</span>
-            <DollarSign className="w-3.5 h-3.5 text-amber-500" />
-          </div>
-          <div className="text-2xl font-black mt-1">
-            {canViewFinancials
-              ? formatAud(ageingReport.summary.totalCapitalLockedCents)
-              : "Restricted"}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Accrued Holding Cost</span>
-            <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
-          </div>
-          <div className="text-2xl font-black mt-1 text-rose-600">
-            {canViewFinancials
-              ? formatAud(ageingReport.summary.totalAccruedHoldingCostCents)
-              : "Restricted"}
-          </div>
-        </div>
-      </div>
-        </>
       )}
 
       {showTrashBox ? (
