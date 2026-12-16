@@ -232,7 +232,7 @@ export function BranchesManagementView({
         </div>
       </div>
 
-      {/* Subscription Quota Banner */}
+      {!showTrashBox && (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
@@ -261,6 +261,7 @@ export function BranchesManagementView({
           {multiBranchEnabled ? "Multi-Branch ON" : "Single-Branch Plan"}
         </span>
       </div>
+      )}
 
       {notice && (
         <div

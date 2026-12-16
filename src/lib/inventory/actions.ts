@@ -481,6 +481,7 @@ export async function restoreVehicleAction(params: {
     .from("vehicles")
     .update({
       publication_status: "draft",
+      published_at: null,
       deleted_at: null,
       deleted_reason: null,
       updated_at: new Date().toISOString(),
