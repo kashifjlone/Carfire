@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2 } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
-import { FacebookFeedCard } from "@/components/admin/FacebookFeedCard";
 import {
   restoreVehicleAction,
   permanentlyDeleteVehicleAction,
@@ -248,9 +247,6 @@ export function InventoryPageClient({
           </div>
         </div>
       </div>
-
-      {/* Facebook AIA Catalog Sync Card */}
-      <FacebookFeedCard />
 
       {showTrashBox ? (
         <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl shadow-sm overflow-hidden">
