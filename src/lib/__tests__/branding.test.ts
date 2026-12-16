@@ -33,7 +33,7 @@ describe("Bounded Storefront Branding Settings (ADR-41)", () => {
   it("falls back safely to defaults when persisted branding JSON is malformed", () => {
     const merged = mergeBrandingWithDefaults(dealerId, { primaryColor: "not-a-hex" });
     expect(merged.primaryColor).toBe("#2563eb");
-    expect(merged.heroHeadline).toContain("Quality Used Cars");
+    expect(merged.heroHeadline).toContain("Quality Vehicles");
   });
 
   it("validates Australian bank BSB, account number, and invoice letterhead URLs", () => {
