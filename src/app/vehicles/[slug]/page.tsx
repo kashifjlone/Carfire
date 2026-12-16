@@ -9,6 +9,8 @@ import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { TradeInAppraisalWidget } from "@/components/storefront/TradeInAppraisalWidget";
+import { VehicleEnquiryForm } from "@/components/storefront/VehicleEnquiryForm";
+import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
 import { Shield, CheckCircle2, AlertCircle, Phone } from "lucide-react";
@@ -20,6 +22,8 @@ interface VdpPageProps {
 }
 
 interface StorefrontConfig {
+  id?: string;
+  dealership_id?: string;
   name: string;
   phone: string;
   whatsapp_number: string;
@@ -332,43 +336,26 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
               {/* Fast Enquiry Form */}
               <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
                 <h3 className="font-bold text-sm mb-3">Send Online Enquiry</h3>
-                <form className="space-y-3">
-                  <input
-                    type="text"
-                    placeholder="Your Full Name"
-                    required
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                  <input
-                    type="email"
-                    placeholder="Email Address"
-                    required
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                  <input
-                    type="tel"
-                    placeholder="Australian Mobile Number"
-                    required
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  />
-                  {/* Honeypot hidden input */}
-                  <input type="text" name="honeypot" className="hidden" tabIndex={-1} autoComplete="off" />
-
-                  <button
-                    type="button"
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl text-sm transition"
-                  >
-                    Submit Enquiry
-                  </button>
-                  <div className="text-[10px] text-slate-400 text-center">
-                    Protected by Turnstile and Australian Privacy Principles.
-                  </div>
-                </form>
+                <VehicleEnquiryForm
+                  dealershipId={config.id || config.dealership_id}
+                  vehicleId={vehicle.id}
+                  vehicleTitle={title}
+                  stockNumber={vehicle.stock_number}
+                />
               </div>
             </div>
           </div>
         </div>
       </main>
+
+      {/* 7-Second Auto Enquiry Popup (Mobile & Desktop Responsive) */}
+      <VehicleEnquiryPopup
+        dealershipId={config.id || config.dealership_id}
+        vehicleId={vehicle.id}
+        vehicleTitle={title}
+        stockNumber={vehicle.stock_number}
+        totalPriceCents={vehicle.price.total_drive_away_cents}
+      />
     </div>
   );
 }
