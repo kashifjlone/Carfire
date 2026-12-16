@@ -40,12 +40,10 @@ export function VehicleEnquiryForm({
     setResult(null);
     setSubmitting(true);
 
-    const hasValidIds =
-      Boolean(dealershipId && UUID_REGEX.test(dealershipId)) &&
-      UUID_REGEX.test(vehicleId);
+    const hasValidDealership = Boolean(dealershipId && UUID_REGEX.test(dealershipId));
 
-    if (!hasValidIds) {
-      // Demo / preview fallback when viewing mock vehicle
+    if (!hasValidDealership) {
+      // Demo / preview fallback when no tenant dealership is resolved
       setSubmitting(false);
       setResult({
         type: "ok",
@@ -61,7 +59,7 @@ export function VehicleEnquiryForm({
 
     const res = await submitGeneralEnquiryAction({
       dealershipId,
-      vehicleId,
+      vehicleId: UUID_REGEX.test(vehicleId) ? vehicleId : undefined,
       name,
       email,
       phone,

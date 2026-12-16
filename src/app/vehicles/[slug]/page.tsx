@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { fetchStorefrontVehicleBySlug } from "@/lib/supabase/queries";
+import { resolvePublicDealershipIdByHost } from "@/lib/website/tenant-public";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
@@ -29,13 +30,16 @@ interface StorefrontConfig {
   licences: Array<{ type: string; number: string; jurisdiction: string }>;
 }
 
-async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDetail; config: StorefrontConfig } | null> {
+async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDetail; config: StorefrontConfig; dealershipId: string } | null> {
   const headerStore = await headers();
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
   const supabase = await createClient();
 
-  // 1. Fetch storefront config (name, phone, licences)
-  const { data: configData } = await supabase.rpc("public_storefront_config", { p_host: host });
+  // 1. Fetch storefront config (name, phone, licences) & resolve tenant dealershipId
+  const [{ data: configData }, dealershipId] = await Promise.all([
+    supabase.rpc("public_storefront_config", { p_host: host }),
+    resolvePublicDealershipIdByHost(host),
+  ]);
   const config = configData || {
     name: "Southern Auto Group",
     phone: "02 9999 8888",
@@ -57,6 +61,7 @@ async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDet
     // Mock sample vehicle for local preview if DB is not connected yet
     return {
       config,
+      dealershipId,
       vehicle: {
         id: "mock-v1",
         slug,
@@ -94,7 +99,7 @@ async function getVehicleData(slug: string): Promise<{ vehicle: PublicVehicleDet
     };
   }
 
-  return { vehicle: resolvedVehicle, config };
+  return { vehicle: resolvedVehicle, config, dealershipId };
 }
 
 export async function generateMetadata({ params }: VdpPageProps): Promise<Metadata> {
@@ -120,7 +125,7 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
   const data = await getVehicleData(slug);
   if (!data) notFound();
 
-  const { vehicle, config } = data;
+  const { vehicle, config, dealershipId } = data;
   const title = `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.variant || ""}`.trim();
   const licence = config.licences?.[0];
 
@@ -329,7 +334,7 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
               <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
                 <h3 className="font-bold text-sm mb-3">Send Online Enquiry</h3>
                 <VehicleEnquiryForm
-                  dealershipId={config.id || config.dealership_id}
+                  dealershipId={dealershipId}
                   vehicleId={vehicle.id}
                   vehicleTitle={title}
                   stockNumber={vehicle.stock_number}
@@ -342,7 +347,7 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
 
       {/* 7-Second Auto Enquiry Popup (Mobile & Desktop Responsive) */}
       <VehicleEnquiryPopup
-        dealershipId={config.id || config.dealership_id}
+        dealershipId={dealershipId}
         vehicleId={vehicle.id}
         vehicleTitle={title}
         stockNumber={vehicle.stock_number}
