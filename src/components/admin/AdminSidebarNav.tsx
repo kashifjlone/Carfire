@@ -85,7 +85,15 @@ export function filterAdminNavItems<T extends { label: string }>(items: T[], que
   return items.filter((item) => item.label.toLowerCase().includes(q));
 }
 
-export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
+export function AdminSidebarNav({
+  newLeadsCount,
+  collapsed = false,
+  onExpandRequest,
+}: {
+  newLeadsCount: number;
+  collapsed?: boolean;
+  onExpandRequest?: () => void;
+}) {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
 
@@ -164,15 +172,22 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
       <Link
         key={item.href}
         href={item.href}
-        className={`flex items-center gap-3 px-3 ${compact ? "py-2 text-xs" : "py-2.5"} rounded-xl transition ${
+        title={collapsed ? item.label : undefined}
+        className={`flex items-center gap-3 ${
+          collapsed ? "md:justify-center md:px-2" : "px-3"
+        } px-3 ${compact ? "py-2 text-xs" : "py-2.5"} rounded-xl transition ${
           isActive
             ? "bg-blue-600/20 text-white border border-blue-500/30"
             : "hover:bg-slate-800 hover:text-white text-slate-300"
         }`}
       >
         <Icon className={`${compact ? "w-3.5 h-3.5" : "w-4 h-4"} ${item.iconColor} shrink-0`} />
-        <span>{item.label}</span>
-        {item.badge === "leads" && <NewLeadBadge initialCount={newLeadsCount} />}
+        <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+        {item.badge === "leads" && (
+          <span className={collapsed ? "md:hidden" : ""}>
+            <NewLeadBadge initialCount={newLeadsCount} />
+          </span>
+        )}
       </Link>
     );
   };
@@ -180,8 +195,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Instant Navigation Search */}
-      <div className="px-4 pt-4 pb-2">
-        <div className="relative flex items-center">
+      <div className={`${collapsed ? "md:px-2.5" : "px-4"} px-4 pt-4 pb-2`}>
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => onExpandRequest?.()}
+            title="Expand & search menu"
+            aria-label="Expand and search menu"
+            className="hidden md:flex w-full items-center justify-center py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-400 hover:text-white transition"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+        ) : null}
+        <div className={`relative flex items-center ${collapsed ? "md:hidden" : ""}`}>
           <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 pointer-events-none" />
           <input
             type="search"
@@ -205,7 +231,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
       </div>
 
       {/* Navigation Menu */}
-      <nav className="flex-1 px-4 py-2 space-y-1 text-sm font-medium overflow-y-auto">
+      <nav className={`flex-1 ${collapsed ? "md:px-2.5" : "px-4"} px-4 py-2 space-y-1 text-sm font-medium overflow-y-auto`}>
         {filteredTop.map((item) => renderLink(item))}
 
         {/* Finance & Accounts Collapsible Section */}
@@ -213,9 +239,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
           <div className="space-y-1 pt-0.5">
             <button
               type="button"
-              onClick={() => setFinanceOpen((prev) => !prev)}
+              title={collapsed ? "Finance & Accounts" : undefined}
+              onClick={() => {
+                if (collapsed) {
+                  onExpandRequest?.();
+                  setFinanceOpen(true);
+                } else {
+                  setFinanceOpen((prev) => !prev);
+                }
+              }}
               aria-expanded={showFinanceExpanded}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+              className={`w-full flex items-center ${
+                collapsed ? "md:justify-center md:px-2" : "justify-between"
+              } px-3 py-2.5 rounded-xl transition ${
                 isFinanceRouteActive
                   ? "bg-slate-800 text-white"
                   : "hover:bg-slate-800 hover:text-white text-slate-300"
@@ -223,17 +259,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             >
               <span className="flex items-center gap-3">
                 <Wallet className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Finance &amp; Accounts</span>
+                <span className={collapsed ? "md:hidden" : ""}>Finance &amp; Accounts</span>
               </span>
-              {showFinanceExpanded ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              )}
+              <span className={collapsed ? "md:hidden" : ""}>
+                {showFinanceExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </span>
             </button>
 
             {showFinanceExpanded && (
-              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+              <div className={`ml-3 pl-3 border-l border-slate-800 space-y-1 ${collapsed ? "md:hidden" : ""}`}>
                 {filteredFinance.map((item) => renderLink(item, true))}
               </div>
             )}
@@ -247,9 +285,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
           <div className="space-y-1 pt-0.5">
             <button
               type="button"
-              onClick={() => setMarketingOpen((prev) => !prev)}
+              title={collapsed ? "Marketing" : undefined}
+              onClick={() => {
+                if (collapsed) {
+                  onExpandRequest?.();
+                  setMarketingOpen(true);
+                } else {
+                  setMarketingOpen((prev) => !prev);
+                }
+              }}
               aria-expanded={showMarketingExpanded}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+              className={`w-full flex items-center ${
+                collapsed ? "md:justify-center md:px-2" : "justify-between"
+              } px-3 py-2.5 rounded-xl transition ${
                 isMarketingRouteActive
                   ? "bg-slate-800 text-white"
                   : "hover:bg-slate-800 hover:text-white text-slate-300"
@@ -257,17 +305,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             >
               <span className="flex items-center gap-3">
                 <Megaphone className="w-4 h-4 text-pink-400 shrink-0" />
-                <span>Marketing</span>
+                <span className={collapsed ? "md:hidden" : ""}>Marketing</span>
               </span>
-              {showMarketingExpanded ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              )}
+              <span className={collapsed ? "md:hidden" : ""}>
+                {showMarketingExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </span>
             </button>
 
             {showMarketingExpanded && (
-              <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+              <div className={`ml-3 pl-3 border-l border-slate-800 space-y-1 ${collapsed ? "md:hidden" : ""}`}>
                 {filteredMarketing.map((item) => renderLink(item, true))}
               </div>
             )}
@@ -276,20 +326,31 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
 
         {(filteredWebsite.length > 0 || filteredAccountManagement.length > 0) && (
           <>
-            <div className="pt-4 pb-1">
+            <div className={`pt-4 pb-1 ${collapsed ? "md:hidden" : ""}`}>
               <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
                 Management
               </div>
             </div>
+            {collapsed && <div className="hidden md:block my-2 border-t border-slate-800" />}
 
             {/* Manage Website Collapsible Section */}
             {filteredWebsite.length > 0 && (
               <div className="space-y-1 pt-0.5">
                 <button
                   type="button"
-                  onClick={() => setWebsiteOpen((prev) => !prev)}
+                  title={collapsed ? "Manage Website" : undefined}
+                  onClick={() => {
+                    if (collapsed) {
+                      onExpandRequest?.();
+                      setWebsiteOpen(true);
+                    } else {
+                      setWebsiteOpen((prev) => !prev);
+                    }
+                  }}
                   aria-expanded={showWebsiteExpanded}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                  className={`w-full flex items-center ${
+                    collapsed ? "md:justify-center md:px-2" : "justify-between"
+                  } px-3 py-2.5 rounded-xl transition ${
                     isWebsiteRouteActive
                       ? "bg-slate-800 text-white"
                       : "hover:bg-slate-800 hover:text-white text-slate-300"
@@ -297,17 +358,19 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
                 >
                   <span className="flex items-center gap-3">
                     <AppWindow className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Manage Website</span>
+                    <span className={collapsed ? "md:hidden" : ""}>Manage Website</span>
                   </span>
-                  {showWebsiteExpanded ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                  )}
+                  <span className={collapsed ? "md:hidden" : ""}>
+                    {showWebsiteExpanded ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </span>
                 </button>
 
                 {showWebsiteExpanded && (
-                  <div className="ml-3 pl-3 border-l border-slate-800 space-y-1">
+                  <div className={`ml-3 pl-3 border-l border-slate-800 space-y-1 ${collapsed ? "md:hidden" : ""}`}>
                     {filteredWebsite.map((item) => renderLink(item, true))}
                   </div>
                 )}
@@ -324,22 +387,30 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
           </div>
         )}
 
-        <div className="pt-4 pb-1">
+        <div className={`pt-4 pb-1 ${collapsed ? "md:hidden" : ""}`}>
           <div className="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
             Storefront
           </div>
         </div>
+        {collapsed && <div className="hidden md:block my-2 border-t border-slate-800" />}
 
         <Link
           href="/storefront"
           target="_blank"
-          className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300 group"
+          title={collapsed ? "Live Website" : undefined}
+          className={`flex items-center ${
+            collapsed ? "md:justify-center md:px-2" : "justify-between"
+          } px-3 py-2.5 rounded-xl hover:bg-slate-800 hover:text-white transition text-slate-300 group`}
         >
           <div className="flex items-center gap-3">
-            <ExternalLink className="w-4 h-4 text-cyan-400" />
-            <span>Live Website</span>
+            <ExternalLink className="w-4 h-4 text-cyan-400 shrink-0" />
+            <span className={collapsed ? "md:hidden" : ""}>Live Website</span>
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:translate-x-0.5 transition" />
+          <ChevronRight
+            className={`w-3.5 h-3.5 text-slate-500 group-hover:translate-x-0.5 transition ${
+              collapsed ? "md:hidden" : ""
+            }`}
+          />
         </Link>
       </nav>
     </div>

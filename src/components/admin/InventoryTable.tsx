@@ -8,10 +8,11 @@ import { deleteVehicleAction, setVehiclePublicationStatusAction } from "@/lib/in
 import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
+import { VehicleDetailModal } from "@/components/admin/VehicleDetailModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
-import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, Pencil, Trash2, Maximize2 } from "lucide-react";
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
@@ -37,10 +38,15 @@ export function InventoryTable({
   const [activeCertificate, setActiveCertificate] = useState<PpsrCertificate | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [viewingVehicleId, setViewingVehicleId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
   const [checkingVin, setCheckingVin] = useState<string | null>(null);
+
+  const viewingVehicle = viewingVehicleId
+    ? vehicles.find((v) => v.id === viewingVehicleId) ?? null
+    : null;
 
   const handleDelete = (v: Vehicle) => {
     setDeleteReason("");
@@ -118,18 +124,18 @@ export function InventoryTable({
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className="py-3.5 px-4">Vehicle</th>
-              <th className="py-3.5 px-4">Stock # / VIN</th>
-              <th className="py-3.5 px-4">Odometer</th>
-              <th className="py-3.5 px-4">Drive Away Price</th>
-              {canViewFinancials && <th className="py-3.5 px-4">Capital Locked</th>}
-              {canViewFinancials && <th className="py-3.5 px-4">Holding Cost</th>}
-              <th className="py-3.5 px-4">PPSR Title</th>
-              <th className="py-3.5 px-4">Status</th>
-              <th className="py-3.5 px-4 text-right">Actions</th>
+              <th className="py-3 px-3 whitespace-nowrap">Vehicle</th>
+              <th className="py-3 px-3 whitespace-nowrap">Stock # / VIN</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">Odometer</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">Drive Away Price</th>
+              {canViewFinancials && <th className="py-3 px-3 text-right whitespace-nowrap">Capital Locked</th>}
+              {canViewFinancials && <th className="py-3 px-3 text-right whitespace-nowrap">Holding Cost</th>}
+              <th className="py-3 px-3 text-center whitespace-nowrap">PPSR Title</th>
+              <th className="py-3 px-3 whitespace-nowrap">Status</th>
+              <th className="py-3 px-3 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -139,13 +145,13 @@ export function InventoryTable({
               return (
                 <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
                   {/* Vehicle Title & Badge */}
-                  <td className="py-4 px-4">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                  <td className="py-3 px-3 align-middle">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
                         {v.year} {v.make} {v.model}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${
                           v.condition === "new"
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
@@ -154,24 +160,24 @@ export function InventoryTable({
                         {v.condition || "used"}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 capitalize">
+                    <div className="text-[11px] text-slate-500 capitalize mt-0.5">
                       {v.variant || ""} • {v.body_type} • {v.transmission}
                     </div>
                   </td>
 
                   {/* Stock Number & VIN */}
-                  <td className="py-4 px-4">
+                  <td className="py-3 px-3 align-middle">
                     <div className="font-semibold text-slate-800 dark:text-slate-200">{v.stock_number}</div>
-                    <div className="text-xs font-mono text-slate-400">{v.vin}</div>
+                    <div className="text-[11px] font-mono text-slate-400">{v.vin}</div>
                   </td>
 
                   {/* Odometer */}
-                  <td className="py-4 px-4 font-medium text-slate-700 dark:text-slate-300">
+                  <td className="py-3 px-3 align-middle text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums">
                     {formatKm(v.odometer_km)}
                   </td>
 
                   {/* Drive Away Price (ACL Hero Price) */}
-                  <td className="py-4 px-4 whitespace-nowrap">
+                  <td className="py-3 px-3 align-middle text-right whitespace-nowrap tabular-nums">
                     <div className="font-extrabold text-blue-600 dark:text-blue-400">
                       {formatAud(v.total_price_cents)}
                     </div>
@@ -179,14 +185,14 @@ export function InventoryTable({
 
                   {/* Capital Locked (Role-Gated) */}
                   {canViewFinancials && (
-                    <td className="py-4 px-4 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <td className="py-3 px-3 align-middle text-right font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap tabular-nums">
                       {ageingMap[v.id] ? formatAud(ageingMap[v.id].capitalLockedCents) : "—"}
                     </td>
                   )}
 
                   {/* Accrued Holding Cost (Role-Gated) */}
                   {canViewFinancials && (
-                    <td className="py-4 px-4 font-mono text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    <td className="py-3 px-3 align-middle text-right font-mono text-[11px] font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap tabular-nums">
                       {ageingMap[v.id]
                         ? formatAud(ageingMap[v.id].accruedHoldingCostCents)
                         : "—"}
@@ -194,20 +200,20 @@ export function InventoryTable({
                   )}
 
                   {/* PPSR Title Status & Trigger */}
-                  <td className="py-4 px-4">
+                  <td className="py-3 px-3 align-middle text-center whitespace-nowrap">
                     {v.ppsr_status === "clear" ? (
                       <button
                         onClick={() => handleRunPpsr(v)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
                         <span>Clear Title</span>
                       </button>
                     ) : (
                       <button
                         disabled={isChecking}
                         onClick={() => handleRunPpsr(v)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 border border-slate-200 dark:border-slate-700 transition"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 border border-slate-200 dark:border-slate-700 transition"
                       >
                         {isChecking ? (
                           <>
@@ -216,8 +222,8 @@ export function InventoryTable({
                           </>
                         ) : (
                           <>
-                            <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Run PPSR Check</span>
+                            <ShieldAlert className="w-3 h-3 text-amber-500" />
+                            <span>Run PPSR</span>
                           </>
                         )}
                       </button>
@@ -225,10 +231,10 @@ export function InventoryTable({
                   </td>
 
                   {/* Publication Status Badge */}
-                  <td className="py-4 px-4">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <td className="py-3 px-3 align-middle whitespace-nowrap">
+                    <div className="flex flex-wrap items-center gap-1">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${v.publication_status === "published"
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${v.publication_status === "published"
                           ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
                           : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
                           }`}
@@ -246,7 +252,7 @@ export function InventoryTable({
                               ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
                               : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
                         return (
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${pillColor}`}>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${pillColor}`}>
                             {days}d in yard
                           </span>
                         );
@@ -255,37 +261,49 @@ export function InventoryTable({
                   </td>
 
                   {/* Actions */}
-                  <td className="py-4 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="py-3 px-3 align-middle text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5">
                       <button
+                        type="button"
+                        onClick={() => setViewingVehicleId(v.id)}
+                        title="View Full Vehicle Details"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
+                      >
+                        <Maximize2 className="w-3 h-3 text-blue-500" />
+                        <span>View</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setEditingVehicle(v)}
                         title="Edit Vehicle & Photos"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-xs font-semibold transition"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
                       >
-                        <Pencil className="w-3.5 h-3.5 text-slate-500" />
+                        <Pencil className="w-3 h-3 text-slate-500" />
                         <span>Edit</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => togglePublication(v.id, v.publication_status)}
                         title={v.publication_status === "published" ? "Unpublish" : "Publish Online"}
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                       >
                         {v.publication_status === "published" ? (
-                          <EyeOff className="w-4 h-4 text-amber-600" />
+                          <EyeOff className="w-3.5 h-3.5 text-amber-600" />
                         ) : (
-                          <Eye className="w-4 h-4 text-emerald-600" />
+                          <Eye className="w-3.5 h-3.5 text-emerald-600" />
                         )}
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDelete(v)}
                         disabled={deletingId === v.id}
                         title="Delete Vehicle"
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition disabled:opacity-50"
                       >
                         {deletingId === v.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         )}
                       </button>
                     </div>
@@ -296,6 +314,18 @@ export function InventoryTable({
           </tbody>
         </table>
       </div>
+
+      {/* Vehicle Detail Modal */}
+      <VehicleDetailModal
+        vehicle={viewingVehicle}
+        ageingItem={viewingVehicle ? ageingMap[viewingVehicle.id] : undefined}
+        canViewFinancials={canViewFinancials}
+        isDeleting={Boolean(viewingVehicle && deletingId === viewingVehicle.id)}
+        onClose={() => setViewingVehicleId(null)}
+        onEdit={(v) => setEditingVehicle(v)}
+        onDelete={(v) => handleDelete(v)}
+        onTogglePublication={togglePublication}
+      />
 
       {/* PPSR Certificate Modal */}
       <PpsrCertificateModal
