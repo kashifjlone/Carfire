@@ -274,7 +274,44 @@ export function AdminExecutiveDashboard({
         })}
       </div>
 
-      {/* 1. Inventory, Yards & Drive-Away Stock Value (First Section) */}
+      {/* 1. Actionable Work Queue */}
+      <section aria-label="Daily Work Queue" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+            Today&apos;s Priority Tasks
+          </h2>
+          <span className="text-[11px] text-slate-400">
+            Click any card to jump straight in
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {queueCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Link
+                key={card.title}
+                href={card.href}
+                className={`rounded-2xl border p-4 transition hover:shadow-md flex flex-col justify-between gap-3 ${card.tone}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">{card.title}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                </div>
+                <div className="text-3xl font-black">{card.count}</div>
+                <div className="flex items-center justify-between text-[11px] opacity-85">
+                  <span>{card.detail}</span>
+                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
+                    {card.action} <ArrowRight className="w-3 h-3" />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. Inventory, Yards & Drive-Away Stock Value */}
       <section
         aria-label="Inventory & Yard Health"
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-6"
@@ -519,43 +556,6 @@ export function AdminExecutiveDashboard({
         </div>
       </section>
 
-      {/* 2. Actionable Work Queue */}
-      <section aria-label="Daily Work Queue" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
-            Today&apos;s Priority Tasks
-          </h2>
-          <span className="text-[11px] text-slate-400">
-            Click any card to jump straight in
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {queueCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.title}
-                href={card.href}
-                className={`rounded-2xl border p-4 transition hover:shadow-md flex flex-col justify-between gap-3 ${card.tone}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">{card.title}</span>
-                  <Icon className="w-4 h-4 shrink-0" />
-                </div>
-                <div className="text-3xl font-black">{card.count}</div>
-                <div className="flex items-center justify-between text-[11px] opacity-85">
-                  <span>{card.detail}</span>
-                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
-                    {card.action} <ArrowRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
       {/* 3. Leads Pipeline + Branches/Website/Plan */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* CRM Leads Funnel */}
@@ -662,43 +662,6 @@ export function AdminExecutiveDashboard({
         </div>
       </section>
 
-      {/* 2. Actionable Work Queue */}
-      <section aria-label="Daily Work Queue" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
-            Today&apos;s Priority Tasks
-          </h2>
-          <span className="text-[11px] text-slate-400">
-            Click any card to jump straight in
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {queueCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.title}
-                href={card.href}
-                className={`rounded-2xl border p-4 transition hover:shadow-md flex flex-col justify-between gap-3 ${card.tone}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">{card.title}</span>
-                  <Icon className="w-4 h-4 shrink-0" />
-                </div>
-                <div className="text-3xl font-black">{card.count}</div>
-                <div className="flex items-center justify-between text-[11px] opacity-85">
-                  <span>{card.detail}</span>
-                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
-                    {card.action} <ArrowRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
       {/* 4. Financial KPI Cards (Mask-Protected in Privacy Mode) */}
       <section aria-label="Financial KPIs" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
@@ -737,43 +700,6 @@ export function AdminExecutiveDashboard({
           <div className="text-2xl font-black mt-2 text-emerald-600 dark:text-emerald-400">
             {maskOrMoney(kpis.trueNetProfitCents)}
           </div>
-        </div>
-      </section>
-
-      {/* 2. Actionable Work Queue */}
-      <section aria-label="Daily Work Queue" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
-            Today&apos;s Priority Tasks
-          </h2>
-          <span className="text-[11px] text-slate-400">
-            Click any card to jump straight in
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {queueCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.title}
-                href={card.href}
-                className={`rounded-2xl border p-4 transition hover:shadow-md flex flex-col justify-between gap-3 ${card.tone}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">{card.title}</span>
-                  <Icon className="w-4 h-4 shrink-0" />
-                </div>
-                <div className="text-3xl font-black">{card.count}</div>
-                <div className="flex items-center justify-between text-[11px] opacity-85">
-                  <span>{card.detail}</span>
-                  <span className="inline-flex items-center gap-1 font-bold shrink-0">
-                    {card.action} <ArrowRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
         </div>
       </section>
 
