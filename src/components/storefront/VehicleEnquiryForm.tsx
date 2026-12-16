@@ -29,6 +29,7 @@ export function VehicleEnquiryForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [message, setMessage] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +54,7 @@ export function VehicleEnquiryForm({
       setName("");
       setEmail("");
       setPhone("");
+      setMessage("");
       onSubmitted?.();
       return;
     }
@@ -63,7 +65,8 @@ export function VehicleEnquiryForm({
       name,
       email,
       phone,
-      message: `Enquiry for ${vehicleTitle} (Stock #${stockNumber})`,
+      message:
+        message.trim() || `Enquiry for ${vehicleTitle} (Stock #${stockNumber})`,
       honeypot,
       turnstileToken,
     });
@@ -87,6 +90,7 @@ export function VehicleEnquiryForm({
     setName("");
     setEmail("");
     setPhone("");
+    setMessage("");
     onSubmitted?.();
   };
 
@@ -132,6 +136,13 @@ export function VehicleEnquiryForm({
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+      />
+      <textarea
+        rows={3}
+        placeholder={`Hi, I'm interested in the ${vehicleTitle} (#${stockNumber}). Is it still available?`}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none"
       />
 
       {/* Honeypot hidden input */}
