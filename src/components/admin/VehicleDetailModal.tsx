@@ -108,75 +108,73 @@ export function VehicleDetailModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs">
-          {/* Pricing & Financials */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/60">
-              <div className="text-[11px] text-slate-500 font-medium">Drive-Away Price</div>
-              <div className="text-base font-black text-blue-600 dark:text-blue-400 mt-0.5 tabular-nums">
+        <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Top Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/60">
+              <div className="text-[10px] text-slate-500 font-medium">Drive-Away Price</div>
+              <div className="text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 mt-0.5 tabular-nums">
                 {formatAud(vehicle.total_price_cents)}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-              <div className="text-[11px] text-slate-500 font-medium">Odometer</div>
-              <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-1 tabular-nums">
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+              <div className="text-[10px] text-slate-500 font-medium">Odometer</div>
+              <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
                 {formatKm(vehicle.odometer_km)}
               </div>
             </div>
 
             {canViewFinancials && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                <div className="text-[11px] text-slate-500 font-medium">Capital Locked</div>
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-1 tabular-nums">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 font-medium">Capital Locked</div>
+                <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
                   {ageingItem ? formatAud(ageingItem.capitalLockedCents) : "—"}
                 </div>
               </div>
             )}
 
             {canViewFinancials && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-                <div className="text-[11px] text-slate-500 font-medium">Holding Cost</div>
-                <div className="text-sm font-bold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                <div className="text-[10px] text-slate-500 font-medium">Holding Cost</div>
+                <div className="text-sm font-bold text-rose-600 dark:text-rose-400 mt-0.5 tabular-nums">
                   {ageingItem ? formatAud(ageingItem.accruedHoldingCostCents) : "—"}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Core Vehicle Specifications */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Stock Number</div>
-              <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {vehicle.stock_number}
+          {/* Specifications in Clean Horizontal Rows */}
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">Stock Number</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{vehicle.stock_number}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium shrink-0">VIN</span>
+                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+                  {vehicle.vin}
+                </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 sm:col-span-2 md:col-span-2">
-              <div className="text-[11px] text-slate-400 font-medium">VIN</div>
-              <div className="font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5 break-all">
-                {vehicle.vin}
+            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">Days in Yard</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">{daysInYard} days</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">Availability</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 capitalize">
+                  {vehicle.availability.replace(/_/g, " ")}
+                </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Days in Yard</div>
-              <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {daysInYard} days
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Availability</div>
-              <div className="font-bold text-slate-800 dark:text-slate-200 capitalize mt-0.5">
-                {vehicle.availability.replace(/_/g, " ")}
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">PPSR Title</div>
-              <div className="mt-0.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">PPSR Title</span>
                 {vehicle.ppsr_status === "clear" ? (
                   <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300">
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -189,26 +187,26 @@ export function VehicleDetailModal({
                   </span>
                 )}
               </div>
-            </div>
-
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Statutory Warranty</div>
-              <div className="font-semibold text-slate-800 dark:text-slate-200 uppercase mt-0.5">
-                {vehicle.statutory_warranty_class.replace(/_/g, " ")}
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">Statutory Warranty</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 uppercase">
+                  {vehicle.statutory_warranty_class.replace(/_/g, " ")}
+                </span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">EGC Price</div>
-              <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
-                {vehicle.egc_price_cents ? formatAud(vehicle.egc_price_cents) : "—"}
+            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">EGC Price</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                  {vehicle.egc_price_cents ? formatAud(vehicle.egc_price_cents) : "—"}
+                </span>
               </div>
-            </div>
-
-            <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-medium">Added On</div>
-              <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                {new Date(vehicle.created_at).toLocaleDateString("en-AU")}
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-slate-400 font-medium">Added On</span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {new Date(vehicle.created_at).toLocaleDateString("en-AU")}
+                </span>
               </div>
             </div>
           </div>
