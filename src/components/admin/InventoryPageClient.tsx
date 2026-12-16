@@ -50,6 +50,7 @@ export function InventoryPageClient({
   const [trashActionId, setTrashActionId] = useState<string | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
   const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "price_asc" | "price_desc" | "km_asc" | "year_desc">("newest");
   const [searchQuery, setSearchQuery] = useState("");
 
   const activeVehicles = useMemo(
@@ -83,7 +84,7 @@ export function InventoryPageClient({
 
   const filteredVehicles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return activeVehicles.filter((v) => {
+    const list = activeVehicles.filter((v) => {
       if (selectedCondition !== "all" && (v.condition || "used") !== selectedCondition) {
         return false;
       }
@@ -96,7 +97,25 @@ export function InventoryPageClient({
       }
       return true;
     });
-  }, [activeVehicles, selectedBucket, selectedCondition, searchQuery, ageingMap]);
+
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case "oldest":
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case "price_asc":
+          return a.total_price_cents - b.total_price_cents;
+        case "price_desc":
+          return b.total_price_cents - a.total_price_cents;
+        case "km_asc":
+          return a.odometer_km - b.odometer_km;
+        case "year_desc":
+          return b.year - a.year;
+        case "newest":
+        default:
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
+    });
+  }, [activeVehicles, selectedBucket, selectedCondition, sortBy, searchQuery, ageingMap]);
 
   const handleRestoreFromTrash = async (vehicleId: string) => {
     setTrashActionId(vehicleId);
@@ -390,7 +409,36 @@ export function InventoryPageClient({
                 </select>
               </div>
 
-              <div className="relative flex-1 sm:w-72">
+              <div className="flex items-center gap-2">
+                <label htmlFor="inventory-sort" className="font-bold text-slate-500 whitespace-nowrap">
+                  Sort:
+                </label>
+                <select
+                  id="inventory-sort"
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(
+                      e.target.value as
+                        | "newest"
+                        | "oldest"
+                        | "price_asc"
+                        | "price_desc"
+                        | "km_asc"
+                        | "year_desc"
+                    )
+                  }
+                  className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="newest">Newest Added</option>
+                  <option value="oldest">Oldest in Yard</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                  <option value="km_asc">Lowest Kilometres</option>
+                  <option value="year_desc">Year: Newest First</option>
+                </select>
+              </div>
+
+              <div className="relative flex-1 sm:w-64">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
