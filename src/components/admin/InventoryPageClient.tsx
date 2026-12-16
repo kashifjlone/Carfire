@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2 } from "lucide-react";
+import { Plus, FileSpreadsheet, Clock, Flame, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2, Search, X } from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import {
@@ -50,6 +50,7 @@ export function InventoryPageClient({
   const [trashActionId, setTrashActionId] = useState<string | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
   const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const activeVehicles = useMemo(
     () =>
@@ -81,6 +82,7 @@ export function InventoryPageClient({
   }, [ageingReport.items]);
 
   const filteredVehicles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return activeVehicles.filter((v) => {
       if (selectedCondition !== "all" && (v.condition || "used") !== selectedCondition) {
         return false;
@@ -88,9 +90,13 @@ export function InventoryPageClient({
       if (selectedBucket !== "all" && ageingMap[v.id]?.bucket !== selectedBucket) {
         return false;
       }
+      if (q) {
+        const haystack = `${v.year} ${v.make} ${v.model} ${v.variant || ""} ${v.stock_number} ${v.vin} ${v.body_type}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
-  }, [activeVehicles, selectedBucket, selectedCondition, ageingMap]);
+  }, [activeVehicles, selectedBucket, selectedCondition, searchQuery, ageingMap]);
 
   const handleRestoreFromTrash = async (vehicleId: string) => {
     setTrashActionId(vehicleId);
@@ -325,36 +331,60 @@ export function InventoryPageClient({
         </div>
       ) : (
         <>
-          {/* Condition Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-bold text-slate-500 mr-1">Condition:</span>
-        {(
-          [
-            { id: "all", label: `All (${initialVehicles.length})` },
-            {
-              id: "new",
-              label: `New (${initialVehicles.filter((v) => v.condition === "new").length})`,
-            },
-            {
-              id: "used",
-              label: `Used (${initialVehicles.filter((v) => (v.condition || "used") === "used").length})`,
-            },
-          ] as const
-        ).map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setSelectedCondition(c.id)}
-            className={`px-3 py-1.5 rounded-xl font-bold border transition ${
-              selectedCondition === c.id
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
+          {/* Search + Condition Filter Pills */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-500 mr-1">Condition:</span>
+              {(
+                [
+                  { id: "all", label: `All (${activeVehicles.length})` },
+                  {
+                    id: "new",
+                    label: `New (${activeVehicles.filter((v) => v.condition === "new").length})`,
+                  },
+                  {
+                    id: "used",
+                    label: `Used (${activeVehicles.filter((v) => (v.condition || "used") === "used").length})`,
+                  },
+                ] as const
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCondition(c.id)}
+                  className={`px-3 py-1.5 rounded-xl font-bold border transition ${
+                    selectedCondition === c.id
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                aria-label="Search inventory"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search make, model, stock #, VIN..."
+                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
 
       {/* Stock Ageing Bucket Filter Pills */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
