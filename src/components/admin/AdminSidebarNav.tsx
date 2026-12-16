@@ -44,9 +44,13 @@ interface NavItem {
 const TOP_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard Home", icon: LayoutDashboard, iconColor: "text-cyan-400" },
   { href: "/admin/inventory", label: "Inventory", icon: Car, iconColor: "text-blue-400" },
+  { href: "/admin/branches", label: "Branches & Yards", icon: Building2, iconColor: "text-cyan-400" },
+];
+
+const MID_ITEMS: NavItem[] = [
+  { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
   { href: "/admin/leads", label: "Leads & CRM", icon: Users, iconColor: "text-indigo-400", badge: "leads" },
   { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-400" },
-  { href: "/admin/branches", label: "Branches & Yards", icon: Building2, iconColor: "text-cyan-400" },
 ];
 
 const FINANCE_SUB_ITEMS: NavItem[] = [
@@ -69,7 +73,6 @@ const WEBSITE_SUB_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
-  { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-400" },
   { href: "/admin/syndication", label: "Portal Feeds", icon: Share2, iconColor: "text-sky-400" },
 ];
 
@@ -105,6 +108,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   const [marketingOpen, setMarketingOpen] = useState(isMarketingRouteActive);
 
   const filteredTop = useMemo(() => filterAdminNavItems(TOP_ITEMS, search), [search]);
+  const filteredMid = useMemo(() => filterAdminNavItems(MID_ITEMS, search), [search]);
   const filteredFinance = useMemo(
     () =>
       search.trim() && "finance & accounts".includes(search.trim().toLowerCase())
@@ -148,6 +152,7 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
   const totalMatches =
     filteredTop.length +
     filteredFinance.length +
+    filteredMid.length +
     filteredMarketing.length +
     filteredWebsite.length +
     filteredBottom.length +
@@ -239,6 +244,8 @@ export function AdminSidebarNav({ newLeadsCount }: { newLeadsCount: number }) {
             )}
           </div>
         )}
+
+        {filteredMid.map((item) => renderLink(item))}
 
         {/* Marketing Collapsible Section */}
         {filteredMarketing.length > 0 && (
