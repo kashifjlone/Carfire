@@ -7,13 +7,11 @@ import type { Vehicle } from "@/lib/types/inventory";
 import { deleteVehicleAction, setVehiclePublicationStatusAction } from "@/lib/inventory/actions";
 import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
-import { WindowCardModal } from "@/components/admin/WindowCardModal";
-import { FbMarketplaceModal } from "@/components/admin/FbMarketplaceModal";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
-import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, QrCode, Pencil, Trash2, Share2 } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, ShieldAlert, Loader2, Pencil, Trash2 } from "lucide-react";
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
@@ -31,10 +29,6 @@ export function InventoryTable({
   initialVehicles,
   dealershipId,
   branchId,
-  branding,
-  dealershipName,
-  dealerPhone,
-  dealerAddress,
   ageingMap = {},
   canViewFinancials = true,
 }: InventoryTableProps) {
@@ -42,8 +36,6 @@ export function InventoryTable({
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [activeCertificate, setActiveCertificate] = useState<PpsrCertificate | null>(null);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
-  const [windowCardVehicle, setWindowCardVehicle] = useState<Vehicle | null>(null);
-  const [fbPostVehicle, setFbPostVehicle] = useState<Vehicle | null>(null);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
@@ -274,22 +266,6 @@ export function InventoryTable({
                         <span>Edit</span>
                       </button>
                       <button
-                        onClick={() => setWindowCardVehicle(v)}
-                        title="Print Windscreen Window Card"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-xs font-semibold transition"
-                      >
-                        <QrCode className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Window Card</span>
-                      </button>
-                      <button
-                        onClick={() => setFbPostVehicle(v)}
-                        title="1-Click Copy for Free Facebook Marketplace Post"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 dark:hover:bg-slate-800 text-xs font-semibold transition"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>FB Post</span>
-                      </button>
-                      <button
                         onClick={() => togglePublication(v.id, v.publication_status)}
                         title={v.publication_status === "published" ? "Unpublish" : "Publish Online"}
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -326,25 +302,6 @@ export function InventoryTable({
         certificate={activeCertificate}
         isOpen={isCertModalOpen}
         onClose={() => setIsCertModalOpen(false)}
-      />
-
-      {/* Printable Windscreen Window Card Modal */}
-      <WindowCardModal
-        vehicle={windowCardVehicle}
-        isOpen={Boolean(windowCardVehicle)}
-        onClose={() => setWindowCardVehicle(null)}
-        branding={branding}
-        dealershipName={dealershipName}
-        dealerPhone={dealerPhone}
-        dealerAddress={dealerAddress}
-      />
-
-      {/* 1-Click Free Facebook Marketplace Post Helper */}
-      <FbMarketplaceModal
-        vehicle={fbPostVehicle}
-        dealershipName={dealershipName}
-        dealerPhone={dealerPhone}
-        onClose={() => setFbPostVehicle(null)}
       />
 
       {/* Edit Vehicle & Media Modal */}
