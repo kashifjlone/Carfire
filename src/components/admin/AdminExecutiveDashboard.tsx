@@ -492,113 +492,7 @@ export function AdminExecutiveDashboard({
         </div>
       </section>
 
-      {/* 3. Leads Pipeline + Branches/Website/Plan */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* CRM Leads Funnel */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-black">
-              <Users className="w-4 h-4 text-indigo-600" />
-              <span>Leads &amp; CRM Pipeline ({leadsFunnel.total} total)</span>
-            </div>
-            <Link href="/admin/leads" className="text-xs font-bold text-blue-600 hover:underline">
-              Open Board →
-            </Link>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            {[
-              { label: "New Enquiries", count: leadsFunnel.newCount, color: "bg-indigo-600" },
-              { label: "Contacted", count: leadsFunnel.contactedCount, color: "bg-blue-500" },
-              { label: "Test Drive / Negotiating", count: leadsFunnel.negotiationCount, color: "bg-amber-500" },
-              { label: "Won / Settled", count: leadsFunnel.wonCount, color: "bg-emerald-600" },
-            ].map((stage) => {
-              const pct = leadsFunnel.total > 0 ? Math.round((stage.count / leadsFunnel.total) * 100) : 0;
-              return (
-                <div key={stage.label} className="space-y-1">
-                  <div className="flex justify-between font-semibold">
-                    <span className="text-slate-600 dark:text-slate-300">{stage.label}</span>
-                    <span>{stage.count}</span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div className={`h-full rounded-full ${stage.color}`} style={{ width: `${Math.max(4, pct)}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Platform, Branches & Marketing Readiness */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-black">
-              <Globe className="w-4 h-4 text-cyan-500" />
-              <span>Branches, Website &amp; Plan</span>
-            </div>
-            <Link href="/admin/billing" className="text-xs font-bold text-blue-600 hover:underline">
-              Manage Plan →
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <Link
-              href="/admin/billing"
-              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            >
-              <span className="flex items-center gap-2 font-semibold">
-                <CreditCard className="w-4 h-4 text-amber-500" />
-                <span>{platformStatus.planName}</span>
-              </span>
-              <span className="font-mono font-bold">
-                {kpis.activeInventoryCount}/{platformStatus.maxVehicles}
-              </span>
-            </Link>
-
-            <Link
-              href="/admin/branches"
-              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            >
-              <span className="flex items-center gap-2 font-semibold">
-                <Building2 className="w-4 h-4 text-cyan-500" />
-                <span>Yards &amp; Staff</span>
-              </span>
-              <span className="font-bold">
-                {platformStatus.activeBranchesCount} • {platformStatus.staffCount}
-              </span>
-            </Link>
-
-            <Link
-              href="/admin/domains"
-              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            >
-              <span className="flex items-center gap-2 font-semibold">
-                <Globe className="w-4 h-4 text-blue-500" />
-                <span>Domain</span>
-              </span>
-              <span className="font-mono text-[11px] truncate max-w-[130px]">
-                {platformStatus.primaryDomain || "Subdomain"}
-              </span>
-            </Link>
-
-            <Link
-              href="/admin/settings"
-              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            >
-              <span className="flex items-center gap-2 font-semibold">
-                <Megaphone className="w-4 h-4 text-pink-500" />
-                <span>Ad Pixels</span>
-              </span>
-              <span className="font-bold">
-                {platformStatus.hasMetaPixel ? "FB ✓" : "FB —"} •{" "}
-                {platformStatus.hasGoogleTag ? "GA4 ✓" : "GA4 —"}
-              </span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Financial KPI Cards (Mask-Protected in Privacy Mode) */}
+      {/* 3. Financial KPI Cards (Mask-Protected in Privacy Mode) */}
       <section aria-label="Financial KPIs" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
@@ -750,6 +644,112 @@ export function AdminExecutiveDashboard({
           </div>
         </div>
       </div>
+
+      {/* 5. Leads Pipeline + Branches/Website/Plan */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* CRM Leads Funnel */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-black">
+              <Users className="w-4 h-4 text-indigo-600" />
+              <span>Leads &amp; CRM Pipeline ({leadsFunnel.total} total)</span>
+            </div>
+            <Link href="/admin/leads" className="text-xs font-bold text-blue-600 hover:underline">
+              Open Board →
+            </Link>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            {[
+              { label: "New Enquiries", count: leadsFunnel.newCount, color: "bg-indigo-600" },
+              { label: "Contacted", count: leadsFunnel.contactedCount, color: "bg-blue-500" },
+              { label: "Test Drive / Negotiating", count: leadsFunnel.negotiationCount, color: "bg-amber-500" },
+              { label: "Won / Settled", count: leadsFunnel.wonCount, color: "bg-emerald-600" },
+            ].map((stage) => {
+              const pct = leadsFunnel.total > 0 ? Math.round((stage.count / leadsFunnel.total) * 100) : 0;
+              return (
+                <div key={stage.label} className="space-y-1">
+                  <div className="flex justify-between font-semibold">
+                    <span className="text-slate-600 dark:text-slate-300">{stage.label}</span>
+                    <span>{stage.count}</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className={`h-full rounded-full ${stage.color}`} style={{ width: `${Math.max(4, pct)}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Platform, Branches & Marketing Readiness */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-black">
+              <Globe className="w-4 h-4 text-cyan-500" />
+              <span>Branches, Website &amp; Plan</span>
+            </div>
+            <Link href="/admin/billing" className="text-xs font-bold text-blue-600 hover:underline">
+              Manage Plan →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <Link
+              href="/admin/billing"
+              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <CreditCard className="w-4 h-4 text-amber-500" />
+                <span>{platformStatus.planName}</span>
+              </span>
+              <span className="font-mono font-bold">
+                {kpis.activeInventoryCount}/{platformStatus.maxVehicles}
+              </span>
+            </Link>
+
+            <Link
+              href="/admin/branches"
+              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <Building2 className="w-4 h-4 text-cyan-500" />
+                <span>Yards &amp; Staff</span>
+              </span>
+              <span className="font-bold">
+                {platformStatus.activeBranchesCount} • {platformStatus.staffCount}
+              </span>
+            </Link>
+
+            <Link
+              href="/admin/domains"
+              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <Globe className="w-4 h-4 text-blue-500" />
+                <span>Domain</span>
+              </span>
+              <span className="font-mono text-[11px] truncate max-w-[130px]">
+                {platformStatus.primaryDomain || "Subdomain"}
+              </span>
+            </Link>
+
+            <Link
+              href="/admin/settings"
+              className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              <span className="flex items-center gap-2 font-semibold">
+                <Megaphone className="w-4 h-4 text-pink-500" />
+                <span>Ad Pixels</span>
+              </span>
+              <span className="font-bold">
+                {platformStatus.hasMetaPixel ? "FB ✓" : "FB —"} •{" "}
+                {platformStatus.hasGoogleTag ? "GA4 ✓" : "GA4 —"}
+              </span>
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
