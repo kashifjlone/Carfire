@@ -31,6 +31,46 @@ export const FinanceEnquirySchema = z.object({
 });
 
 /**
+ * Test drive booking request schema
+ */
+export const TestDriveBookingSchema = z.object({
+  dealershipId: z.string().uuid("Invalid dealership identifier"),
+  vehicleId: z.string().uuid("Invalid vehicle identifier").optional(),
+  vehicleTitle: z.string().trim().min(2).max(160),
+  stockNumber: z.string().trim().max(40).optional().default(""),
+  preferredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please choose a valid date"),
+  preferredTime: z.string().trim().min(2, "Please choose a preferred time slot").max(30),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+  email: z.string().trim().email("Invalid email address"),
+  phone: z
+    .string()
+    .regex(/^(\+?61|0)[2-478](?:[ -]?[0-9]){8}$/, "Please enter a valid Australian phone number"),
+  notes: z.string().trim().max(500).optional().default(""),
+  honeypot: z.string().max(0, "Spam detected"),
+  turnstileToken: z.string().min(1, "Turnstile verification required"),
+});
+
+/**
+ * Structured buyer offer ("Make an Offer") schema
+ */
+export const VehicleOfferSchema = z.object({
+  dealershipId: z.string().uuid("Invalid dealership identifier"),
+  vehicleId: z.string().uuid("Invalid vehicle identifier").optional(),
+  vehicleTitle: z.string().trim().min(2).max(160),
+  stockNumber: z.string().trim().max(40).optional().default(""),
+  advertisedPriceCents: z.number().int().positive(),
+  offerPriceCents: z.number().int().min(100000, "Offer amount must be at least $1,000"),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+  email: z.string().trim().email("Invalid email address"),
+  phone: z
+    .string()
+    .regex(/^(\+?61|0)[2-478](?:[ -]?[0-9]){8}$/, "Please enter a valid Australian phone number"),
+  notes: z.string().trim().max(500).optional().default(""),
+  honeypot: z.string().max(0, "Spam detected"),
+  turnstileToken: z.string().min(1, "Turnstile verification required"),
+});
+
+/**
  * Trade-in valuation request schema
  */
 export const TradeInRequestSchema = z.object({

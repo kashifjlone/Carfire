@@ -9,7 +9,8 @@ import { resolvePublicDealershipIdByHost } from "@/lib/website/tenant-public";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
-import { VehicleEnquiryForm } from "@/components/storefront/VehicleEnquiryForm";
+import { VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
+import { RepaymentCalculator } from "@/components/storefront/RepaymentCalculator";
 import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
@@ -288,11 +289,25 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 </ul>
               </div>
             )}
+
+            {/* Indicative Finance Repayment Calculator (ACL / Indicative Disclaimer Enforced) */}
+            <RepaymentCalculator
+              vehiclePriceCents={vehicle.price.total_drive_away_cents}
+              vehicleTitle={title}
+            />
           </div>
 
           {/* Sidebar Column: Price & Conversion CTAs */}
           <div className="space-y-6">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm sticky top-24">
+              {/* Under Offer Status Banner */}
+              {vehicle.availability === "under_offer" && (
+                <div className="mb-4 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between">
+                  <span>Under Offer — Deposit Taken</span>
+                  <span className="text-[10px] uppercase tracking-wider">Enquire for Backup</span>
+                </div>
+              )}
+
               {/* Single Total Headline Price (ACL s 48 Compliance) */}
               <div className="mb-6">
                 <div className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
@@ -330,16 +345,14 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 </a>
               </div>
 
-              {/* Fast Enquiry Form */}
-              <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
-                <h3 className="font-bold text-sm mb-3">Send Online Enquiry</h3>
-                <VehicleEnquiryForm
-                  dealershipId={dealershipId}
-                  vehicleId={vehicle.id}
-                  vehicleTitle={title}
-                  stockNumber={vehicle.stock_number}
-                />
-              </div>
+              {/* Tabbed Conversion Form: Enquire | Book Test Drive | Make Offer */}
+              <VehicleActionTabs
+                dealershipId={dealershipId}
+                vehicleId={vehicle.id}
+                vehicleTitle={title}
+                stockNumber={vehicle.stock_number}
+                totalPriceCents={vehicle.price.total_drive_away_cents}
+              />
             </div>
           </div>
         </div>

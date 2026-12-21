@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { requireTenantRole } from "@/lib/auth/rbac";
-import { GeneralEnquirySchema } from "@/lib/validations/forms";
+import {
+  GeneralEnquirySchema,
+  TestDriveBookingSchema,
+  VehicleOfferSchema,
+} from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
 import { addGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
@@ -440,5 +444,229 @@ export async function addLeadNoteAction(params: {
       details: (data.details as Record<string, unknown>) || {},
       createdAt: String(data.created_at),
     },
+  };
+}
+
+/**
+ * Shared internal helper to ingest a verified public storefront lead into CRM.
+ */
+async function ingestVerifiedPublicLead(params: {
+  dealershipId: string;
+  vehicleId?: string;
+  vehicleTitle: string;
+  name: string;
+  email: string;
+  phone: string;
+  stage: "new" | "test_drive_booked";
+  source: string;
+  activityNote: string;
+}): Promise<void> {
+  const supabase = createServiceRoleClient();
+  if (!supabase || process.env.NODE_ENV === "test") {
+    addGlobalLead({
+      id: `lead-${Date.now()}`,
+      name: params.name,
+      email: params.email,
+      phone: params.phone,
+      vehicleTitle: params.vehicleTitle,
+      source: params.source,
+      stage: params.stage,
+      createdAt: new Date().toISOString(),
+      message: params.activityNote,
+    });
+    return;
+  }
+
+  let customerId: string | null = null;
+  const normalizedEmail = params.email.toLowerCase().trim();
+
+  const { data: existingCustomer } = await supabase
+    .from("customers")
+    .select("id")
+    .eq("dealership_id", params.dealershipId)
+    .eq("email", normalizedEmail)
+    .maybeSingle();
+
+  if (existingCustomer) {
+    customerId = existingCustomer.id;
+  } else {
+    const { data: newCustomer } = await supabase
+      .from("customers")
+      .insert({
+        dealership_id: params.dealershipId,
+        name: params.name,
+        email: normalizedEmail,
+        phone: params.phone,
+      })
+      .select("id")
+      .single();
+    customerId = newCustomer?.id || null;
+  }
+
+  if (customerId) {
+    const { data: lead } = await supabase
+      .from("leads")
+      .insert({
+        dealership_id: params.dealershipId,
+        customer_id: customerId,
+        vehicle_id: params.vehicleId || null,
+        stage: params.stage,
+      })
+      .select("id")
+      .single();
+
+    if (lead) {
+      await supabase.from("lead_activities").insert({
+        dealership_id: params.dealershipId,
+        lead_id: lead.id,
+        activity_type: "note",
+        details: { note: params.activityNote },
+      });
+    }
+  }
+
+  try {
+    revalidatePath("/admin/leads");
+    revalidatePath("/admin");
+  } catch {
+    // Non-blocking outside request context
+  }
+}
+
+/**
+ * Server Action: Submit public buyer Test Drive booking
+ * Enforces Zod + Honeypot + Cloudflare Turnstile + Upstash Rate Limit + CRM ingestion (`test_drive_booked`)
+ */
+export async function submitTestDriveBookingAction(
+  rawInput: unknown
+): Promise<FormSubmissionResult> {
+  const parsed = TestDriveBookingSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues.map((i) => i.message).join(", "),
+    };
+  }
+
+  const data = parsed.data;
+  const headerStore = await headers();
+  const clientIp = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+
+  const turnstileResult = await verifyTurnstileToken({
+    token: data.turnstileToken,
+    remoteIp: clientIp,
+  });
+  if (!turnstileResult.success) {
+    return {
+      success: false,
+      error: "Security verification failed. Please complete the Turnstile check and try again.",
+    };
+  }
+
+  const rateLimit = await checkFormRateLimit({
+    dealershipId: data.dealershipId,
+    clientIp,
+    email: data.email,
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false,
+      error: "Too many booking requests. Please wait a few minutes and try again.",
+    };
+  }
+
+  const note = [
+    `Test Drive Requested for ${data.preferredDate} at ${data.preferredTime}`,
+    `${data.vehicleTitle}${data.stockNumber ? ` (#${data.stockNumber})` : ""}`,
+    data.notes ? `Notes: ${data.notes}` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  await ingestVerifiedPublicLead({
+    dealershipId: data.dealershipId,
+    vehicleId: data.vehicleId,
+    vehicleTitle: data.vehicleTitle,
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    stage: "test_drive_booked",
+    source: "Test Drive Booking",
+    activityNote: note,
+  });
+
+  return {
+    success: true,
+    message: `Test drive requested for ${data.preferredDate} at ${data.preferredTime}! Our team will confirm shortly.`,
+  };
+}
+
+/**
+ * Server Action: Submit structured public buyer Offer ("Make an Offer")
+ * Enforces Zod + Honeypot + Cloudflare Turnstile + Upstash Rate Limit + CRM ingestion (`new`)
+ */
+export async function submitVehicleOfferAction(
+  rawInput: unknown
+): Promise<FormSubmissionResult> {
+  const parsed = VehicleOfferSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues.map((i) => i.message).join(", "),
+    };
+  }
+
+  const data = parsed.data;
+  const headerStore = await headers();
+  const clientIp = headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+
+  const turnstileResult = await verifyTurnstileToken({
+    token: data.turnstileToken,
+    remoteIp: clientIp,
+  });
+  if (!turnstileResult.success) {
+    return {
+      success: false,
+      error: "Security verification failed. Please complete the Turnstile check and try again.",
+    };
+  }
+
+  const rateLimit = await checkFormRateLimit({
+    dealershipId: data.dealershipId,
+    clientIp,
+    email: data.email,
+  });
+  if (!rateLimit.allowed) {
+    return {
+      success: false,
+      error: "Too many offer submissions. Please wait a few minutes and try again.",
+    };
+  }
+
+  const offerAud = `$${Math.round(data.offerPriceCents / 100).toLocaleString("en-AU")}`;
+  const advAud = `$${Math.round(data.advertisedPriceCents / 100).toLocaleString("en-AU")}`;
+  const note = [
+    `BUYER OFFER: ${offerAud} Drive Away (Advertised: ${advAud})`,
+    `${data.vehicleTitle}${data.stockNumber ? ` (#${data.stockNumber})` : ""}`,
+    data.notes ? `Buyer Notes: ${data.notes}` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  await ingestVerifiedPublicLead({
+    dealershipId: data.dealershipId,
+    vehicleId: data.vehicleId,
+    vehicleTitle: data.vehicleTitle,
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    stage: "new",
+    source: "Online Offer",
+    activityNote: note,
+  });
+
+  return {
+    success: true,
+    message: `Your ${offerAud} Drive Away offer has been submitted! Our sales manager will respond shortly.`,
   };
 }
