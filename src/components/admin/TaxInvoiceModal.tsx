@@ -1,12 +1,13 @@
 "use client";
 
-import React from "react";
-import { X, Printer, MessageCircle } from "lucide-react";
+import React, { useState } from "react";
+import { X, Printer, MessageCircle, FileSignature } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import {
   buildInvoiceWhatsAppMessage,
   buildWhatsAppShareUrl,
 } from "@/lib/whatsapp/share";
+import { ContractOfSaleModal } from "@/components/admin/ContractOfSaleModal";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 
@@ -25,7 +26,21 @@ export function TaxInvoiceModal({
   branding,
   dealershipName,
 }: TaxInvoiceModalProps) {
+  const [isContractOpen, setIsContractOpen] = useState(false);
+
   if (!isOpen || !sale) return null;
+
+  if (isContractOpen) {
+    return (
+      <ContractOfSaleModal
+        sale={sale}
+        isOpen={true}
+        onClose={() => setIsContractOpen(false)}
+        branding={branding}
+        dealershipName={dealershipName}
+      />
+    );
+  }
 
   const tradeInCents = sale.tradeInAllowanceCents || 0;
   const depositCents = sale.depositAppliedCents || 0;
@@ -249,13 +264,23 @@ export function TaxInvoiceModal({
 
         {/* Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={() => window.print()}
               className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-2 transition"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Tax Invoice</span>
+              <span>Print {docHeading === "TAX INVOICE" ? "Tax Invoice" : "Document"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsContractOpen(true)}
+              className="px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold flex items-center gap-2 transition"
+            >
+              <FileSignature className="w-4 h-4" />
+              <span>Contract &amp; Delivery</span>
             </button>
 
             <a

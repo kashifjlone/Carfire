@@ -31,7 +31,13 @@ body {
     display: none !important;
   }
 
-  #window-card-print-root {
+  body:has(#contract-of-sale-print-root) > *:not(#contract-of-sale-print-root),
+  body.printing-contract-of-sale > *:not(#contract-of-sale-print-root) {
+    display: none !important;
+  }
+
+  #window-card-print-root,
+  #contract-of-sale-print-root {
     position: static !important;
     inset: auto !important;
     display: block !important;

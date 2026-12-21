@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, FileText, Search, Plus } from "lucide-react";
+import { Download, FileText, Search, Plus, FileSignature } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import { generateXeroInvoicesCsv, generateMyobInvoicesCsv } from "@/lib/accounting/calculator";
 import { TaxInvoiceModal } from "./TaxInvoiceModal";
 import { CreateDealModal } from "./CreateDealModal";
+import { ContractOfSaleModal } from "./ContractOfSaleModal";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 
@@ -21,6 +22,7 @@ export function AccountingLedgerTable({ sales, dealershipId, branding, dealershi
     const [schemeFilter, setSchemeFilter] = useState<string>("all");
     const [selectedSale, setSelectedSale] = useState<VehicleSaleLedgerItem | null>(null);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+    const [contractSale, setContractSale] = useState<VehicleSaleLedgerItem | null>(null);
     const [isCreateDealOpen, setIsCreateDealOpen] = useState(false);
 
     const filteredSales = sales.filter((item) => {
@@ -191,14 +193,25 @@ export function AccountingLedgerTable({ sales, dealershipId, branding, dealershi
                                 </td>
 
                                 {/* Action */}
-                                <td className="py-4 px-6 text-right">
-                                    <button
-                                        onClick={() => handleOpenInvoice(sale)}
-                                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition"
-                                    >
-                                        <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                        <span>Tax Invoice</span>
-                                    </button>
+                                <td className="py-4 px-6 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenInvoice(sale)}
+                                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                                        >
+                                            <FileText className="w-3.5 h-3.5 text-blue-500" />
+                                            <span>Tax Invoice</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setContractSale(sale)}
+                                            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                                        >
+                                            <FileSignature className="w-3.5 h-3.5" />
+                                            <span>Contract</span>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         ))}
@@ -211,6 +224,15 @@ export function AccountingLedgerTable({ sales, dealershipId, branding, dealershi
                 sale={selectedSale}
                 isOpen={isInvoiceModalOpen}
                 onClose={() => setIsInvoiceModalOpen(false)}
+                branding={branding}
+                dealershipName={dealershipName}
+            />
+
+            {/* Contract of Sale & Delivery Handover Modal */}
+            <ContractOfSaleModal
+                sale={contractSale}
+                isOpen={Boolean(contractSale)}
+                onClose={() => setContractSale(null)}
                 branding={branding}
                 dealershipName={dealershipName}
             />
