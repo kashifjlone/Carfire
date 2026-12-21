@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   Pencil,
@@ -11,13 +11,27 @@ import {
   ShieldAlert,
   Loader2,
   Car,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types/inventory";
 import { calculateDaysInYard, type StockAgeingItem } from "@/lib/reports/ageing";
+import { getVehicleEditDetailsAction } from "@/lib/inventory/actions";
+
+const R2_PUBLIC_BASE = (
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL ||
+  "https://pub-63a8a4aa02e140bd903f7f2775c72a3f.r2.dev"
+).replace(/\/+$/, "");
+
+function resolveMediaUrl(key: string): string {
+  return key.startsWith("http") ? key : `${R2_PUBLIC_BASE}/${key.replace(/^\/+/, "")}`;
+}
 
 interface VehicleDetailModalProps {
   vehicle: Vehicle | null;
+  dealershipId: string;
   ageingItem?: StockAgeingItem;
   canViewFinancials?: boolean;
   isDeleting?: boolean;
@@ -33,6 +47,7 @@ interface VehicleDetailModalProps {
  */
 export function VehicleDetailModal({
   vehicle,
+  dealershipId,
   ageingItem,
   canViewFinancials = true,
   isDeleting = false,
@@ -41,10 +56,53 @@ export function VehicleDetailModal({
   onDelete,
   onTogglePublication,
 }: VehicleDetailModalProps) {
+  const [photos, setPhotos] = useState<Array<{ id: string; key: string; previewUrl: string }>>([]);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
+
+  useEffect(() => {
+    if (!vehicle) {
+      setPhotos([]);
+      setActivePhotoIndex(0);
+      return;
+    }
+
+    let cancelled = false;
+    setActivePhotoIndex(0);
+    const fallback = vehicle.cover_image_key
+      ? [
+          {
+            id: "cover",
+            key: vehicle.cover_image_key,
+            previewUrl: resolveMediaUrl(vehicle.cover_image_key),
+          },
+        ]
+      : [];
+    setPhotos(fallback);
+    setLoadingPhotos(true);
+
+    getVehicleEditDetailsAction({ dealershipId, vehicleId: vehicle.id })
+      .then((res) => {
+        if (cancelled) return;
+        setLoadingPhotos(false);
+        if (res.success && res.data && res.data.media.length > 0) {
+          setPhotos(res.data.media);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingPhotos(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vehicle, dealershipId]);
+
   if (!vehicle) return null;
 
   const isPublished = vehicle.publication_status === "published";
   const daysInYard = calculateDaysInYard(vehicle.created_at);
+  const activePhoto = photos[activePhotoIndex] || photos[0] || null;
 
   return (
     <div
@@ -109,6 +167,98 @@ export function VehicleDetailModal({
 
         {/* Scrollable Body */}
         <div className="p-3.5 sm:p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Vehicle Gallery Photos */}
+          {activePhoto ? (
+            <div className="space-y-2">
+              <div className="relative rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 h-48 sm:h-60">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={activePhoto.previewUrl}
+                  alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} photo ${activePhotoIndex + 1}`}
+                  className="w-full h-full object-cover"
+                />
+
+                <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-bold backdrop-blur-sm">
+                  {activePhotoIndex + 1} / {photos.length}
+                </div>
+
+                {photos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActivePhotoIndex((prev) => (prev - 1 + photos.length) % photos.length)
+                      }
+                      aria-label="Previous photo"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center transition"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePhotoIndex((prev) => (prev + 1) % photos.length)}
+                      aria-label="Next photo"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center transition"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {photos.length > 1 && (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {photos.map((p, idx) => (
+                    <button
+                      key={p.id || p.key}
+                      type="button"
+                      onClick={() => setActivePhotoIndex(idx)}
+                      className={`relative aspect-[4/3] rounded-lg overflow-hidden border-2 transition ${
+                        idx === activePhotoIndex
+                          ? "border-blue-600 ring-2 ring-blue-500/30"
+                          : "border-transparent opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.previewUrl}
+                        alt={`Thumbnail ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">
+              <div className="flex items-center gap-2">
+                {loadingPhotos ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-500 shrink-0" />
+                ) : (
+                  <Camera className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+                <span>
+                  {loadingPhotos
+                    ? "Loading vehicle photos..."
+                    : "No vehicle photos uploaded yet."}
+                </span>
+              </div>
+              {!loadingPhotos && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEdit(vehicle);
+                  }}
+                  className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
+                >
+                  Upload via Edit →
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Top Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/60">

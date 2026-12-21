@@ -365,6 +365,7 @@ export function InventoryTable({
       {/* Vehicle Detail Modal */}
       <VehicleDetailModal
         vehicle={viewingVehicle}
+        dealershipId={dealershipId}
         ageingItem={viewingVehicle ? ageingMap[viewingVehicle.id] : undefined}
         canViewFinancials={canViewFinancials}
         isDeleting={Boolean(viewingVehicle && deletingId === viewingVehicle.id)}
