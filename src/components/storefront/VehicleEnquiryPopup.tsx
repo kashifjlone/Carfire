@@ -15,7 +15,7 @@ interface VehicleEnquiryPopupProps {
 }
 
 /**
- * Responsive enquiry popup triggered after 7 seconds on a vehicle listing page
+ * Responsive enquiry popup triggered after 20 seconds on a vehicle listing page
  * (e.g. after scanning a windscreen QR code or browsing the VDP).
  */
 export function VehicleEnquiryPopup({
@@ -24,7 +24,7 @@ export function VehicleEnquiryPopup({
   vehicleTitle,
   stockNumber,
   totalPriceCents,
-  delayMs = 7000,
+  delayMs = 20000,
 }: VehicleEnquiryPopupProps) {
   const [isOpen, setIsOpen] = useState(false);
 

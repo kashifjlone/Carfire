@@ -358,7 +358,7 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
         </div>
       </main>
 
-      {/* 7-Second Auto Enquiry Popup (Mobile & Desktop Responsive) */}
+      {/* 20-Second Auto Enquiry Popup (Mobile & Desktop Responsive) */}
       <VehicleEnquiryPopup
         dealershipId={dealershipId}
         vehicleId={vehicle.id}
