@@ -2,36 +2,32 @@ import { describe, expect, it } from "vitest";
 import { calculateIndicativeRepayment } from "@/lib/finance/repayment";
 import { TestDriveBookingSchema, VehicleOfferSchema } from "@/lib/validations/forms";
 
-describe("Indicative Repayment Calculator & VDP Conversion Schemas", () => {
-  it("calculates weekly, fortnightly, and monthly indicative repayments with interest", () => {
-    const weekly = calculateIndicativeRepayment({
+describe("Interest-Free Instalment Estimator & VDP Conversion Schemas", () => {
+  it("calculates weekly, fortnightly, and monthly instalments with strictly $0 interest", () => {
+    const monthly = calculateIndicativeRepayment({
       vehiclePriceCents: 3000000, // $30,000
-      depositCents: 300000, // $3,000 deposit -> $27,000 financed
-      annualInterestRatePct: 8.99,
-      termYears: 5,
-      balloonPct: 0,
-      frequency: "weekly",
-    });
-
-    expect(weekly.financedAmountCents).toBe(2700000);
-    expect(weekly.periodsCount).toBe(260);
-    expect(weekly.repaymentPerPeriodCents).toBeGreaterThan(12000);
-    expect(weekly.repaymentPerPeriodCents).toBeLessThan(14000);
-    expect(weekly.totalInterestCents).toBeGreaterThan(0);
-  });
-
-  it("handles 0% interest rate and balloon residual accurately", () => {
-    const res = calculateIndicativeRepayment({
-      vehiclePriceCents: 4000000, // $40,000
-      depositCents: 0,
-      annualInterestRatePct: 0,
-      termYears: 4,
-      balloonPct: 25, // $10,000 balloon
+      depositCents: 600000, // $6,000 deposit -> $24,000 remaining
+      termYears: 2, // 24 months
       frequency: "monthly",
     });
 
-    expect(res.balloonAmountCents).toBe(1000000);
-    expect(res.repaymentPerPeriodCents).toBe(Math.round(3000000 / 48));
+    expect(monthly.financedAmountCents).toBe(2400000);
+    expect(monthly.periodsCount).toBe(24);
+    expect(monthly.repaymentPerPeriodCents).toBe(100000); // $1,000 / month
+    expect(monthly.totalInterestCents).toBe(0);
+    expect(monthly.totalRepaymentsCents).toBe(2400000);
+  });
+
+  it("returns $0 instalments when deposit covers full vehicle price", () => {
+    const res = calculateIndicativeRepayment({
+      vehiclePriceCents: 4000000,
+      depositCents: 4000000,
+      termYears: 3,
+      frequency: "weekly",
+    });
+
+    expect(res.financedAmountCents).toBe(0);
+    expect(res.repaymentPerPeriodCents).toBe(0);
     expect(res.totalInterestCents).toBe(0);
   });
 
