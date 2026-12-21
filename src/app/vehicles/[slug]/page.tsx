@@ -10,7 +10,6 @@ import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
-import { RepaymentCalculator } from "@/components/storefront/RepaymentCalculator";
 import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
@@ -289,12 +288,6 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                 </ul>
               </div>
             )}
-
-            {/* Indicative Finance Repayment Calculator (ACL / Indicative Disclaimer Enforced) */}
-            <RepaymentCalculator
-              vehiclePriceCents={vehicle.price.total_drive_away_cents}
-              vehicleTitle={title}
-            />
           </div>
 
           {/* Sidebar Column: Price & Conversion CTAs */}
