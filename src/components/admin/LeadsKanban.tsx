@@ -19,6 +19,7 @@ import {
 import { createManualLeadAction, updateLeadStageAction } from "@/lib/crm/actions";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
+import { CreateDealModal } from "@/components/admin/CreateDealModal";
 
 export interface TradeInPhotoAttachment {
   slot: "front" | "rear" | "interior" | "odometer";
@@ -120,6 +121,7 @@ export function LeadsKanban({
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "name">("newest");
   const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
+  const [dealLead, setDealLead] = useState<LeadItem | null>(null);
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
@@ -730,6 +732,24 @@ export function LeadsKanban({
         onClose={() => setDetailLeadId(null)}
         onStageChange={(id, stage) => void handleStageChange(id, stage)}
         onOpenSms={(lead) => setSmsLead(lead)}
+        onCreateDeal={(lead) => setDealLead(lead)}
+      />
+
+      {/* Quote / Deposit / Tax Invoice Modal from CRM Lead */}
+      <CreateDealModal
+        isOpen={Boolean(dealLead)}
+        onClose={() => setDealLead(null)}
+        dealershipId={dealershipId}
+        prefillBuyer={
+          dealLead
+            ? {
+                leadId: dealLead.id,
+                name: dealLead.name,
+                email: dealLead.email,
+                phone: dealLead.phone,
+              }
+            : null
+        }
       />
 
       {/* Add Walk-In / Phone Lead Modal */}

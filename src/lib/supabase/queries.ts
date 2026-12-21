@@ -187,6 +187,51 @@ export async function fetchTenantAccountingSales(dealershipId: string): Promise<
   }
 
   try {
+    // 1. Prefer real settled deals from `public.deals`
+    const { data: dealRows, error: dealsError } = await admin
+      .from("deals")
+      .select("*")
+      .eq("dealership_id", dealershipId)
+      .eq("status", "settled")
+      .order("sale_date", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (!dealsError && dealRows && dealRows.length > 0) {
+      return dealRows.map((d: Record<string, unknown>) => ({
+        id: String(d.id),
+        invoiceNumber: String(d.deal_number),
+        saleDate: String(d.sale_date || d.created_at || new Date().toISOString()).slice(0, 10),
+        buyerName: String(d.buyer_name || "Retail Customer"),
+        buyerEmail: String(d.buyer_email || ""),
+        buyerPhone: String(d.buyer_phone || ""),
+        buyerAddress: String(d.buyer_address || "Australia"),
+        vehicleStockNumber: String(d.vehicle_stock_number || ""),
+        vin: String(d.vin || ""),
+        year: Number(d.year || new Date().getFullYear()),
+        make: String(d.make || ""),
+        model: String(d.model || ""),
+        purchasePriceCents: Number(d.purchase_cost_cents || 0),
+        salePriceCents: Number(d.total_price_cents || 0),
+        grossMarginCents: Number(d.gross_margin_cents || 0),
+        gstScheme:
+          d.gst_scheme === "full_taxable" ? ("full_taxable" as const) : ("margin_scheme" as const),
+        gstPayableCents: Number(d.gst_payable_cents || 0),
+        netDealerRevenueCents: Number(d.net_dealer_revenue_cents || 0),
+        tradeInAllowanceCents: Number(d.trade_in_allowance_cents || 0) || undefined,
+        depositAppliedCents: Number(d.deposit_applied_cents || 0) || undefined,
+        advertisedPriceCents: Number(d.advertised_price_cents || 0) || undefined,
+        discountCents: Number(d.discount_cents || 0) || undefined,
+        dealStatus: "settled" as const,
+        paymentMethod:
+          d.payment_method === "Finance Settlement" ||
+          d.payment_method === "Card / Cash Deposit"
+            ? d.payment_method
+            : ("EFT / Bank Transfer" as const),
+        branchName: String(d.branch_name || "Main Showroom"),
+      }));
+    }
+
+    // 2. Fallback to vehicles marked availability = 'sold'
     const { data: soldVehicles } = await admin
       .from("vehicles")
       .select("*")

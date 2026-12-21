@@ -116,7 +116,12 @@ export default async function AdminAccountingPage() {
       </div>
 
       {/* Ledger Table */}
-      <AccountingLedgerTable sales={sales} branding={branding} dealershipName={ctx.dealershipName} />
+      <AccountingLedgerTable
+        sales={sales}
+        dealershipId={ctx.dealershipId}
+        branding={branding}
+        dealershipName={ctx.dealershipName}
+      />
 
       {/* True Net Profit Summary Banner */}
       <div className="p-4 rounded-2xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-4 text-xs">

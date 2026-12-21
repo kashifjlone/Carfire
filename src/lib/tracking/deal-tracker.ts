@@ -33,7 +33,7 @@ export async function resolvePublicDealTracking(
       const { data: dealRow } = await admin
         .from("deals")
         .select(
-          "id, deal_number, status, total_price_cents, trade_in_allowance_cents, payment_method, created_at, dealership:dealerships(name), branch:branches(name), vehicle:vehicles(year, make, model, stock_number, vin)"
+          "id, deal_number, status, total_price_cents, trade_in_allowance_cents, deposit_applied_cents, payment_method, sale_date, created_at, vehicle_stock_number, vin, year, make, model, branch_name, dealership:dealerships(name), branch:branches(name), vehicle:vehicles(year, make, model, stock_number, vin)"
         )
         .eq("deal_number", token)
         .maybeSingle();
@@ -50,23 +50,35 @@ export async function resolvePublicDealTracking(
         } | null) || {};
         const total = Number(dealRow.total_price_cents) || 0;
         const tradeIn = Number(dealRow.trade_in_allowance_cents) || 0;
+        const deposit = Number(dealRow.deposit_applied_cents) || 0;
+        const snapTitle = `${dealRow.year || veh.year || ""} ${dealRow.make || veh.make || ""} ${dealRow.model || veh.model || ""}`.trim();
+        const statusText =
+          dealRow.status === "settled"
+            ? "Settled / Ready for Delivery"
+            : dealRow.status === "deposit_taken"
+            ? "Deposit Received — Vehicle Reserved"
+            : dealRow.status === "quote"
+            ? "Formal Quote Issued"
+            : String(dealRow.status || "Confirmed");
 
         return {
           trackingToken: token,
           invoiceNumber: String(dealRow.deal_number || token),
           dealershipName: dealer.name || "Licensed Motor Dealership",
-          branchName: branch.name || "Main Showroom",
-          vehicleTitle: `${veh.year || ""} ${veh.make || ""} ${veh.model || ""}`.trim() || "Vehicle",
-          stockNumber: veh.stock_number || "-",
-          vin: veh.vin || "-",
-          saleDate: dealRow.created_at
+          branchName: String(dealRow.branch_name || branch.name || "Main Showroom"),
+          vehicleTitle: snapTitle || "Vehicle",
+          stockNumber: String(dealRow.vehicle_stock_number || veh.stock_number || "-"),
+          vin: String(dealRow.vin || veh.vin || "-"),
+          saleDate: dealRow.sale_date
+            ? String(dealRow.sale_date)
+            : dealRow.created_at
             ? new Date(String(dealRow.created_at)).toLocaleDateString("en-AU")
             : "-",
           driveAwayTotalCents: total,
           tradeInAllowanceCents: tradeIn,
-          netPayableCents: Math.max(0, total - tradeIn),
+          netPayableCents: Math.max(0, total - tradeIn - deposit),
           paymentMethod: String(dealRow.payment_method || "EFT / Bank Transfer"),
-          statusLabel: String(dealRow.status || "Confirmed"),
+          statusLabel: statusText,
         };
       }
     } catch {

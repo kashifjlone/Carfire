@@ -16,6 +16,7 @@ import {
   History,
   PhoneCall,
   Loader2,
+  Receipt,
 } from "lucide-react";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 import {
@@ -35,6 +36,7 @@ interface LeadDetailModalProps {
   onClose: () => void;
   onStageChange: (leadId: string, stage: LeadItem["stage"]) => void;
   onOpenSms: (lead: LeadItem) => void;
+  onCreateDeal?: (lead: LeadItem) => void;
 }
 
 function getInitials(name: string): string {
@@ -64,6 +66,7 @@ export function LeadDetailModal({
   onClose,
   onStageChange,
   onOpenSms,
+  onCreateDeal,
 }: LeadDetailModalProps) {
   const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
@@ -397,7 +400,23 @@ export function LeadDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex justify-end shrink-0">
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          {onCreateDeal ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onCreateDeal(lead);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+            >
+              <Receipt className="w-3.5 h-3.5" />
+              <span>Create Quote / Tax Invoice</span>
+            </button>
+          ) : (
+            <div />
+          )}
+
           <button
             type="button"
             onClick={onClose}

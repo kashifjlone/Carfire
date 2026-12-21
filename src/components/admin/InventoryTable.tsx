@@ -9,6 +9,7 @@ import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import { VehicleDetailModal } from "@/components/admin/VehicleDetailModal";
+import { CreateDealModal } from "@/components/admin/CreateDealModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
@@ -30,6 +31,8 @@ export function InventoryTable({
   initialVehicles,
   dealershipId,
   branchId,
+  branding,
+  dealershipName,
   ageingMap = {},
   canViewFinancials = true,
 }: InventoryTableProps) {
@@ -39,6 +42,7 @@ export function InventoryTable({
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [viewingVehicleId, setViewingVehicleId] = useState<string | null>(null);
+  const [dealVehicle, setDealVehicle] = useState<Vehicle | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
@@ -372,7 +376,33 @@ export function InventoryTable({
         onClose={() => setViewingVehicleId(null)}
         onEdit={(v) => setEditingVehicle(v)}
         onDelete={(v) => handleDelete(v)}
+        onCreateDeal={(v) => setDealVehicle(v)}
         onTogglePublication={togglePublication}
+      />
+
+      {/* Quote / Deposit / Close Sale & Tax Invoice Modal */}
+      <CreateDealModal
+        isOpen={Boolean(dealVehicle)}
+        onClose={() => setDealVehicle(null)}
+        dealershipId={dealershipId}
+        dealershipName={dealershipName}
+        branding={branding}
+        preselectedVehicle={
+          dealVehicle
+            ? {
+                id: dealVehicle.id,
+                stockNumber: dealVehicle.stock_number,
+                vin: dealVehicle.vin,
+                year: dealVehicle.year,
+                make: dealVehicle.make,
+                model: dealVehicle.model,
+                variant: dealVehicle.variant,
+                totalPriceCents: dealVehicle.total_price_cents,
+                availability: dealVehicle.availability,
+                branchId: dealVehicle.branch_id,
+              }
+            : null
+        }
       />
 
       {/* PPSR Certificate Modal */}

@@ -14,6 +14,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Receipt,
 } from "lucide-react";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types/inventory";
@@ -38,6 +39,7 @@ interface VehicleDetailModalProps {
   onClose: () => void;
   onEdit: (vehicle: Vehicle) => void;
   onDelete: (vehicle: Vehicle) => void;
+  onCreateDeal?: (vehicle: Vehicle) => void;
   onTogglePublication: (vehicleId: string, currentStatus: string) => void;
 }
 
@@ -54,6 +56,7 @@ export function VehicleDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onCreateDeal,
   onTogglePublication,
 }: VehicleDetailModalProps) {
   const [photos, setPhotos] = useState<Array<{ id: string; key: string; previewUrl: string }>>([]);
@@ -425,6 +428,20 @@ export function VehicleDetailModal({
                 </>
               )}
             </button>
+
+            {onCreateDeal && vehicle.availability !== "sold" && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onCreateDeal(vehicle);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>Quote / Sell</span>
+              </button>
+            )}
 
             <button
               type="button"

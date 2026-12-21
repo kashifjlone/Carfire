@@ -28,7 +28,15 @@ export function TaxInvoiceModal({
   if (!isOpen || !sale) return null;
 
   const tradeInCents = sale.tradeInAllowanceCents || 0;
-  const netPayableCents = Math.max(0, sale.salePriceCents - tradeInCents);
+  const depositCents = sale.depositAppliedCents || 0;
+  const discountCents = sale.discountCents || 0;
+  const netPayableCents = Math.max(0, sale.salePriceCents - tradeInCents - depositCents);
+  const docHeading =
+    sale.dealStatus === "quote"
+      ? "FORMAL QUOTE"
+      : sale.dealStatus === "deposit_taken"
+      ? "DEPOSIT RECEIPT"
+      : "TAX INVOICE";
 
   const entityName =
     branding?.legalEntityName?.trim() ||
@@ -74,7 +82,7 @@ export function TaxInvoiceModal({
               Australian Motor Dealer Tax Invoice
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5">
-              TAX INVOICE
+              {docHeading}
             </h2>
             <div className="text-xs text-slate-500 mt-1">
               Invoice Number: <strong className="font-mono text-slate-900 dark:text-slate-100">{sale.invoiceNumber}</strong>
@@ -135,11 +143,27 @@ export function TaxInvoiceModal({
                 </td>
               </tr>
 
+              {discountCents > 0 && (
+                <tr className="bg-blue-50/40 dark:bg-blue-950/20 text-blue-800 dark:text-blue-300">
+                  <td className="py-2.5 px-4 font-semibold">Negotiated Dealership Discount (Included Above)</td>
+                  <td className="py-2.5 px-4">Agreed Off Advertised</td>
+                  <td className="py-2.5 px-4 text-right font-bold">-{formatAud(discountCents)}</td>
+                </tr>
+              )}
+
               {tradeInCents > 0 && (
                 <tr className="bg-emerald-50/40 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300">
                   <td className="py-3 px-4 font-semibold">Less: Trade-In Vehicle Allowance</td>
                   <td className="py-3 px-4">Acquisition Offset</td>
                   <td className="py-3 px-4 text-right font-bold">-{formatAud(tradeInCents)}</td>
+                </tr>
+              )}
+
+              {depositCents > 0 && (
+                <tr className="bg-amber-50/40 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300">
+                  <td className="py-3 px-4 font-semibold">Less: Holding Deposit Paid</td>
+                  <td className="py-3 px-4">Deposit Credit</td>
+                  <td className="py-3 px-4 text-right font-bold">-{formatAud(depositCents)}</td>
                 </tr>
               )}
             </tbody>
@@ -157,9 +181,9 @@ export function TaxInvoiceModal({
               <span>GST Included: {formatAud(sale.gstPayableCents)}</span>
             </div>
 
-            {tradeInCents > 0 && (
+            {(tradeInCents > 0 || depositCents > 0) && (
               <div className="flex justify-between font-black text-base text-blue-600 dark:text-blue-400 pt-2 border-t border-slate-200 dark:border-slate-700">
-                <span>Net Balance Paid:</span>
+                <span>{sale.dealStatus === "settled" ? "Net Balance Paid:" : "Net Balance Payable:"}</span>
                 <span>{formatAud(netPayableCents)}</span>
               </div>
             )}

@@ -1,24 +1,27 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, FileText, Search } from "lucide-react";
+import { Download, FileText, Search, Plus } from "lucide-react";
 import { formatAud } from "@/lib/utils";
 import { generateXeroInvoicesCsv, generateMyobInvoicesCsv } from "@/lib/accounting/calculator";
 import { TaxInvoiceModal } from "./TaxInvoiceModal";
+import { CreateDealModal } from "./CreateDealModal";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 
 interface AccountingLedgerTableProps {
     sales: VehicleSaleLedgerItem[];
+    dealershipId?: string;
     branding?: StorefrontBranding;
     dealershipName?: string;
 }
 
-export function AccountingLedgerTable({ sales, branding, dealershipName }: AccountingLedgerTableProps) {
+export function AccountingLedgerTable({ sales, dealershipId, branding, dealershipName }: AccountingLedgerTableProps) {
     const [search, setSearch] = useState("");
     const [schemeFilter, setSchemeFilter] = useState<string>("all");
     const [selectedSale, setSelectedSale] = useState<VehicleSaleLedgerItem | null>(null);
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+    const [isCreateDealOpen, setIsCreateDealOpen] = useState(false);
 
     const filteredSales = sales.filter((item) => {
         const matchesSearch =
@@ -83,6 +86,17 @@ export function AccountingLedgerTable({ sales, branding, dealershipName }: Accou
                         <option value="margin_scheme">Margin Scheme (s 75-10)</option>
                         <option value="full_taxable">Full Taxable (10% GST)</option>
                     </select>
+
+                    {dealershipId && (
+                        <button
+                            type="button"
+                            onClick={() => setIsCreateDealOpen(true)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5 shrink-0"
+                        >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>New Sale / Invoice</span>
+                        </button>
+                    )}
 
                     {/* Export to Xero */}
                     <button
@@ -200,6 +214,17 @@ export function AccountingLedgerTable({ sales, branding, dealershipName }: Accou
                 branding={branding}
                 dealershipName={dealershipName}
             />
+
+            {/* Create Deal / Tax Invoice Modal */}
+            {dealershipId && (
+                <CreateDealModal
+                    isOpen={isCreateDealOpen}
+                    onClose={() => setIsCreateDealOpen(false)}
+                    dealershipId={dealershipId}
+                    dealershipName={dealershipName}
+                    branding={branding}
+                />
+            )}
         </div>
     );
 }

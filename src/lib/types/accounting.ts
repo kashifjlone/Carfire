@@ -20,6 +20,10 @@ export interface VehicleSaleLedgerItem {
   gstPayableCents: number; // Margin / 11 (if margin scheme) or Sale / 11 (if full taxable)
   netDealerRevenueCents: number; // Sale Price - GST Payable
   tradeInAllowanceCents?: number;
+  depositAppliedCents?: number;
+  advertisedPriceCents?: number;
+  discountCents?: number;
+  dealStatus?: "quote" | "deposit_taken" | "settled" | "cancelled";
   paymentMethod: "EFT / Bank Transfer" | "Finance Settlement" | "Card / Cash Deposit";
   branchName: string;
 }
