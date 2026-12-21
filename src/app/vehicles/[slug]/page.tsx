@@ -9,7 +9,7 @@ import { resolvePublicDealershipIdByHost } from "@/lib/website/tenant-public";
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
-import { VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
+import { MakeOfferButton, VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
 import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
@@ -321,6 +321,14 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
 
               {/* Conversion Buttons */}
               <div className="space-y-3">
+                <MakeOfferButton
+                  dealershipId={dealershipId}
+                  vehicleId={vehicle.id}
+                  vehicleTitle={title}
+                  stockNumber={vehicle.stock_number}
+                  totalPriceCents={vehicle.price.total_drive_away_cents}
+                />
+
                 <WhatsAppButton
                   whatsappNumber={config.whatsapp_number}
                   vehicleTitle={title}
