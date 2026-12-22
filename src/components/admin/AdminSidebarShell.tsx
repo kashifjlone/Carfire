@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Car,
+  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -13,13 +14,27 @@ import {
   X,
 } from "lucide-react";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
+import { signOutDealerAction } from "@/lib/auth/actions";
+import type { StaffRole } from "@/lib/types/team";
 
 const STORAGE_KEY = "carfire_admin_sidebar_collapsed";
+
+const ROLE_LABELS: Record<StaffRole, string> = {
+  owner: "Dealership Owner",
+  admin: "Admin / GM",
+  manager: "Branch Manager",
+  sales: "Sales Rep",
+  viewer: "Auditor / Viewer",
+};
 
 interface AdminSidebarShellProps {
   dealershipName: string;
   newLeadsCount: number;
   showSuperAdminLink: boolean;
+  userName?: string;
+  userEmail?: string;
+  userRole?: StaffRole;
+  isSupportView?: boolean;
 }
 
 /**
@@ -31,7 +46,14 @@ export function AdminSidebarShell({
   dealershipName,
   newLeadsCount,
   showSuperAdminLink,
+  userName,
+  userEmail,
+  userRole = "owner",
+  isSupportView = false,
 }: AdminSidebarShellProps) {
+  const roleLabel = isSupportView
+    ? "Super Admin (Read-Only)"
+    : ROLE_LABELS[userRole] || "Staff Member";
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -112,22 +134,31 @@ export function AdminSidebarShell({
 
       <div
         className={`flex items-center gap-2 ${collapsedDesktop ? "md:justify-center" : ""}`}
-        title="Role: Dealership Owner"
+        title={`${userName || userEmail || "Signed In"} • ${roleLabel}`}
       >
         <Shield className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-        <span className={collapsedDesktop ? "md:hidden" : ""}>Role: Dealership Owner</span>
+        <div className={`min-w-0 ${collapsedDesktop ? "md:hidden" : ""}`}>
+          <div className="text-[11px] font-bold text-slate-200 truncate">
+            {userName || userEmail || "Signed In"}
+          </div>
+          <div className="text-[10px] text-blue-300 font-semibold truncate">
+            {roleLabel}
+          </div>
+        </div>
       </div>
 
-      <div
-        className={`flex items-center justify-between text-[11px] text-slate-500 ${
-          collapsedDesktop ? "md:hidden" : ""
-        }`}
-      >
-        <span>Australian B2B SaaS • v2.3</span>
-        <Link href="/login" className="text-blue-400 hover:underline font-semibold">
-          Account
-        </Link>
-      </div>
+      <form action={signOutDealerAction}>
+        <button
+          type="submit"
+          title="Sign Out"
+          className={`w-full flex items-center ${
+            collapsedDesktop ? "md:justify-center md:px-2" : "justify-center gap-2 px-3"
+          } gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 hover:text-rose-300 border border-slate-700/80 hover:border-rose-500/40 text-slate-300 font-bold text-[11px] transition`}
+        >
+          <LogOut className="w-3.5 h-3.5 shrink-0" />
+          <span className={collapsedDesktop ? "md:hidden" : ""}>Sign Out</span>
+        </button>
+      </form>
     </div>
   );
 

@@ -5,6 +5,8 @@ import type { StaffRole } from "@/lib/types/team";
 
 export interface AuthenticatedTenantContext {
   userId: string;
+  userEmail?: string;
+  userName?: string;
   dealershipId: string;
   branchId: string;
   dealershipName: string;
@@ -16,6 +18,8 @@ export interface AuthenticatedTenantContext {
 
 const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
   userId: "demo-owner",
+  userEmail: "demo@southernauto.com.au",
+  userName: "Demo Owner",
   dealershipId: "11111111-1111-1111-1111-111111111111",
   branchId: "22222222-2222-2222-2222-222222222222",
   dealershipName: "Southern Auto Group",
@@ -27,7 +31,7 @@ const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
 /**
  * Derives the active dealership & branch context from the verified Supabase Auth session.
  * Never trusts client-supplied dealership_id or role claims (AGENTS.md Rule 2).
- * Falls back to the seeded demo tenant when no real user session is present.
+ * Auto-activates "invited" staff memberships on their first verified login.
  */
 export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTenantContext> {
   const supportView = await getActiveSupportView();
@@ -53,6 +57,8 @@ export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTena
 
     return {
       userId: "super-admin-support-view",
+      userEmail: "support-view@carfire.com.au",
+      userName: "Super Admin (Read-Only)",
       dealershipId: supportView.dealershipId,
       branchId,
       dealershipName,
@@ -83,16 +89,38 @@ export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTena
       return DEMO_TENANT_CONTEXT;
     }
 
-    const { data: membership } = await admin
+    // Look for active OR newly-invited membership for this verified user
+    const { data: memberships } = await admin
       .from("memberships")
-      .select("dealership_id, role")
+      .select("dealership_id, role, status")
       .eq("user_id", user.id)
-      .eq("status", "active")
-      .limit(1)
-      .maybeSingle();
+      .in("status", ["active", "invited"])
+      .limit(5);
+
+    const membership =
+      memberships?.find((m) => m.status === "active") || memberships?.[0] || null;
 
     if (!membership?.dealership_id) {
-      return DEMO_TENANT_CONTEXT;
+      return {
+        ...DEMO_TENANT_CONTEXT,
+        userId: user.id,
+        userEmail: user.email || undefined,
+        userName:
+          (user.user_metadata?.full_name as string | undefined) ||
+          user.email?.split("@")[0] ||
+          "User",
+        isAuthenticated: false,
+        source: "supabase",
+      };
+    }
+
+    // Auto-activate invited staff member on first verified sign-in
+    if (membership.status === "invited") {
+      await admin
+        .from("memberships")
+        .update({ status: "active" })
+        .eq("user_id", user.id)
+        .eq("dealership_id", membership.dealership_id);
     }
 
     const [{ data: dealership }, { data: branch }] = await Promise.all([
@@ -110,8 +138,15 @@ export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTena
         .maybeSingle(),
     ]);
 
+    const displayName =
+      (user.user_metadata?.full_name as string | undefined)?.trim() ||
+      user.email?.split("@")[0] ||
+      "Staff Member";
+
     return {
       userId: user.id,
+      userEmail: user.email || undefined,
+      userName: displayName,
       dealershipId: membership.dealership_id,
       branchId: branch?.id || DEMO_TENANT_CONTEXT.branchId,
       dealershipName: dealership?.name || "Dealership Workspace",

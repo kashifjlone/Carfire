@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
   getGlobalStaffMembers,
@@ -22,6 +23,13 @@ const InviteStaffSchema = z.object({
   role: z.enum(["owner", "admin", "manager", "sales", "viewer"]),
   allBranches: z.boolean().default(true),
   branchIds: z.array(z.string()).optional(),
+  temporaryPassword: z
+    .string()
+    .trim()
+    .refine((val) => val.length === 0 || val.length >= 8, {
+      message: "Initial password must be at least 8 characters",
+    })
+    .optional(),
 });
 
 export type InviteStaffInput = z.infer<typeof InviteStaffSchema>;
@@ -57,25 +65,73 @@ export async function inviteStaffMemberAction(rawInput: unknown): Promise<TeamAc
   }
 
   const normalizedEmail = data.email.toLowerCase().trim();
+  const initialPassword = data.temporaryPassword?.trim() || "";
+  const hasDirectPassword = initialPassword.length >= 8;
   const admin = createServiceRoleClient();
 
   if (admin && process.env.NODE_ENV !== "test") {
     try {
       let userId: string | null = null;
-      const { data: inviteRes, error: inviteErr } = await admin.auth.admin.inviteUserByEmail(normalizedEmail, {
-        data: { full_name: data.name, phone: data.phone },
-      });
 
-      if (inviteRes?.user?.id) {
-        userId = inviteRes.user.id;
-      } else if (inviteErr) {
-        // Check if user already exists in Auth
-        const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-        const existingUser = listRes?.users?.find((u) => u.email?.toLowerCase() === normalizedEmail);
-        if (existingUser?.id) {
-          userId = existingUser.id;
-        } else {
-          return { success: false, error: inviteErr.message };
+      if (hasDirectPassword) {
+        // Instant-login staff creation with confirmed email & direct initial password
+        const { data: createdRes, error: createErr } = await admin.auth.admin.createUser({
+          email: normalizedEmail,
+          password: initialPassword,
+          email_confirm: true,
+          user_metadata: { full_name: data.name, phone: data.phone },
+        });
+
+        if (createdRes?.user?.id) {
+          userId = createdRes.user.id;
+        } else if (createErr) {
+          const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+          const existingUser = listRes?.users?.find(
+            (u) => u.email?.toLowerCase() === normalizedEmail
+          );
+          if (existingUser?.id) {
+            userId = existingUser.id;
+            await admin.auth.admin.updateUserById(existingUser.id, {
+              password: initialPassword,
+              email_confirm: true,
+              user_metadata: { full_name: data.name, phone: data.phone },
+            });
+          } else {
+            return { success: false, error: createErr.message };
+          }
+        }
+      } else {
+        // Email invite flow pointing to /auth/set-password
+        let redirectTo: string | undefined;
+        try {
+          const headerStore = await headers();
+          const host = headerStore.get("x-forwarded-host") || headerStore.get("host");
+          const proto = headerStore.get("x-forwarded-proto") || "https";
+          if (host) redirectTo = `${proto}://${host}/auth/set-password`;
+        } catch {
+          // Ignore outside request context
+        }
+
+        const { data: inviteRes, error: inviteErr } = await admin.auth.admin.inviteUserByEmail(
+          normalizedEmail,
+          {
+            data: { full_name: data.name, phone: data.phone },
+            ...(redirectTo ? { redirectTo } : {}),
+          }
+        );
+
+        if (inviteRes?.user?.id) {
+          userId = inviteRes.user.id;
+        } else if (inviteErr) {
+          const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+          const existingUser = listRes?.users?.find(
+            (u) => u.email?.toLowerCase() === normalizedEmail
+          );
+          if (existingUser?.id) {
+            userId = existingUser.id;
+          } else {
+            return { success: false, error: inviteErr.message };
+          }
         }
       }
 
@@ -97,11 +153,12 @@ export async function inviteStaffMemberAction(rawInput: unknown): Promise<TeamAc
         };
       }
 
+      const membershipStatus: StaffStatus = hasDirectPassword ? "active" : "invited";
       const { error: memberErr } = await admin.from("memberships").insert({
         user_id: userId,
         dealership_id: data.dealershipId,
         role: data.role,
-        status: "invited",
+        status: membershipStatus,
         all_branches: data.allBranches,
       });
 
@@ -126,18 +183,20 @@ export async function inviteStaffMemberAction(rawInput: unknown): Promise<TeamAc
         email: normalizedEmail,
         phone: data.phone,
         role: data.role as StaffRole,
-        status: "invited",
+        status: membershipStatus,
         allBranches: data.allBranches,
         branches: [],
         joinedAt: new Date().toISOString().split("T")[0],
-        lastActive: "Invitation Pending",
+        lastActive: hasDirectPassword ? "Ready to Sign In" : "Invitation Pending",
         dealershipId: data.dealershipId,
       };
 
       revalidateTeam();
       return {
         success: true,
-        message: `Invitation successfully sent to ${data.name} (${normalizedEmail}).`,
+        message: hasDirectPassword
+          ? `Account created for ${data.name} (${normalizedEmail}). They can sign in immediately at /login.`
+          : `Invitation successfully sent to ${data.name} (${normalizedEmail}).`,
         member: newMember,
       };
     } catch (err: unknown) {

@@ -8,7 +8,6 @@ export function middleware(request: NextRequest) {
   const wildcardSubdomain = extractWildcardSubdomain(host);
 
   // Detect and enforce canonical apex vs www redirect if requested
-  // In production, www.dealer.com.au permanent redirects (308) to dealer.com.au (or vice-versa)
   if (normalisedHost.startsWith("www.") && !normalisedHost.includes("localhost")) {
     const canonicalHost = normalisedHost.replace(/^www\./, "");
     const url = request.nextUrl.clone();
@@ -17,20 +16,32 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, { status: 308 });
   }
 
-  // Optional production admin auth gate (enabled via ENFORCE_ADMIN_AUTH=true)
-  if (
-    process.env.ENFORCE_ADMIN_AUTH === "true" &&
-    request.nextUrl.pathname.startsWith("/admin")
-  ) {
-    const hasDemoCookie = request.cookies.get("carfire_demo_session")?.value === "1";
+  // Enforce login gate on /admin and /super-admin whenever real Supabase Auth is configured
+  // (or ENFORCE_ADMIN_AUTH=true), unless explicitly bypassed with ALLOW_OPEN_DEMO_ADMIN=true.
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const isRealSupabase = Boolean(supabaseUrl && !supabaseUrl.includes("mock-project"));
+  const enforceAuth =
+    (isRealSupabase || process.env.ENFORCE_ADMIN_AUTH === "true") &&
+    process.env.ALLOW_OPEN_DEMO_ADMIN !== "true";
+
+  const pathname = request.nextUrl.pathname;
+  const isProtectedPath =
+    pathname.startsWith("/admin") || pathname.startsWith("/super-admin");
+
+  if (enforceAuth && isProtectedPath) {
+    const allowDemoCookie = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true" || !isRealSupabase;
+    const hasDemoCookie =
+      allowDemoCookie && request.cookies.get("carfire_demo_session")?.value === "1";
+
+    // Supabase SSR may store either a single cookie `sb-<ref>-auth-token` or chunked `.0`/`.1` cookies
     const hasSupabaseCookie = request.cookies
       .getAll()
-      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+      .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
 
     if (!hasDemoCookie && !hasSupabaseCookie) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
-      loginUrl.searchParams.set("next", request.nextUrl.pathname);
+      loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
     }
   }

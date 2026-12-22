@@ -24,7 +24,9 @@ import {
   SlidersHorizontal,
   Receipt,
   X,
+  LogOut,
 } from "lucide-react";
+import { signOutDealerAction } from "@/lib/auth/actions";
 import { formatAud } from "@/lib/utils";
 import {
   createDealershipBySuperAdminAction,
@@ -443,7 +445,7 @@ export function SuperAdminDashboard({
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start">
+          <div className="flex flex-wrap items-center gap-2.5 self-start">
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
@@ -453,12 +455,21 @@ export function SuperAdminDashboard({
               <span>Create Dealership</span>
             </button>
             <Link
-              href="/admin/inventory"
+              href="/admin"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold transition"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Dealer Admin</span>
+              <span>Dealer Admin</span>
             </Link>
+            <form action={signOutDealerAction}>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-700 text-slate-200 hover:text-rose-200 text-xs font-bold transition"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </form>
           </div>
         </div>
 

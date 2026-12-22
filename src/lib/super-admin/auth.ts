@@ -21,7 +21,10 @@ export function isPlatformAdminEmail(email?: string | null, allowlistRaw?: strin
   return list.includes(email.trim().toLowerCase());
 }
 
-export function parseSupportViewCookie(raw?: string | null, nowMs = Date.now()): SupportViewPayload | null {
+export function parseSupportViewCookie(
+  raw?: string | null,
+  nowMs = Date.now()
+): SupportViewPayload | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<SupportViewPayload>;
@@ -52,6 +55,11 @@ export async function getActiveSupportView(): Promise<SupportViewPayload | null>
   }
 }
 
+/**
+ * Verifies Platform Super-Admin privileges.
+ * When real Supabase Auth is configured, ALWAYS requires an authenticated session
+ * whose email appears in PLATFORM_ADMIN_EMAILS.
+ */
 export async function requirePlatformAdmin(): Promise<{
   authorized: boolean;
   email: string;
@@ -60,10 +68,16 @@ export async function requirePlatformAdmin(): Promise<{
 }> {
   const enforceAuth = process.env.ENFORCE_ADMIN_AUTH === "true";
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const isRealSupabase = Boolean(url && !url.includes("mock-project"));
 
-  if (!url || url.includes("mock-project")) {
+  if (!isRealSupabase) {
     if (enforceAuth) {
-      return { authorized: false, email: "", userId: null, error: "Supabase Auth is not configured." };
+      return {
+        authorized: false,
+        email: "",
+        userId: null,
+        error: "Supabase Auth is not configured.",
+      };
     }
     return { authorized: true, email: "platform-owner@carfire.com.au", userId: null };
   }
@@ -75,29 +89,41 @@ export async function requirePlatformAdmin(): Promise<{
     } = await supabase.auth.getUser();
 
     if (!user) {
-      if (!enforceAuth) {
-        return { authorized: true, email: "platform-owner@carfire.com.au", userId: null };
-      }
-      return { authorized: false, email: "", userId: null, error: "Authentication required." };
+      return {
+        authorized: false,
+        email: "",
+        userId: null,
+        error: "Please sign in with your Platform Super-Admin account.",
+      };
     }
 
     const allowlist = process.env.PLATFORM_ADMIN_EMAILS || "";
-    if (enforceAuth || allowlist.trim().length > 0) {
-      if (!isPlatformAdminEmail(user.email, allowlist)) {
-        return {
-          authorized: false,
-          email: user.email || "",
-          userId: user.id,
-          error: "Forbidden: Platform Super-Admin privileges required.",
-        };
-      }
+    if (!allowlist.trim()) {
+      return {
+        authorized: false,
+        email: user.email || "",
+        userId: user.id,
+        error:
+          "PLATFORM_ADMIN_EMAILS is not configured in server environment variables. Add your super-admin email to Vercel/env to unlock the Super-Admin Console.",
+      };
+    }
+
+    if (!isPlatformAdminEmail(user.email, allowlist)) {
+      return {
+        authorized: false,
+        email: user.email || "",
+        userId: user.id,
+        error: "Forbidden: Platform Super-Admin privileges required.",
+      };
     }
 
     return { authorized: true, email: user.email || "", userId: user.id };
   } catch {
-    if (!enforceAuth) {
-      return { authorized: true, email: "platform-owner@carfire.com.au", userId: null };
-    }
-    return { authorized: false, email: "", userId: null, error: "Failed to verify platform admin session." };
+    return {
+      authorized: false,
+      email: "",
+      userId: null,
+      error: "Failed to verify platform admin session.",
+    };
   }
 }

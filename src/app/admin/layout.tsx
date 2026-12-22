@@ -1,4 +1,6 @@
 import React from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { exitReadOnlySupportViewAction } from "@/lib/super-admin/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -22,11 +24,36 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const ctx = await getAuthenticatedTenantContext();
+  const [ctx, platformAuth] = await Promise.all([
+    getAuthenticatedTenantContext(),
+    requirePlatformAdmin(),
+  ]);
+
+  // Server-side defense-in-depth auth guard for /admin/*
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const isRealSupabase = Boolean(supabaseUrl && !supabaseUrl.includes("mock-project"));
+  const enforceAuth =
+    (isRealSupabase || process.env.ENFORCE_ADMIN_AUTH === "true") &&
+    process.env.ALLOW_OPEN_DEMO_ADMIN !== "true";
+
+  if (enforceAuth && !ctx.isAuthenticated) {
+    const cookieStore = await cookies();
+    const allowDemo = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true" || !isRealSupabase;
+    const hasDemoCookie =
+      allowDemo && cookieStore.get("carfire_demo_session")?.value === "1";
+
+    if (!hasDemoCookie) {
+      if (platformAuth.authorized) {
+        redirect("/super-admin");
+      }
+      redirect("/login");
+    }
+  }
+
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
-  const [activeAnnouncement, maintenanceState, branchScope, platformAuth] = await Promise.all([
+  const [activeAnnouncement, maintenanceState, branchScope] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
     getEffectiveBranchScope({
@@ -34,7 +61,6 @@ export default async function AdminLayout({
       dealershipId: ctx.dealershipId,
       role: ctx.role,
     }),
-    requirePlatformAdmin(),
   ]);
 
   const admin = createServiceRoleClient();
@@ -78,6 +104,10 @@ export default async function AdminLayout({
         dealershipName={ctx.dealershipName}
         newLeadsCount={newLeadsCount}
         showSuperAdminLink={platformAuth.authorized}
+        userName={ctx.userName}
+        userEmail={ctx.userEmail}
+        userRole={ctx.role}
+        isSupportView={ctx.isSupportView}
       />
 
       {/* Main Content Viewport */}
