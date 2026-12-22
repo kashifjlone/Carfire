@@ -20,8 +20,15 @@ export default async function AdminLeadsPage() {
     role: ctx.role,
   });
 
+  const selectedBranchId =
+    branchScope.effectiveBranchId &&
+    branchScope.effectiveBranchId !== "all" &&
+    branchScope.effectiveBranchId !== "none"
+      ? branchScope.effectiveBranchId
+      : null;
+
   const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes] = await Promise.all([
-    fetchTenantLeads(ctx.dealershipId, branchScope.effectiveBranchId),
+    fetchTenantLeads(ctx.dealershipId, selectedBranchId),
     fetchTenantVehicles(ctx.dealershipId),
     fetchTenantTeamMembers(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
@@ -33,7 +40,7 @@ export default async function AdminLeadsPage() {
       (v) =>
         !v.deleted_at &&
         v.availability !== "sold" &&
-        (!branchScope.effectiveBranchId || !v.branch_id || v.branch_id === branchScope.effectiveBranchId)
+        (!selectedBranchId || !v.branch_id || v.branch_id === selectedBranchId)
     )
     .map((v) => ({
       id: v.id,

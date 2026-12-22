@@ -138,7 +138,10 @@ export async function fetchTenantLeads(
       };
     });
 
-    const scopedLeads = branchId
+    const hasSpecificBranch = Boolean(
+      branchId && branchId !== "all" && branchId !== "none"
+    );
+    const scopedLeads = hasSpecificBranch
       ? dbLeads.filter((l) => !l.vehicleBranchId || l.vehicleBranchId === branchId)
       : dbLeads;
 
