@@ -19,6 +19,8 @@ import {
   CalendarCheck,
   Trophy,
   TrendingUp,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import {
   createManualLeadAction,
@@ -153,6 +155,11 @@ export function LeadsKanban({
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
   const [dealLead, setDealLead] = useState<LeadItem | null>(null);
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
+  const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>({});
+
+  const toggleStageSection = (stageKey: string) => {
+    setCollapsedStages((prev) => ({ ...prev, [stageKey]: !prev[stageKey] }));
+  };
 
   // Manual Walk-In / Phone Lead modal
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -491,210 +498,249 @@ export function LeadsKanban({
           </p>
         </div>
       ) : viewMode === "list" ? (
-        /* ================= CLEAN LIST VIEW ================= */
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-          {/* Mobile Cards (< md) */}
-          <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            {filteredLeads.map((lead) => {
-              const stageMeta = STAGES.find((s) => s.key === lead.stage);
-              return (
-                <div key={lead.id} className="p-3.5 space-y-2 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
-                        {getInitials(lead.name)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {lead.name}
-                        </div>
-                        <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                          <Clock className="w-3 h-3" />
-                          <span>{formatRelativeTime(lead.createdAt)}</span>
-                          <span>•</span>
-                          <span>{lead.source}</span>
-                        </div>
-                      </div>
-                    </div>
-                    {stageMeta && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${stageMeta.badgeClass}`}
-                      >
-                        {stageMeta.label}
-                      </span>
+        /* ================= GROUPED BY STAGE SECTIONS ================= */
+        <div className="space-y-4">
+          {STAGES.map((stageMeta) => {
+            const stageLeads = filteredLeads.filter((l) => l.stage === stageMeta.key);
+            if (stageLeads.length === 0) return null;
+            const isCollapsed = Boolean(collapsedStages[stageMeta.key]);
+
+            return (
+              <section
+                key={stageMeta.key}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm"
+              >
+                <div className={`h-1 w-full ${stageMeta.topBar}`} />
+
+                {/* Stage Section Header */}
+                <button
+                  type="button"
+                  onClick={() => toggleStageSection(stageMeta.key)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 transition text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {isCollapsed ? (
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
                     )}
+                    <span className={`w-2.5 h-2.5 rounded-full ${stageMeta.topBar}`} />
+                    <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                      {stageMeta.label}
+                    </h2>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${stageMeta.badgeClass}`}
+                    >
+                      {stageLeads.length}
+                    </span>
                   </div>
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    {isCollapsed ? "Click to expand" : "Click to collapse"}
+                  </span>
+                </button>
 
-                  {lead.vehicleTitle && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                      <Car className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{lead.vehicleTitle}</span>
-                    </div>
-                  )}
-
-                  {lead.message && (
-                    <p className="text-[11px] text-slate-500 line-clamp-2">{lead.message}</p>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <a
-                      href={`tel:${lead.phone}`}
-                      className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                      <span>{lead.phone}</span>
-                    </a>
-                    <span className="truncate">{lead.email}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                    <select
-                      aria-label={`Stage for ${lead.name}`}
-                      value={lead.stage}
-                      onChange={(e) =>
-                        handleStageChange(lead.id, e.target.value as LeadItem["stage"])
-                      }
-                      className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                    >
-                      {STAGES.map((s) => (
-                        <option key={s.key} value={s.key}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={() => setDetailLeadId(lead.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Desktop Table (>= md) */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Buyer</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Vehicle &amp; Message</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Contact</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Source</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">Stage</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredLeads.map((lead) => {
-                  const assigneeName = lead.assignedUserId
-                    ? staffNameById.get(lead.assignedUserId)
-                    : undefined;
-                  return (
-                    <tr
-                      key={lead.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
-                    >
-                      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
-                            {getInitials(lead.name)}
+                {!isCollapsed && (
+                  <>
+                    {/* Mobile Cards (< md) */}
+                    <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                      {stageLeads.map((lead) => (
+                        <div key={lead.id} className="p-3.5 space-y-2 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
+                                {getInitials(lead.name)}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  {lead.name}
+                                </div>
+                                <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                  <Clock className="w-3 h-3" />
+                                  <span>{formatRelativeTime(lead.createdAt)}</span>
+                                  <span>•</span>
+                                  <span>{lead.source}</span>
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                          <div>
+
+                          {lead.vehicleTitle && (
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                              <Car className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{lead.vehicleTitle}</span>
+                            </div>
+                          )}
+
+                          {lead.message && (
+                            <p className="text-[11px] text-slate-500 line-clamp-2">{lead.message}</p>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <a
+                              href={`tel:${lead.phone}`}
+                              className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300"
+                            >
+                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{lead.phone}</span>
+                            </a>
+                            <span className="truncate">{lead.email}</span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                            <select
+                              aria-label={`Stage for ${lead.name}`}
+                              value={lead.stage}
+                              onChange={(e) =>
+                                handleStageChange(lead.id, e.target.value as LeadItem["stage"])
+                              }
+                              className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                            >
+                              {STAGES.map((s) => (
+                                <option key={s.key} value={s.key}>
+                                  Move to: {s.label}
+                                </option>
+                              ))}
+                            </select>
+
                             <button
                               type="button"
                               onClick={() => setDetailLeadId(lead.id)}
-                              className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 text-left"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
                             >
-                              {lead.name}
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
                             </button>
-                            <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                              <span>{formatRelativeTime(lead.createdAt)}</span>
-                              {assigneeName && (
-                                <>
-                                  <span>•</span>
-                                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                                    {assigneeName}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Compact Table (>= md) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50/50 dark:bg-slate-800/30 text-slate-400 text-[10px] uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
+                          <tr>
+                            <th className="py-2 px-3 whitespace-nowrap">Buyer</th>
+                            <th className="py-2 px-3 whitespace-nowrap">Vehicle &amp; Message</th>
+                            <th className="py-2 px-3 whitespace-nowrap">Contact</th>
+                            <th className="py-2 px-3 whitespace-nowrap">Source</th>
+                            <th className="py-2 px-3 whitespace-nowrap">Move Stage</th>
+                            <th className="py-2 px-3 text-right whitespace-nowrap">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {stageLeads.map((lead) => {
+                            const assigneeName = lead.assignedUserId
+                              ? staffNameById.get(lead.assignedUserId)
+                              : undefined;
+                            return (
+                              <tr
+                                key={lead.id}
+                                className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
+                              >
+                                <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
+                                      {getInitials(lead.name)}
+                                    </div>
+                                    <div>
+                                      <button
+                                        type="button"
+                                        onClick={() => setDetailLeadId(lead.id)}
+                                        className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 text-left"
+                                      >
+                                        {lead.name}
+                                      </button>
+                                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                        <span>{formatRelativeTime(lead.createdAt)}</span>
+                                        {assigneeName && (
+                                          <>
+                                            <span>•</span>
+                                            <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                                              {assigneeName}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+
+                                <td className="py-2.5 px-3 align-middle max-w-[270px]">
+                                  {lead.vehicleTitle ? (
+                                    <div className="flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 truncate">
+                                      <Car className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="truncate">{lead.vehicleTitle}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-400 font-medium">General Enquiry</span>
+                                  )}
+                                  {lead.message && (
+                                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                      {lead.message}
+                                    </div>
+                                  )}
+                                </td>
+
+                                <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                  <a
+                                    href={`tel:${lead.phone}`}
+                                    className="font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-600 block"
+                                  >
+                                    {lead.phone}
+                                  </a>
+                                  <div className="text-[11px] text-slate-400 truncate max-w-[170px]">
+                                    {lead.email || "—"}
+                                  </div>
+                                </td>
+
+                                <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                    {lead.source}
                                   </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
+                                </td>
 
-                      <td className="py-2.5 px-3 align-middle max-w-[270px]">
-                        {lead.vehicleTitle ? (
-                          <div className="flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 truncate">
-                            <Car className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{lead.vehicleTitle}</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 font-medium">General Enquiry</span>
-                        )}
-                        {lead.message && (
-                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                            {lead.message}
-                          </div>
-                        )}
-                      </td>
+                                <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                  <select
+                                    aria-label={`Stage for ${lead.name}`}
+                                    value={lead.stage}
+                                    onChange={(e) =>
+                                      handleStageChange(
+                                        lead.id,
+                                        e.target.value as LeadItem["stage"]
+                                      )
+                                    }
+                                    className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                                  >
+                                    {STAGES.map((s) => (
+                                      <option key={s.key} value={s.key}>
+                                        {s.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
 
-                      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                        <a
-                          href={`tel:${lead.phone}`}
-                          className="font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-600 block"
-                        >
-                          {lead.phone}
-                        </a>
-                        <div className="text-[11px] text-slate-400 truncate max-w-[170px]">
-                          {lead.email || "—"}
-                        </div>
-                      </td>
-
-                      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          {lead.source}
-                        </span>
-                      </td>
-
-                      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                        <select
-                          aria-label={`Stage for ${lead.name}`}
-                          value={lead.stage}
-                          onChange={(e) =>
-                            handleStageChange(lead.id, e.target.value as LeadItem["stage"])
-                          }
-                          className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                        >
-                          {STAGES.map((s) => (
-                            <option key={s.key} value={s.key}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-
-                      <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setDetailLeadId(lead.id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
-                        >
-                          <Eye className="w-3 h-3 text-blue-500" />
-                          <span>View</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                                <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailLeadId(lead.id)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
+                                  >
+                                    <Eye className="w-3 h-3 text-blue-500" />
+                                    <span>View</span>
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : (
         /* ================= PIPELINE BOARD VIEW ================= */
