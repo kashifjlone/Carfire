@@ -58,35 +58,82 @@ export async function fetchTenantLeads(dealershipId: string): Promise<{
   try {
     const { data, error } = await admin
       .from("leads")
-      .select("id, stage, created_at, customer:customers(name, email, phone), vehicle:vehicles(year, make, model)")
+      .select(
+        "id, stage, vehicle_id, assigned_user_id, created_at, customer:customers(name, email, phone), vehicle:vehicles(id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
+      )
       .eq("dealership_id", dealershipId)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
-    if (error || !data || data.length === 0) {
+    if (error || !data) {
       return { leads: inMemoryLeads, source: "demo" };
+    }
+
+    if (data.length === 0) {
+      return { leads: [], source: "supabase" };
     }
 
     const dbLeads: LeadItem[] = data.map((row: Record<string, unknown>) => {
       const cust = (row.customer as { name?: string; email?: string; phone?: string } | null) || {};
-      const veh = (row.vehicle as { year?: number; make?: string; model?: string } | null) || {};
-      const vehTitle = veh.year ? `${veh.year} ${veh.make || ""} ${veh.model || ""}`.trim() : undefined;
+      const veh = (row.vehicle as {
+        id?: string;
+        stock_number?: string;
+        year?: number;
+        make?: string;
+        model?: string;
+        total_price_cents?: number;
+      } | null) || {};
+      const acts = Array.isArray(row.activities)
+        ? (row.activities as Array<{ activity_type?: string; details?: Record<string, unknown>; created_at?: string }>)
+        : [];
+      const sortedActs = [...acts].sort(
+        (a, b) =>
+          new Date(String(a.created_at || 0)).getTime() -
+          new Date(String(b.created_at || 0)).getTime()
+      );
+      const firstNoteObj = sortedActs.find(
+        (a) => typeof a.details?.note === "string" && String(a.details.note).trim().length > 0
+      );
+      const rawNote = firstNoteObj ? String(firstNoteObj.details?.note || "") : "";
+
+      let derivedSource = "Website Enquiry";
+      if (/BUYER OFFER:/i.test(rawNote)) {
+        derivedSource = "Online Offer";
+      } else if (/Test Drive Requested/i.test(rawNote)) {
+        derivedSource = "Test Drive Booking";
+      } else if (/Source:\s*([^•]+)/i.test(rawNote)) {
+        const m = rawNote.match(/Source:\s*([^•]+)/i);
+        if (m?.[1]) derivedSource = m[1].trim();
+      } else if (/trade-in/i.test(rawNote)) {
+        derivedSource = "Trade-In Request";
+      }
+
+      const cleanedMessage = rawNote
+        .replace(/^New enquiry received via website:\s*"?/i, "")
+        .replace(/"$/, "")
+        .trim();
+
+      const vehTitle = veh.year
+        ? `${veh.year} ${veh.make || ""} ${veh.model || ""}`.trim()
+        : undefined;
+
       return {
         id: String(row.id),
         name: cust.name || "Website Buyer",
         email: cust.email || "",
         phone: cust.phone || "",
+        vehicleId: veh.id ? String(veh.id) : row.vehicle_id ? String(row.vehicle_id) : undefined,
+        vehicleStockNumber: veh.stock_number ? String(veh.stock_number) : undefined,
         vehicleTitle: vehTitle,
-        source: "Website Enquiry",
+        assignedUserId: row.assigned_user_id ? String(row.assigned_user_id) : undefined,
+        source: derivedSource,
         stage: (row.stage as LeadItem["stage"]) || "new",
-        createdAt: new Date(String(row.created_at)).toLocaleDateString("en-AU"),
+        createdAt: String(row.created_at || new Date().toISOString()),
+        message: cleanedMessage || undefined,
       };
     });
 
-    // Keep any newly submitted in-session leads (e.g. trade-in E2E) alongside DB leads
-    const existingIds = new Set(dbLeads.map((l) => l.id));
-    const merged = [...inMemoryLeads.filter((l) => !existingIds.has(l.id)), ...dbLeads];
-    return { leads: merged, source: "supabase" };
+    return { leads: dbLeads, source: "supabase" };
   } catch {
     return { leads: inMemoryLeads, source: "demo" };
   }

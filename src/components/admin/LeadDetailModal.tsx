@@ -17,17 +17,30 @@ import {
   PhoneCall,
   Loader2,
   Receipt,
+  Trash2,
+  CheckSquare,
+  Square,
+  Plus,
+  UserCheck,
+  ListTodo,
+  User,
 } from "lucide-react";
-import type { LeadItem } from "@/components/admin/LeadsKanban";
+import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import {
   addLeadNoteAction,
+  addLeadTaskAction,
+  assignLeadStaffAction,
   getLeadActivitiesAction,
+  getLeadTasksAction,
+  toggleLeadTaskAction,
   type LeadActivityEntry,
+  type LeadTaskEntry,
 } from "@/lib/crm/actions";
 
 interface LeadDetailModalProps {
   lead: LeadItem | null;
   dealershipId: string;
+  staffMembers?: StaffOption[];
   stages: Array<{
     key: LeadItem["stage"];
     label: string;
@@ -35,6 +48,8 @@ interface LeadDetailModalProps {
   }>;
   onClose: () => void;
   onStageChange: (leadId: string, stage: LeadItem["stage"]) => void;
+  onAssigneeChange?: (leadId: string, userId: string | undefined) => void;
+  onDeleteLead?: (lead: LeadItem) => void;
   onOpenSms: (lead: LeadItem) => void;
   onCreateDeal?: (lead: LeadItem) => void;
 }
@@ -56,36 +71,61 @@ function formatAuWhatsAppHref(phone: string, lead: LeadItem): string {
 }
 
 /**
- * Responsive detail modal for inspecting a CRM lead, advancing its stage,
- * and triggering Call / WhatsApp / SMS / Email actions.
+ * Clean 3-tab CRM Lead Detail Modal:
+ * 1. Overview (Quick contact, stage, salesperson assignment, enquiry details)
+ * 2. Tasks (Follow-up reminders with due dates & completion toggle)
+ * 3. Notes & History (Internal sales notes, call logs, timeline)
  */
 export function LeadDetailModal({
   lead,
   dealershipId,
+  staffMembers = [],
   stages,
   onClose,
   onStageChange,
+  onAssigneeChange,
+  onDeleteLead,
   onOpenSms,
   onCreateDeal,
 }: LeadDetailModalProps) {
+  const [activeTab, setActiveTab] = useState<"overview" | "tasks" | "notes">("overview");
   const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
-  const [loadingActivities, setLoadingActivities] = useState(false);
+  const [tasks, setTasks] = useState<LeadTaskEntry[]>([]);
+  const [loadingExtras, setLoadingExtras] = useState(false);
+
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDueDate, setTaskDueDate] = useState(() =>
+    new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+  const [savingTask, setSavingTask] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+
   useEffect(() => {
     if (!lead) return;
+    setActiveTab("overview");
     setNoteText("");
-    setLoadingActivities(true);
-    getLeadActivitiesAction({ dealershipId, leadId: lead.id }).then((res) => {
-      setLoadingActivities(false);
-      if (res.success) {
-        setActivities(res.activities);
-      }
-    });
+    setTaskTitle("");
+    setLoadingExtras(true);
+
+    Promise.all([
+      getLeadActivitiesAction({ dealershipId, leadId: lead.id }),
+      getLeadTasksAction({ dealershipId, leadId: lead.id }),
+    ])
+      .then(([actRes, taskRes]) => {
+        setLoadingExtras(false);
+        if (actRes.success) setActivities(actRes.activities);
+        if (taskRes.success) setTasks(taskRes.tasks);
+      })
+      .catch(() => setLoadingExtras(false));
   }, [lead, dealershipId]);
 
   if (!lead) return null;
+
+  const activeStage = stages.find((s) => s.key === lead.stage);
+  const openTasksCount = tasks.filter((t) => !t.isCompleted).length;
 
   const handleSaveNote = async (activityType: "note" | "call_logged") => {
     if (!noteText.trim()) return;
@@ -103,7 +143,49 @@ export function LeadDetailModal({
     }
   };
 
-  const activeStage = stages.find((s) => s.key === lead.stage);
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+    setSavingTask(true);
+    const res = await addLeadTaskAction({
+      dealershipId,
+      leadId: lead.id,
+      title: taskTitle,
+      dueDate: taskDueDate,
+    });
+    setSavingTask(false);
+    if (res.success && res.task) {
+      setTasks((prev) => [...prev, res.task!]);
+      setTaskTitle("");
+    }
+  };
+
+  const handleToggleTask = async (task: LeadTaskEntry) => {
+    const nextState = !task.isCompleted;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, isCompleted: nextState } : t))
+    );
+    await toggleLeadTaskAction({
+      dealershipId,
+      taskId: task.id,
+      isCompleted: nextState,
+    });
+  };
+
+  const handleAssignStaff = async (nextStaffId: string) => {
+    setAssigning(true);
+    const member = staffMembers.find((m) => m.id === nextStaffId);
+    const res = await assignLeadStaffAction({
+      dealershipId,
+      leadId: lead.id,
+      assignedUserId: nextStaffId || null,
+      assigneeName: member?.name,
+    });
+    setAssigning(false);
+    if (res.success) {
+      onAssigneeChange?.(lead.id, nextStaffId || undefined);
+    }
+  };
 
   return (
     <div
@@ -112,310 +194,478 @@ export function LeadDetailModal({
       aria-modal="true"
       aria-labelledby="lead-detail-title"
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm">
-              {getInitials(lead.name)}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3
-                  id="lead-detail-title"
-                  className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 truncate"
-                >
-                  {lead.name}
-                </h3>
-                {activeStage && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeStage.badgeClass}`}
+        <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-3 shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm">
+                {getInitials(lead.name)}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3
+                    id="lead-detail-title"
+                    className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 truncate"
                   >
-                    {activeStage.label}
+                    {lead.name}
+                  </h3>
+                  {activeStage && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeStage.badgeClass}`}
+                    >
+                      {activeStage.label}
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    {lead.source}
                   </span>
-                )}
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  {lead.source}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  Received{" "}
-                  {Number.isNaN(new Date(lead.createdAt).getTime())
-                    ? lead.createdAt
-                    : new Date(lead.createdAt).toLocaleString("en-AU", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                  <Calendar className="w-3 h-3 shrink-0" />
+                  <span>
+                    {Number.isNaN(new Date(lead.createdAt).getTime())
+                      ? lead.createdAt
+                      : new Date(lead.createdAt).toLocaleString("en-AU", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close lead details"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs">
-          {/* Quick Contact Action Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <a
-              href={`tel:${lead.phone}`}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-bold transition"
-            >
-              <Phone className="w-3.5 h-3.5" />
-              <span>Call Buyer</span>
-            </a>
-
-            <a
-              href={formatAuWhatsAppHref(lead.phone, lead)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
-            </a>
 
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onOpenSms(lead);
-              }}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition"
+              onClick={onClose}
+              aria-label="Close lead details"
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
             >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Send SMS</span>
+              <X className="w-4 h-4" />
             </button>
-
-            <a
-              href={`mailto:${lead.email}?subject=${encodeURIComponent(
-                lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
-              )}`}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-bold transition"
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Email</span>
-            </a>
           </div>
 
-          {/* Contact & Vehicle Info Rows */}
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-            <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <span className="text-slate-400 font-medium">Phone</span>
+          {/* 3-Tab Navigation */}
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setActiveTab("overview")}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+                activeTab === "overview"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Overview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("tasks")}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+                activeTab === "tasks"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <ListTodo className="w-3.5 h-3.5" />
+              <span>Tasks{openTasksCount > 0 ? ` (${openTasksCount})` : ""}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("notes")}
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+                activeTab === "notes"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Notes ({activities.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1">
+          {activeTab === "overview" && (
+            <>
+              {/* Quick Contact Action Bar */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <a
                   href={`tel:${lead.phone}`}
-                  className="font-bold text-slate-800 dark:text-slate-200 hover:underline"
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-bold transition"
                 >
-                  {lead.phone}
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call</span>
+                </a>
+
+                <a
+                  href={formatAuWhatsAppHref(lead.phone, lead)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSms(lead);
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>SMS</span>
+                </button>
+
+                <a
+                  href={`mailto:${lead.email}?subject=${encodeURIComponent(
+                    lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
+                  )}`}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-bold transition"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Email</span>
                 </a>
               </div>
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <span className="text-slate-400 font-medium shrink-0">Email</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                  {lead.email}
-                </span>
-              </div>
-            </div>
 
-            {lead.vehicleTitle && (
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                <span className="text-slate-400 font-medium shrink-0">Vehicle of Interest</span>
-                <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
-                  <Car className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lead.vehicleTitle}</span>
-                </span>
-              </div>
-            )}
-          </div>
+              {/* Contact & Vehicle Info Rows */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-slate-400 font-medium">Phone</span>
+                    <a
+                      href={`tel:${lead.phone}`}
+                      className="font-bold text-slate-800 dark:text-slate-200 hover:underline"
+                    >
+                      {lead.phone}
+                    </a>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-slate-400 font-medium shrink-0">Email</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      {lead.email || "—"}
+                    </span>
+                  </div>
+                </div>
 
-          {/* Enquiry Message */}
-          {lead.message && (
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-              <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-1">
-                Buyer Message / Enquiry Notes
+                {lead.vehicleTitle && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-slate-400 font-medium shrink-0">Vehicle</span>
+                    <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
+                      <Car className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {lead.vehicleTitle}
+                        {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
+                      </span>
+                    </span>
+                  </div>
+                )}
+
+                {staffMembers.length > 0 && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+                    <span className="text-slate-400 font-medium inline-flex items-center gap-1.5 shrink-0">
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Assigned Salesperson</span>
+                    </span>
+                    <select
+                      aria-label="Assign salesperson"
+                      disabled={assigning}
+                      value={lead.assignedUserId || ""}
+                      onChange={(e) => void handleAssignStaff(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
+                    >
+                      <option value="">Unassigned</option>
+                      {staffMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
-              <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                {lead.message}
-              </p>
-            </div>
+
+              {/* Enquiry Message */}
+              {lead.message && (
+                <div className="p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
+                  <div className="text-[10px] text-blue-700 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">
+                    Enquiry / Offer Details
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                    {lead.message}
+                  </p>
+                </div>
+              )}
+
+              {/* Pipeline Stage Selector */}
+              <div>
+                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2">
+                  Pipeline Stage
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {stages.map((s) => {
+                    const isSelected = lead.stage === s.key;
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        onClick={() => onStageChange(lead.id, s.key)}
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left font-bold transition ${
+                          isSelected
+                            ? "border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30"
+                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span>{s.label}</span>
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Trade-In Photos (if present) */}
+              {lead.tradeInPhotos && lead.tradeInPhotos.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-blue-600" />
+                      <span>{lead.tradeInPhotos.length} Trade-In Photo(s)</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-emerald-600">
+                      <Lock className="w-3 h-3" />
+                      Private R2
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {lead.tradeInPhotos.map((p) => (
+                      <div
+                        key={p.slot}
+                        title={`${p.slot.toUpperCase()} (${p.key})`}
+                        className="aspect-square rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden flex items-center justify-center border border-slate-300 dark:border-slate-600"
+                      >
+                        {p.previewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={p.previewUrl}
+                            alt={`Trade-in ${p.slot}`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-[10px] font-bold uppercase text-slate-500">
+                            {p.slot}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
-          {/* Pipeline Stage Stepper */}
-          <div>
-            <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-2">
-              Pipeline Stage (Click to Update)
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {stages.map((s) => {
-                const isSelected = lead.stage === s.key;
-                return (
+          {activeTab === "tasks" && (
+            <div className="space-y-4">
+              <form onSubmit={handleAddTask} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div className="font-bold text-slate-700 dark:text-slate-200">
+                  Schedule Follow-Up Reminder
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Call buyer to confirm Saturday test drive"
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                    className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <input
+                    type="date"
+                    value={taskDueDate}
+                    onChange={(e) => setTaskDueDate(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div className="flex justify-end">
                   <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => onStageChange(lead.id, s.key)}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left font-bold transition ${
-                      isSelected
-                        ? "border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30"
-                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
-                    }`}
+                    type="submit"
+                    disabled={savingTask || !taskTitle.trim()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50"
                   >
-                    <span>{s.label}</span>
-                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                    {savingTask ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="w-3.5 h-3.5" />
+                    )}
+                    <span>Add Reminder</span>
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                </div>
+              </form>
 
-          {/* Sales Follow-Up Notes & Activity Timeline */}
-          <div className="space-y-3 pt-1">
-            <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
-              <History className="w-3.5 h-3.5" />
-              <span>Sales Follow-Up &amp; Activity Log</span>
-            </div>
-
-            <div className="space-y-2">
-              <textarea
-                rows={2}
-                placeholder="Add internal note (e.g. Called buyer, booked test drive for Saturday 11am)..."
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={savingNote || !noteText.trim()}
-                  onClick={() => void handleSaveNote("call_logged")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-[11px] font-bold disabled:opacity-50 transition"
-                >
-                  <PhoneCall className="w-3 h-3 text-emerald-600" />
-                  <span>Log Call</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={savingNote || !noteText.trim()}
-                  onClick={() => void handleSaveNote("note")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold disabled:opacity-50 transition"
-                >
-                  {savingNote ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Send className="w-3 h-3" />
-                  )}
-                  <span>Save Note</span>
-                </button>
-              </div>
-            </div>
-
-            {loadingActivities ? (
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5 py-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Loading activity history...</span>
-              </div>
-            ) : activities.length > 0 ? (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                {activities.map((act) => {
-                  const summary =
-                    typeof act.details.note === "string"
-                      ? act.details.note
-                      : typeof act.details.stage === "string"
-                      ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
-                      : act.activityType.replace(/_/g, " ");
-                  return (
-                    <div
-                      key={act.id}
-                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[11px]"
+              {loadingExtras ? (
+                <div className="text-slate-400 flex items-center gap-2 py-4 justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Loading tasks...</span>
+                </div>
+              ) : tasks.length === 0 ? (
+                <div className="text-center py-8 text-slate-400">
+                  No follow-up reminders yet. Schedule one above so this buyer is never forgotten.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {tasks.map((task) => (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={() => void handleToggleTask(task)}
+                      className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-left transition"
                     >
-                      <div className="min-w-0">
-                        <span className="font-bold uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 mr-1.5">
-                          {act.activityType.replace(/_/g, " ")}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {task.isCompleted ? (
+                          <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        <span
+                          className={`truncate font-semibold ${
+                            task.isCompleted
+                              ? "line-through text-slate-400"
+                              : "text-slate-800 dark:text-slate-200"
+                          }`}
+                        >
+                          {task.title}
                         </span>
-                        <span className="text-slate-700 dark:text-slate-200">{summary}</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 shrink-0">
-                        {new Date(act.createdAt).toLocaleDateString("en-AU", {
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        Due{" "}
+                        {new Date(task.dueDate).toLocaleDateString("en-AU", {
                           day: "2-digit",
                           month: "short",
                         })}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* Trade-In Photos */}
-          {lead.tradeInPhotos && lead.tradeInPhotos.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <Camera className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{lead.tradeInPhotos.length} Trade-In Photo(s)</span>
-                </span>
-                <span className="inline-flex items-center gap-1 text-emerald-600">
-                  <Lock className="w-3 h-3" />
-                  Private R2
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {lead.tradeInPhotos.map((p) => (
-                  <div
-                    key={p.slot}
-                    title={`${p.slot.toUpperCase()} (${p.key})`}
-                    className="aspect-square rounded-lg bg-slate-200 dark:bg-slate-700 overflow-hidden relative flex items-center justify-center border border-slate-300 dark:border-slate-600"
+          {activeTab === "notes" && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <textarea
+                  rows={2}
+                  placeholder="Write an internal sales note or summary of your call..."
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={savingNote || !noteText.trim()}
+                    onClick={() => void handleSaveNote("call_logged")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-[11px] font-bold disabled:opacity-50 transition"
                   >
-                    {p.previewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.previewUrl}
-                        alt={`Trade-in ${p.slot}`}
-                        className="w-full h-full object-cover"
-                      />
+                    <PhoneCall className="w-3 h-3 text-emerald-600" />
+                    <span>Log Call</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingNote || !noteText.trim()}
+                    onClick={() => void handleSaveNote("note")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold disabled:opacity-50 transition"
+                  >
+                    {savingNote ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
-                      <span className="text-[10px] font-bold uppercase text-slate-500">
-                        {p.slot}
-                      </span>
+                      <Send className="w-3 h-3" />
                     )}
-                  </div>
-                ))}
+                    <span>Save Note</span>
+                  </button>
+                </div>
               </div>
+
+              {loadingExtras ? (
+                <div className="text-slate-400 flex items-center gap-2 py-4 justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Loading activity log...</span>
+                </div>
+              ) : activities.length === 0 ? (
+                <div className="text-center py-6 text-slate-400">
+                  No activity logged yet.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {activities.map((act) => {
+                    const summary =
+                      typeof act.details.note === "string"
+                        ? act.details.note
+                        : typeof act.details.stage === "string"
+                        ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
+                        : act.activityType.replace(/_/g, " ");
+                    return (
+                      <div
+                        key={act.id}
+                        className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 mr-1.5">
+                            {act.activityType.replace(/_/g, " ")}
+                          </span>
+                          <span className="text-slate-700 dark:text-slate-200">{summary}</span>
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {new Date(act.createdAt).toLocaleDateString("en-AU", {
+                            day: "2-digit",
+                            month: "short",
+                          })}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
 
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          {onCreateDeal ? (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onCreateDeal(lead);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-            >
-              <Receipt className="w-3.5 h-3.5" />
-              <span>Create Quote / Tax Invoice</span>
-            </button>
-          ) : (
-            <div />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onCreateDeal && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onCreateDeal(lead);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>Create Quote / Invoice</span>
+              </button>
+            )}
+
+            {onDeleteLead && (
+              <button
+                type="button"
+                onClick={() => onDeleteLead(lead)}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
 
           <button
             type="button"

@@ -12,7 +12,7 @@ import {
 } from "@/lib/validations/forms";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
-import { addGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
+import { addGlobalLead, removeGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -230,6 +230,7 @@ export async function createManualLeadAction(input: {
   phone: string;
   email?: string;
   source: string;
+  vehicleId?: string;
   vehicleTitle?: string;
   message?: string;
 }): Promise<{ success: boolean; lead?: LeadItem; error?: string }> {
@@ -242,6 +243,7 @@ export async function createManualLeadAction(input: {
   const phone = input.phone.trim();
   const email = (input.email || "").trim().toLowerCase();
   const source = input.source.trim() || "Walk-In";
+  const validVehicleId = input.vehicleId && UUID_REGEX.test(input.vehicleId) ? input.vehicleId : undefined;
   const vehicleTitle = input.vehicleTitle?.trim() || undefined;
   const message = input.message?.trim() || undefined;
 
@@ -256,6 +258,7 @@ export async function createManualLeadAction(input: {
       name,
       email: email || "walkin@customer.local",
       phone,
+      vehicleId: validVehicleId,
       vehicleTitle,
       source,
       stage: "new",
@@ -299,6 +302,7 @@ export async function createManualLeadAction(input: {
     .insert({
       dealership_id: input.dealershipId,
       customer_id: customerId,
+      vehicle_id: validVehicleId || null,
       stage: "new",
     })
     .select("id, created_at")
@@ -326,6 +330,7 @@ export async function createManualLeadAction(input: {
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin");
   } catch {
     // Non-blocking
   }
@@ -337,6 +342,7 @@ export async function createManualLeadAction(input: {
       name,
       email: email || "",
       phone,
+      vehicleId: validVehicleId,
       vehicleTitle,
       source,
       stage: "new",
@@ -669,4 +675,253 @@ export async function submitVehicleOfferAction(
     success: true,
     message: `Your ${offerAud} Drive Away offer has been submitted! Our sales manager will respond shortly.`,
   };
+}
+
+export interface LeadTaskEntry {
+  id: string;
+  title: string;
+  dueDate: string;
+  isCompleted: boolean;
+  createdAt: string;
+}
+
+/**
+ * Server Action: Delete a spam or duplicate CRM lead (Owner / Admin / Manager)
+ */
+export async function deleteLeadAction(params: {
+  dealershipId: string;
+  leadId: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  if (!UUID_REGEX.test(params.leadId)) {
+    removeGlobalLead(params.leadId);
+    try {
+      revalidatePath("/admin/leads");
+      revalidatePath("/admin");
+    } catch {
+      // Non-blocking
+    }
+    return { success: true };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: false, error: "Database unavailable." };
+
+  const { error } = await supabase
+    .from("leads")
+    .delete()
+    .eq("id", params.leadId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  try {
+    revalidatePath("/admin/leads");
+    revalidatePath("/admin");
+  } catch {
+    // Non-blocking
+  }
+  return { success: true };
+}
+
+/**
+ * Server Action: Assign a salesperson to a lead
+ */
+export async function assignLeadStaffAction(params: {
+  dealershipId: string;
+  leadId: string;
+  assignedUserId: string | null;
+  assigneeName?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  if (!UUID_REGEX.test(params.leadId)) {
+    return { success: true };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: false, error: "Database unavailable." };
+
+  const validStaffUuid =
+    params.assignedUserId && UUID_REGEX.test(params.assignedUserId) ? params.assignedUserId : null;
+
+  const { error } = await supabase
+    .from("leads")
+    .update({
+      assigned_user_id: validStaffUuid,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.leadId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  await supabase.from("lead_activities").insert({
+    dealership_id: params.dealershipId,
+    lead_id: params.leadId,
+    user_id: rbac.context?.userId && UUID_REGEX.test(rbac.context.userId) ? rbac.context.userId : null,
+    activity_type: "note",
+    details: {
+      note: params.assigneeName
+        ? `Lead assigned to ${params.assigneeName}`
+        : "Lead unassigned",
+    },
+  });
+
+  try {
+    revalidatePath("/admin/leads");
+  } catch {
+    // Non-blocking
+  }
+  return { success: true };
+}
+
+/**
+ * Server Action: Fetch follow-up tasks / reminders for a lead
+ */
+export async function getLeadTasksAction(params: {
+  dealershipId: string;
+  leadId: string;
+}): Promise<{ success: boolean; tasks: LeadTaskEntry[] }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized || !UUID_REGEX.test(params.leadId)) {
+    return { success: true, tasks: [] };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: true, tasks: [] };
+
+  const { data, error } = await supabase
+    .from("lead_tasks")
+    .select("id, title, due_date, is_completed, created_at")
+    .eq("dealership_id", params.dealershipId)
+    .eq("lead_id", params.leadId)
+    .order("due_date", { ascending: true })
+    .limit(25);
+
+  if (error || !data) return { success: true, tasks: [] };
+
+  return {
+    success: true,
+    tasks: data.map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      dueDate: String(row.due_date),
+      isCompleted: Boolean(row.is_completed),
+      createdAt: String(row.created_at),
+    })),
+  };
+}
+
+/**
+ * Server Action: Add a follow-up reminder task on a lead
+ */
+export async function addLeadTaskAction(params: {
+  dealershipId: string;
+  leadId: string;
+  title: string;
+  dueDate: string;
+}): Promise<{ success: boolean; task?: LeadTaskEntry; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const title = params.title.trim();
+  if (title.length < 2) {
+    return { success: false, error: "Task title is required." };
+  }
+
+  const dueIso = params.dueDate
+    ? new Date(`${params.dueDate}T09:00:00`).toISOString()
+    : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  if (!UUID_REGEX.test(params.leadId)) {
+    return {
+      success: true,
+      task: {
+        id: `task-${Date.now()}`,
+        title,
+        dueDate: dueIso,
+        isCompleted: false,
+        createdAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: false, error: "Database unavailable." };
+
+  const { data, error } = await supabase
+    .from("lead_tasks")
+    .insert({
+      dealership_id: params.dealershipId,
+      lead_id: params.leadId,
+      assigned_user_id:
+        rbac.context?.userId && UUID_REGEX.test(rbac.context.userId) ? rbac.context.userId : null,
+      title,
+      due_date: dueIso,
+      is_completed: false,
+    })
+    .select("id, title, due_date, is_completed, created_at")
+    .single();
+
+  if (error || !data) {
+    return { success: false, error: error?.message || "Failed to create task." };
+  }
+
+  return {
+    success: true,
+    task: {
+      id: String(data.id),
+      title: String(data.title),
+      dueDate: String(data.due_date),
+      isCompleted: Boolean(data.is_completed),
+      createdAt: String(data.created_at),
+    },
+  };
+}
+
+/**
+ * Server Action: Mark a follow-up task complete or incomplete
+ */
+export async function toggleLeadTaskAction(params: {
+  dealershipId: string;
+  taskId: string;
+  isCompleted: boolean;
+}): Promise<{ success: boolean; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  if (!UUID_REGEX.test(params.taskId)) {
+    return { success: true };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: false, error: "Database unavailable." };
+
+  const { error } = await supabase
+    .from("lead_tasks")
+    .update({ is_completed: params.isCompleted })
+    .eq("id", params.taskId)
+    .eq("dealership_id", params.dealershipId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  return { success: true };
 }

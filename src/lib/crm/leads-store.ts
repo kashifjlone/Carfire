@@ -67,3 +67,12 @@ export function updateGlobalLeadStage(leadId: string, stage: LeadItem["stage"]):
   target.stage = stage;
   return true;
 }
+
+export function removeGlobalLead(leadId: string): boolean {
+  if (!globalForLeads.globalLeads) {
+    globalForLeads.globalLeads = [...INITIAL_LEADS];
+  }
+  const before = globalForLeads.globalLeads.length;
+  globalForLeads.globalLeads = globalForLeads.globalLeads.filter((l) => l.id !== leadId);
+  return globalForLeads.globalLeads.length < before;
+}
