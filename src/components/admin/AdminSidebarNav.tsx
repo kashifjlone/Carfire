@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -100,17 +100,37 @@ export function AdminSidebarNav({
   const isFinanceRouteActive = FINANCE_SUB_ITEMS.some((item) =>
     pathname.startsWith(item.href)
   );
-  const [financeOpen, setFinanceOpen] = useState(isFinanceRouteActive);
-
   const isWebsiteRouteActive = WEBSITE_SUB_ITEMS.some((item) =>
     pathname.startsWith(item.href)
   );
-  const [websiteOpen, setWebsiteOpen] = useState(isWebsiteRouteActive);
-
   const isMarketingRouteActive = MARKETING_SUB_ITEMS.some((item) =>
     pathname.startsWith(item.href)
   );
-  const [marketingOpen, setMarketingOpen] = useState(isMarketingRouteActive);
+
+  type SidebarSection = "finance" | "marketing" | "website";
+  const activeRouteSection: SidebarSection | null = isFinanceRouteActive
+    ? "finance"
+    : isMarketingRouteActive
+    ? "marketing"
+    : isWebsiteRouteActive
+    ? "website"
+    : null;
+
+  // Single-open accordion: opening one collapsible group automatically closes the others.
+  const [openSection, setOpenSection] = useState<SidebarSection | null>(activeRouteSection);
+
+  useEffect(() => {
+    setOpenSection(activeRouteSection);
+  }, [activeRouteSection]);
+
+  const handleToggleSection = (section: SidebarSection) => {
+    if (collapsed) {
+      onExpandRequest?.();
+      setOpenSection(section);
+      return;
+    }
+    setOpenSection((prev) => (prev === section ? null : section));
+  };
 
   const filteredTop = useMemo(() => filterAdminNavItems(TOP_ITEMS, search), [search]);
   const filteredMid = useMemo(() => filterAdminNavItems(MID_ITEMS, search), [search]);
@@ -150,9 +170,9 @@ export function AdminSidebarNav({
     return filterAdminNavItems(ACCOUNT_MANAGEMENT_ITEMS, search);
   }, [search]);
 
-  const showFinanceExpanded = Boolean(search.trim()) || financeOpen || isFinanceRouteActive;
-  const showMarketingExpanded = Boolean(search.trim()) || marketingOpen || isMarketingRouteActive;
-  const showWebsiteExpanded = Boolean(search.trim()) || websiteOpen || isWebsiteRouteActive;
+  const showFinanceExpanded = Boolean(search.trim()) || openSection === "finance";
+  const showMarketingExpanded = Boolean(search.trim()) || openSection === "marketing";
+  const showWebsiteExpanded = Boolean(search.trim()) || openSection === "website";
   const totalMatches =
     filteredTop.length +
     filteredFinance.length +
@@ -240,14 +260,7 @@ export function AdminSidebarNav({
             <button
               type="button"
               title={collapsed ? "Finance & Accounts" : undefined}
-              onClick={() => {
-                if (collapsed) {
-                  onExpandRequest?.();
-                  setFinanceOpen(true);
-                } else {
-                  setFinanceOpen((prev) => !prev);
-                }
-              }}
+              onClick={() => handleToggleSection("finance")}
               aria-expanded={showFinanceExpanded}
               className={`w-full flex items-center ${
                 collapsed ? "md:justify-center md:px-2" : "justify-between"
@@ -286,14 +299,7 @@ export function AdminSidebarNav({
             <button
               type="button"
               title={collapsed ? "Marketing" : undefined}
-              onClick={() => {
-                if (collapsed) {
-                  onExpandRequest?.();
-                  setMarketingOpen(true);
-                } else {
-                  setMarketingOpen((prev) => !prev);
-                }
-              }}
+              onClick={() => handleToggleSection("marketing")}
               aria-expanded={showMarketingExpanded}
               className={`w-full flex items-center ${
                 collapsed ? "md:justify-center md:px-2" : "justify-between"
@@ -339,14 +345,7 @@ export function AdminSidebarNav({
                 <button
                   type="button"
                   title={collapsed ? "Manage Website" : undefined}
-                  onClick={() => {
-                    if (collapsed) {
-                      onExpandRequest?.();
-                      setWebsiteOpen(true);
-                    } else {
-                      setWebsiteOpen((prev) => !prev);
-                    }
-                  }}
+                  onClick={() => handleToggleSection("website")}
                   aria-expanded={showWebsiteExpanded}
                   className={`w-full flex items-center ${
                     collapsed ? "md:justify-center md:px-2" : "justify-between"

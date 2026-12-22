@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Phone,
@@ -191,10 +191,15 @@ export function LeadsKanban({
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
   const [dealLead, setDealLead] = useState<LeadItem | null>(null);
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
-  const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>({});
+  const [expandedStage, setExpandedStage] = useState<LeadItem["stage"] | null>(() => {
+    const firstNonEmpty = STAGES.find((s) =>
+      initialLeads.some((l) => l.stage === s.key)
+    );
+    return firstNonEmpty?.key ?? null;
+  });
 
-  const toggleStageSection = (stageKey: string) => {
-    setCollapsedStages((prev) => ({ ...prev, [stageKey]: !prev[stageKey] }));
+  const toggleStageSection = (stageKey: LeadItem["stage"]) => {
+    setExpandedStage((prev) => (prev === stageKey ? null : stageKey));
   };
 
   // Manual Walk-In / Phone Lead modal
@@ -268,6 +273,20 @@ export function LeadsKanban({
       return true;
     });
   }, [leads, searchQuery, stageFilter, sourceFilter, isTeamMode, ownerFilter, currentUserId]);
+
+  useEffect(() => {
+    if (stageFilter !== "all" && stageFilter !== "active") {
+      setExpandedStage(stageFilter);
+      return;
+    }
+    const visibleStages = STAGES.filter((s) =>
+      filteredLeads.some((l) => l.stage === s.key)
+    );
+    if (visibleStages.length === 0) return;
+    if (expandedStage && !visibleStages.some((s) => s.key === expandedStage)) {
+      setExpandedStage(visibleStages[0].key);
+    }
+  }, [stageFilter, filteredLeads, expandedStage]);
 
   const handleClaimLead = async (lead: LeadItem) => {
     if (!currentUserId) return;
@@ -754,7 +773,7 @@ export function LeadsKanban({
           {STAGES.map((stageMeta) => {
             const stageLeads = filteredLeads.filter((l) => l.stage === stageMeta.key);
             if (stageLeads.length === 0) return null;
-            const isCollapsed = Boolean(collapsedStages[stageMeta.key]);
+            const isCollapsed = expandedStage !== stageMeta.key;
 
             return (
               <section
@@ -767,6 +786,7 @@ export function LeadsKanban({
                 <button
                   type="button"
                   onClick={() => toggleStageSection(stageMeta.key)}
+                  aria-expanded={!isCollapsed}
                   className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 transition text-left"
                 >
                   <div className="flex items-center gap-2.5">
