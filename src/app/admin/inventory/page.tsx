@@ -23,11 +23,22 @@ export default async function AdminInventoryPage() {
   const canViewFinancials = ["owner", "admin", "manager"].includes(ctx.role);
 
   const matchedBranch = branchScope.activeBranch || branchScope.visibleBranches[0] || null;
-  const scopedVehicles = branchScope.activeBranch
-    ? vehicles.filter((v) => v.branch_id === branchScope.activeBranch!.id)
+  const authorizedVehicles = branchScope.canViewAllBranches
+    ? vehicles
+    : vehicles.filter((v) => branchScope.allowedBranchIds.includes(v.branch_id));
+
+  const branchOptions = branchScope.visibleBranches.map((b) => ({
+    id: b.id,
+    name: b.name,
+    suburb: b.suburb || undefined,
+    state: b.state || undefined,
+  }));
+
+  const initialBranchTab = branchScope.activeBranch
+    ? branchScope.activeBranch.id
     : branchScope.canViewAllBranches
-      ? vehicles
-      : vehicles.filter((v) => branchScope.allowedBranchIds.includes(v.branch_id));
+      ? "all"
+      : branchOptions[0]?.id || "all";
 
   let dealerPhone: string | undefined = matchedBranch?.phone || undefined;
   const dealerAddress: string | undefined = matchedBranch
@@ -52,9 +63,12 @@ export default async function AdminInventoryPage() {
 
   return (
     <InventoryPageClient
-      initialVehicles={scopedVehicles}
+      initialVehicles={authorizedVehicles}
       dealershipId={ctx.dealershipId}
       branchId={matchedBranch?.id || ctx.branchId}
+      branches={branchOptions}
+      canViewAllBranches={branchScope.canViewAllBranches}
+      initialBranchTab={initialBranchTab}
       dataSource={source}
       branding={branding}
       dealershipName={ctx.dealershipName}

@@ -3,7 +3,19 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, FileSpreadsheet, DollarSign, TrendingDown, Trash2, RotateCcw, Loader2, Search, X } from "lucide-react";
+import {
+  Plus,
+  FileSpreadsheet,
+  DollarSign,
+  TrendingDown,
+  Trash2,
+  RotateCcw,
+  Loader2,
+  Search,
+  X,
+  Building2,
+  MapPin,
+} from "lucide-react";
 import { InventoryTable } from "@/components/admin/InventoryTable";
 import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
 import {
@@ -19,10 +31,20 @@ import {
 } from "@/lib/reports/ageing";
 import { formatAud } from "@/lib/utils";
 
+export interface InventoryBranchTabOption {
+  id: string;
+  name: string;
+  suburb?: string;
+  state?: string;
+}
+
 interface InventoryPageClientProps {
   initialVehicles: Vehicle[];
   dealershipId: string;
   branchId: string;
+  branches?: InventoryBranchTabOption[];
+  canViewAllBranches?: boolean;
+  initialBranchTab?: string;
   dataSource: "supabase" | "demo";
   branding?: StorefrontBranding;
   dealershipName?: string;
@@ -36,6 +58,9 @@ export function InventoryPageClient({
   initialVehicles,
   dealershipId,
   branchId,
+  branches = [],
+  canViewAllBranches = true,
+  initialBranchTab = "all",
   dataSource,
   branding,
   dealershipName,
@@ -48,18 +73,41 @@ export function InventoryPageClient({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showTrashBox, setShowTrashBox] = useState(false);
   const [trashActionId, setTrashActionId] = useState<string | null>(null);
+  const [selectedBranchTab, setSelectedBranchTab] = useState<string>(initialBranchTab);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
   const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "price_asc" | "price_desc" | "km_asc" | "year_desc">("newest");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const activeVehicles = useMemo(
+  const allActiveVehicles = useMemo(
     () =>
       initialVehicles.filter(
         (v) => !v.deleted_at && v.publication_status !== "archived"
       ),
     [initialVehicles]
   );
+
+  const branchStats = useMemo(() => {
+    const map = new Map<string, { count: number; totalCents: number }>();
+    for (const v of allActiveVehicles) {
+      const key = v.branch_id || "";
+      const prev = map.get(key) || { count: 0, totalCents: 0 };
+      prev.count += 1;
+      prev.totalCents += v.total_price_cents || 0;
+      map.set(key, prev);
+    }
+    return map;
+  }, [allActiveVehicles]);
+
+  const activeVehicles = useMemo(() => {
+    if (!selectedBranchTab || selectedBranchTab === "all") {
+      return allActiveVehicles;
+    }
+    return allActiveVehicles.filter((v) => v.branch_id === selectedBranchTab);
+  }, [allActiveVehicles, selectedBranchTab]);
+
+  const effectiveAddBranchId =
+    selectedBranchTab && selectedBranchTab !== "all" ? selectedBranchTab : branchId;
 
   const trashedVehicles = useMemo(
     () =>
@@ -206,6 +254,109 @@ export function InventoryPageClient({
           </button>
         </div>
       </div>
+
+      {/* Branch / Yard Tabs Bar */}
+      {!showTrashBox && branches.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Filter inventory by branch or yard"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1"
+            >
+              {canViewAllBranches && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedBranchTab === "all"}
+                  onClick={() => setSelectedBranchTab("all")}
+                  className={`group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0 ${
+                    selectedBranchTab === "all"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <Building2
+                    className={`w-3.5 h-3.5 ${
+                      selectedBranchTab === "all"
+                        ? "text-blue-100"
+                        : "text-slate-400 group-hover:text-blue-500"
+                    }`}
+                  />
+                  <span>All Branches</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                      selectedBranchTab === "all"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {allActiveVehicles.length}
+                  </span>
+                </button>
+              )}
+
+              {branches.map((branch) => {
+                const isActive = selectedBranchTab === branch.id;
+                const stat = branchStats.get(branch.id) || { count: 0, totalCents: 0 };
+                return (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setSelectedBranchTab(branch.id)}
+                    className={`group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0 ${
+                      isActive
+                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    <MapPin
+                      className={`w-3.5 h-3.5 ${
+                        isActive
+                          ? "text-blue-100"
+                          : "text-slate-400 group-hover:text-blue-500"
+                      }`}
+                    />
+                    <span>{branch.name}</span>
+                    {branch.state && (
+                      <span
+                        className={`text-[10px] font-semibold uppercase ${
+                          isActive ? "text-blue-100" : "text-slate-400"
+                        }`}
+                      >
+                        {branch.state}
+                      </span>
+                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {stat.count}
+                    </span>
+                    {isActive && stat.totalCents > 0 && (
+                      <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold text-blue-50">
+                        {formatAud(stat.totalCents)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Link
+              href="/admin/branches"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 hover:text-blue-600 hover:bg-blue-50/70 dark:hover:bg-slate-800 whitespace-nowrap transition shrink-0"
+            >
+              <span>Manage Yards →</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {!showTrashBox && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -461,10 +612,10 @@ export function InventoryPageClient({
 
       {/* Inventory Table */}
       <InventoryTable
-        key={filteredVehicles.map((v) => v.id).join(",")}
+        key={`${selectedBranchTab}-${filteredVehicles.map((v) => v.id).join(",")}`}
         initialVehicles={filteredVehicles}
         dealershipId={dealershipId}
-        branchId={branchId}
+        branchId={effectiveAddBranchId}
         branding={branding}
         dealershipName={dealershipName}
         dealerPhone={dealerPhone}
@@ -478,7 +629,7 @@ export function InventoryPageClient({
       {/* Add Vehicle Modal */}
       <AddVehicleModal
         dealershipId={dealershipId}
-        branchId={branchId}
+        branchId={effectiveAddBranchId}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onVehicleAdded={() => router.refresh()}
