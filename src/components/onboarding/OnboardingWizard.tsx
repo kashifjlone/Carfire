@@ -30,6 +30,7 @@ export function OnboardingWizard() {
   const [abn, setAbn] = useState("");
   const [principalName, setPrincipalName] = useState("");
   const [email, setEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
   const [phone, setPhone] = useState("");
 
   // Step 2: Primary Branch & Licence
@@ -54,6 +55,10 @@ export function OnboardingWizard() {
     setErrorMessage(null);
     if (!abnLooksValid) {
       setErrorMessage("Please enter a valid 11-digit Australian Business Number (e.g. 51 824 753 556).");
+      return;
+    }
+    if (ownerPassword.trim().length < 8) {
+      setErrorMessage("Please set an owner login password of at least 8 characters.");
       return;
     }
     if (!subdomain && dealershipName) {
@@ -89,6 +94,7 @@ export function OnboardingWizard() {
       streetAddress,
       subdomain: normalisedSubdomain,
       plan,
+      ownerPassword: ownerPassword.trim(),
       turnstileToken,
     });
 
@@ -219,14 +225,29 @@ export function OnboardingWizard() {
                 />
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold mb-1">Business Email *</label>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Business Email (Login ID) *</label>
                 <input
                   type="email"
                   required
                   placeholder="craig@parramattamotors.com.au"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Owner Login Password (min 8 chars) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="Create a secure password"
+                  value={ownerPassword}
+                  onChange={(e) => setOwnerPassword(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -508,18 +529,18 @@ export function OnboardingWizard() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link
-                href="/admin/import"
-                className="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition flex items-center justify-center gap-2"
+                href="/login"
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition flex items-center justify-center gap-2"
               >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span>Import Stock CSV Now</span>
+                <span>Sign In as Dealership Owner</span>
+                <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href="/admin/inventory"
+                href="/admin/import"
                 className="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-sm transition flex items-center justify-center gap-2"
               >
-                <span>Open Admin Cockpit</span>
-                <ArrowRight className="w-4 h-4" />
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Import Stock CSV</span>
               </Link>
             </div>
           </div>

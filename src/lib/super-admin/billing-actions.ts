@@ -279,6 +279,15 @@ const CreateDealershipSchema = z.object({
   abn: z.string().trim().min(9).max(20),
   email: z.string().email(),
   phone: z.string().trim().min(8).max(25),
+  ownerName: z.string().trim().max(80).optional().default(""),
+  ownerPassword: z
+    .string()
+    .trim()
+    .refine((val) => val.length === 0 || val.length >= 6, {
+      message: "Owner initial password must be at least 6 characters.",
+    })
+    .optional()
+    .default(""),
   state: z.enum(["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"]).default("NSW"),
   planId: z.enum(["plan_starter", "plan_growth", "plan_scale"]).default("plan_starter"),
   negotiatedFeeCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
@@ -289,6 +298,7 @@ const CreateDealershipSchema = z.object({
 export async function createDealershipBySuperAdminAction(rawInput: unknown): Promise<{
   success: boolean;
   dealershipId?: string;
+  ownerAccountCreated?: boolean;
   error?: string;
 }> {
   const auth = await requirePlatformAdmin();
@@ -346,11 +356,59 @@ export async function createDealershipBySuperAdminAction(rawInput: unknown): Pro
       licence_number: "PENDING",
     });
 
+    // Provision Dealership Owner login account + active owner membership if password provided
+    let ownerAccountCreated = false;
+    const normalizedOwnerEmail = d.email.toLowerCase().trim();
+    if (d.ownerPassword && d.ownerPassword.length >= 6) {
+      let ownerUserId: string | null = null;
+      const ownerFullName = d.ownerName?.trim() || `${d.name} Owner`;
+
+      const { data: createdUser, error: userErr } = await admin.auth.admin.createUser({
+        email: normalizedOwnerEmail,
+        password: d.ownerPassword,
+        email_confirm: true,
+        user_metadata: { full_name: ownerFullName, phone: d.phone },
+      });
+
+      if (createdUser?.user?.id) {
+        ownerUserId = createdUser.user.id;
+      } else if (userErr) {
+        const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const existingUser = listRes?.users?.find(
+          (u) => u.email?.toLowerCase() === normalizedOwnerEmail
+        );
+        if (existingUser?.id) {
+          ownerUserId = existingUser.id;
+          await admin.auth.admin.updateUserById(existingUser.id, {
+            password: d.ownerPassword,
+            email_confirm: true,
+            user_metadata: { full_name: ownerFullName, phone: d.phone },
+          });
+        }
+      }
+
+      if (ownerUserId) {
+        const { error: memErr } = await admin.from("memberships").upsert(
+          {
+            user_id: ownerUserId,
+            dealership_id: dealer.id,
+            role: "owner",
+            status: "active",
+            all_branches: true,
+          },
+          { onConflict: "user_id,dealership_id" }
+        );
+        if (!memErr) {
+          ownerAccountCreated = true;
+        }
+      }
+    }
+
     await sendTransactionalEmail({
-      toEmail: d.email,
-      toName: d.name,
+      toEmail: normalizedOwnerEmail,
+      toName: d.ownerName?.trim() || d.name,
       subject: `Welcome to Carfire Australia — Your ${d.name} Workspace is Ready`,
-      textContent: `Hi ${d.name},\n\nYour Carfire dealership workspace has been provisioned by our Australian onboarding team.\nSign in at https://carfire-australia.vercel.app/login using ${d.email}.\n`,
+      textContent: `Hi ${d.ownerName?.trim() || d.name},\n\nYour Carfire dealership workspace has been provisioned by our Australian onboarding team.\nSign in at /login using ${normalizedOwnerEmail}.\n`,
     });
 
     try {
@@ -359,7 +417,7 @@ export async function createDealershipBySuperAdminAction(rawInput: unknown): Pro
       // ignore
     }
 
-    return { success: true, dealershipId: String(dealer.id) };
+    return { success: true, dealershipId: String(dealer.id), ownerAccountCreated };
   }
 
   return { success: true, dealershipId: `dealer-test-${Date.now()}` };

@@ -91,6 +91,8 @@ export function SuperAdminDashboard({
     abn: "",
     email: "",
     phone: "",
+    ownerName: "",
+    ownerPassword: "",
     state: "NSW" as "NSW" | "VIC" | "QLD" | "SA" | "WA" | "TAS" | "ACT" | "NT",
     planId: "plan_starter" as PlanId,
     negotiatedDollars: "",
@@ -321,6 +323,8 @@ export function SuperAdminDashboard({
       abn: newDealer.abn,
       email: newDealer.email,
       phone: newDealer.phone,
+      ownerName: newDealer.ownerName,
+      ownerPassword: newDealer.ownerPassword,
       state: newDealer.state,
       planId: newDealer.planId,
       negotiatedFeeCents,
@@ -332,19 +336,28 @@ export function SuperAdminDashboard({
       setNotice({ type: "err", text: res.error || "Failed to create dealership." });
       return;
     }
+    const createdEmail = newDealer.email;
+    const createdPwd = newDealer.ownerPassword;
     setShowCreateModal(false);
     setNewDealer({
       name: "",
       abn: "",
       email: "",
       phone: "",
+      ownerName: "",
+      ownerPassword: "",
       state: "NSW",
       planId: "plan_starter",
       negotiatedDollars: "",
       billingCycle: "monthly",
       trialDays: "14",
     });
-    setNotice({ type: "ok", text: "Dealership created & welcome email sent! Refreshing list..." });
+    setNotice({
+      type: "ok",
+      text: createdPwd
+        ? `Dealership created! Owner login ready: ${createdEmail} / ${createdPwd}`
+        : "Dealership created & welcome email sent! Refreshing list...",
+    });
     router.refresh();
   };
 
@@ -1023,7 +1036,7 @@ export function SuperAdminDashboard({
               <input
                 type="email"
                 required
-                placeholder="Owner Work Email"
+                placeholder="Owner Work Email (Login ID)"
                 value={newDealer.email}
                 onChange={(e) => setNewDealer((d) => ({ ...d, email: e.target.value }))}
                 className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
@@ -1035,6 +1048,22 @@ export function SuperAdminDashboard({
                 value={newDealer.phone}
                 onChange={(e) => setNewDealer((d) => ({ ...d, phone: e.target.value }))}
                 className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <input
+                type="text"
+                placeholder="Owner Full Name (Optional)"
+                value={newDealer.ownerName}
+                onChange={(e) => setNewDealer((d) => ({ ...d, ownerName: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700"
+              />
+              <input
+                type="text"
+                required
+                minLength={6}
+                placeholder="Owner Initial Password (min 6 chars) *"
+                value={newDealer.ownerPassword}
+                onChange={(e) => setNewDealer((d) => ({ ...d, ownerPassword: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-950 border border-blue-700/70 font-mono"
               />
               <select
                 value={newDealer.planId}

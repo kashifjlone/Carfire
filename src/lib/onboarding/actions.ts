@@ -33,6 +33,14 @@ const OnboardingInputSchema = z.object({
       message: "This subdomain is reserved by the platform (ADR-12).",
     }),
   plan: z.enum(["starter", "growth", "scale"]).default("growth"),
+  ownerPassword: z
+    .string()
+    .trim()
+    .refine((val) => val.length === 0 || val.length >= 8, {
+      message: "Owner password must be at least 8 characters.",
+    })
+    .optional()
+    .default(""),
   turnstileToken: z.string().optional().default(""),
 });
 
@@ -51,6 +59,8 @@ export interface OnboardingResult {
     trialEndsAt: string;
     plan: "starter" | "growth" | "scale";
     persistedToDb?: boolean;
+    ownerAccountCreated?: boolean;
+    ownerEmail?: string;
   };
 }
 
@@ -94,6 +104,8 @@ export async function completeDealershipOnboardingAction(rawInput: unknown): Pro
   let dealershipId = `dlr-${Date.now()}`;
   let branchId = `br-${Date.now()}`;
   let persistedToDb = false;
+  let ownerAccountCreated = false;
+  const normalizedOwnerEmail = data.email.toLowerCase().trim();
 
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
@@ -160,6 +172,42 @@ export async function completeDealershipOnboardingAction(rawInput: unknown): Pro
           }),
         ]);
 
+        // Auto-provision Dealership Owner Supabase Auth user + active owner membership
+        if (data.ownerPassword && data.ownerPassword.length >= 8) {
+          let ownerUserId: string | null = null;
+          const { data: createdUser, error: userErr } = await admin.auth.admin.createUser({
+            email: normalizedOwnerEmail,
+            password: data.ownerPassword,
+            email_confirm: true,
+            user_metadata: { full_name: data.principalName, phone: data.phone },
+          });
+
+          if (createdUser?.user?.id) {
+            ownerUserId = createdUser.user.id;
+          } else if (userErr) {
+            const { data: listRes } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+            const existingUser = listRes?.users?.find(
+              (u) => u.email?.toLowerCase() === normalizedOwnerEmail
+            );
+            if (existingUser?.id) {
+              ownerUserId = existingUser.id;
+            }
+          }
+
+          if (ownerUserId) {
+            const { error: memErr } = await admin.from("memberships").insert({
+              user_id: ownerUserId,
+              dealership_id: dealershipId,
+              role: "owner",
+              status: "active",
+              all_branches: true,
+            });
+            if (!memErr) {
+              ownerAccountCreated = true;
+            }
+          }
+        }
+
         persistedToDb = true;
       }
     } catch {
@@ -179,6 +227,8 @@ export async function completeDealershipOnboardingAction(rawInput: unknown): Pro
       trialEndsAt: trialEnds,
       plan: data.plan,
       persistedToDb,
+      ownerAccountCreated,
+      ownerEmail: normalizedOwnerEmail,
     },
   };
 }
