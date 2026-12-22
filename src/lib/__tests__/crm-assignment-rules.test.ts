@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   evaluateLeadAssignmentRules,
   normalizeLeadSourceKey,
+  type CrmTeam,
   type LeadAssignmentRule,
 } from "@/lib/crm/assignment-rules";
 
@@ -12,8 +13,10 @@ const BASE_RULE: LeadAssignmentRule = {
   isActive: true,
   priority: 100,
   matchSource: null,
+  matchStage: null,
   matchVehicleCondition: null,
   matchBranchId: null,
+  teamId: null,
   assignmentMode: "round_robin",
   assigneeUserId: null,
   assigneeName: null,
@@ -118,5 +121,62 @@ describe("CRM Automatic Lead Assignment Rules Engine", () => {
     expect(normalizeLeadSourceKey("Walk-In")).toBe("walk_in");
     expect(normalizeLeadSourceKey("Phone Call")).toBe("phone_call");
     expect(normalizeLeadSourceKey("Website Enquiry")).toBe("website_enquiry");
+  });
+
+  it("routes leads to a named CRM Team using least_loaded strategy", () => {
+    const closersTeam: CrmTeam = {
+      id: "team-closers",
+      dealershipId: BASE_RULE.dealershipId,
+      name: "Negotiation Closers",
+      color: "purple",
+      memberUserIds: ["closer-1", "closer-2", "closer-3"],
+      createdAt: "2026-12-22T00:00:00.000Z",
+    };
+
+    const res = evaluateLeadAssignmentRules({
+      rules: [
+        {
+          ...BASE_RULE,
+          id: "neg-handoff",
+          name: "Negotiating -> Closers Team",
+          priority: 5,
+          matchStage: "negotiating",
+          teamId: "team-closers",
+          assignmentMode: "least_loaded",
+        },
+      ],
+      teams: [closersTeam],
+      activeLeadCounts: {
+        "closer-1": 7,
+        "closer-2": 2,
+        "closer-3": 5,
+      },
+      context: { stage: "negotiating" },
+      eligibleStaffIds: ["closer-1", "closer-2", "closer-3", "junior-1"],
+      onlyStageRules: true,
+    });
+
+    expect(res).not.toBeNull();
+    expect(res?.assignedUserId).toBe("closer-2");
+    expect(res?.assignmentMode).toBe("least_loaded");
+    expect(res?.teamId).toBe("team-closers");
+  });
+
+  it("ignores non-stage catch-all rules during stage handoffs when onlyStageRules is true", () => {
+    const res = evaluateLeadAssignmentRules({
+      rules: [
+        {
+          ...BASE_RULE,
+          id: "catch-all",
+          matchStage: null,
+          assignmentMode: "round_robin",
+        },
+      ],
+      context: { stage: "contacted" },
+      eligibleStaffIds: ["staff-1", "staff-2"],
+      onlyStageRules: true,
+    });
+
+    expect(res).toBeNull();
   });
 });

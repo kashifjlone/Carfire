@@ -6,10 +6,10 @@ import {
 } from "@/lib/crm/workflow";
 
 describe("CRM Solo vs Multi-Team Workflow Helpers", () => {
-  it("enables zero-config Solo Mode when dealership has 1 or fewer staff members", () => {
+  it("enables zero-config Solo Mode when dealership has 1 or fewer staff members while letting owner configure teams", () => {
     const solo = getCrmTeamMode({ staffCount: 1, currentUserRole: "owner" });
     expect(solo.isTeamMode).toBe(false);
-    expect(solo.canManageRules).toBe(false);
+    expect(solo.canManageRules).toBe(true);
     expect(solo.defaultOwnerFilter).toBe("all");
   });
 

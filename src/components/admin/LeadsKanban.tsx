@@ -43,7 +43,7 @@ import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRules
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
 import type { SellableVehicleOption } from "@/lib/deals/actions";
 import type { StorefrontBranding } from "@/lib/branding/schema";
-import type { LeadAssignmentRule } from "@/lib/crm/assignment-rules";
+import type { CrmTeam, LeadAssignmentRule } from "@/lib/crm/assignment-rules";
 
 export interface TradeInPhotoAttachment {
   slot: "front" | "rear" | "interior" | "odometer";
@@ -151,6 +151,7 @@ interface LeadsKanbanProps {
   vehicles?: SellableVehicleOption[];
   staffMembers?: StaffOption[];
   initialAssignmentRules?: LeadAssignmentRule[];
+  initialTeams?: CrmTeam[];
 }
 
 export function LeadsKanban({
@@ -164,6 +165,7 @@ export function LeadsKanban({
   vehicles = [],
   staffMembers = [],
   initialAssignmentRules = [],
+  initialTeams = [],
 }: LeadsKanbanProps) {
   const { isTeamMode, canManageRules, defaultOwnerFilter } = getCrmTeamMode({
     staffCount: staffMembers.length,
@@ -173,6 +175,7 @@ export function LeadsKanban({
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
   const [assignmentRules, setAssignmentRules] =
     useState<LeadAssignmentRule[]>(initialAssignmentRules);
+  const [crmTeams, setCrmTeams] = useState<CrmTeam[]>(initialTeams);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [searchQuery, setSearchQuery] = useState("");
@@ -308,6 +311,12 @@ export function LeadsKanban({
         prev.map((l) => (l.id === leadId ? { ...l, stage: prevLead.stage } : l))
       );
       alert(res.error || "Failed to update lead stage");
+    } else if (res.reassignedUserId) {
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === leadId ? { ...l, assignedUserId: res.reassignedUserId } : l
+        )
+      );
     }
   };
 
@@ -384,7 +393,8 @@ export function LeadsKanban({
             >
               <Zap className="w-3.5 h-3.5 text-amber-600" />
               <span>
-                Auto-Assign Rules ({assignmentRules.filter((r) => r.isActive).length})
+                Teams &amp; Routing ({crmTeams.length}T •{" "}
+                {assignmentRules.filter((r) => r.isActive).length}R)
               </span>
             </button>
           )}
@@ -1224,6 +1234,8 @@ export function LeadsKanban({
         staffMembers={staffMembers}
         rules={assignmentRules}
         onRulesChange={setAssignmentRules}
+        teams={crmTeams}
+        onTeamsChange={setCrmTeams}
       />
     </div>
   );

@@ -8,7 +8,10 @@ import {
   fetchTenantVehicles,
 } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
-import { fetchLeadAssignmentRulesAction } from "@/lib/crm/assignment-actions";
+import {
+  fetchCrmTeamsAction,
+  fetchLeadAssignmentRulesAction,
+} from "@/lib/crm/assignment-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +30,15 @@ export default async function AdminLeadsPage() {
       ? branchScope.effectiveBranchId
       : null;
 
-  const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes] = await Promise.all([
-    fetchTenantLeads(ctx.dealershipId, selectedBranchId),
-    fetchTenantVehicles(ctx.dealershipId),
-    fetchTenantTeamMembers(ctx.dealershipId),
-    getStorefrontBrandingAction(ctx.dealershipId),
-    fetchLeadAssignmentRulesAction(ctx.dealershipId),
-  ]);
+  const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes, teamsRes] =
+    await Promise.all([
+      fetchTenantLeads(ctx.dealershipId, selectedBranchId),
+      fetchTenantVehicles(ctx.dealershipId),
+      fetchTenantTeamMembers(ctx.dealershipId),
+      getStorefrontBrandingAction(ctx.dealershipId),
+      fetchLeadAssignmentRulesAction(ctx.dealershipId),
+      fetchCrmTeamsAction(ctx.dealershipId),
+    ]);
 
   const sellableVehicles = vehicles
     .filter(
@@ -75,6 +80,7 @@ export default async function AdminLeadsPage() {
       vehicles={sellableVehicles}
       staffMembers={staffOptions}
       initialAssignmentRules={rulesRes.rules}
+      initialTeams={teamsRes.teams}
     />
   );
 }

@@ -126,6 +126,7 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
     const autoAssign = await resolveAutoAssigneeForLead({
       dealershipId: data.dealershipId,
       rawSource: "website_enquiry",
+      stage: "new",
       vehicleId: data.vehicleId,
     });
 
@@ -202,7 +203,12 @@ export async function updateLeadStageAction({
   dealershipId: string;
   leadId: string;
   stage: "new" | "contacted" | "test_drive_booked" | "negotiating" | "won" | "lost";
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{
+  success: boolean;
+  reassignedUserId?: string;
+  reassignedName?: string;
+  error?: string;
+}> {
   const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], dealershipId);
   if (!rbac.authorized) {
     return { success: false, error: rbac.error || "Forbidden" };
@@ -221,9 +227,38 @@ export async function updateLeadStageAction({
 
   const supabase = createServiceRoleClient() || (await createClient());
 
+  // Fetch existing lead vehicle_id & assigned_user_id so stage-specific routing rules can hand off automatically
+  const { data: existingLead } = await supabase
+    .from("leads")
+    .select("vehicle_id, assigned_user_id")
+    .eq("id", leadId)
+    .eq("dealership_id", dealershipId)
+    .maybeSingle();
+
+  const stageHandoff = await resolveAutoAssigneeForLead({
+    dealershipId,
+    stage,
+    vehicleId: existingLead?.vehicle_id ? String(existingLead.vehicle_id) : undefined,
+    onlyStageRules: true,
+  });
+
+  const shouldReassign = Boolean(
+    stageHandoff &&
+      stageHandoff.assignedUserId &&
+      stageHandoff.assignedUserId !== existingLead?.assigned_user_id
+  );
+
+  const updatePayload: Record<string, unknown> = {
+    stage,
+    updated_at: new Date().toISOString(),
+  };
+  if (shouldReassign && stageHandoff) {
+    updatePayload.assigned_user_id = stageHandoff.assignedUserId;
+  }
+
   const { error } = await supabase
     .from("leads")
-    .update({ stage, updated_at: new Date().toISOString() })
+    .update(updatePayload)
     .eq("id", leadId)
     .eq("dealership_id", dealershipId);
 
@@ -231,7 +266,7 @@ export async function updateLeadStageAction({
     return { success: false, error: error.message };
   }
 
-  // Log activity
+  // Log stage change activity
   await supabase.from("lead_activities").insert({
     dealership_id: dealershipId,
     lead_id: leadId,
@@ -239,13 +274,37 @@ export async function updateLeadStageAction({
     details: { stage },
   });
 
+  if (shouldReassign && stageHandoff) {
+    await supabase.from("lead_activities").insert({
+      dealership_id: dealershipId,
+      lead_id: leadId,
+      activity_type: "note",
+      details: {
+        note: `Stage handoff (${stage}): Auto-assigned to ${stageHandoff.assigneeName}${
+          stageHandoff.teamName ? ` (${stageHandoff.teamName})` : ""
+        } via rule "${stageHandoff.ruleName}"`,
+      },
+    });
+
+    void notifyOnManualLeadAssignment({
+      dealershipId,
+      leadId,
+      assignedUserId: stageHandoff.assignedUserId,
+      assigneeName: stageHandoff.assigneeName,
+    });
+  }
+
   try {
     revalidatePath("/admin/leads");
   } catch {
     // Non-blocking outside request context
   }
 
-  return { success: true };
+  return {
+    success: true,
+    reassignedUserId: shouldReassign ? stageHandoff?.assignedUserId : undefined,
+    reassignedName: shouldReassign ? stageHandoff?.assigneeName : undefined,
+  };
 }
 
 export interface LeadActivityEntry {
@@ -334,6 +393,7 @@ export async function createManualLeadAction(input: {
   const autoAssign = await resolveAutoAssigneeForLead({
     dealershipId: input.dealershipId,
     rawSource: source,
+    stage: "new",
     vehicleId: validVehicleId,
   });
 
@@ -581,6 +641,7 @@ async function ingestVerifiedPublicLead(params: {
     const autoAssign = await resolveAutoAssigneeForLead({
       dealershipId: params.dealershipId,
       rawSource: params.source,
+      stage: params.stage,
       vehicleId: params.vehicleId,
     });
 

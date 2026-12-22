@@ -22,7 +22,8 @@ export function getCrmTeamMode(params: {
 }): CrmTeamMode {
   const isTeamMode = params.staffCount > 1;
   const role = (params.currentUserRole || "owner").toLowerCase();
-  const canManageRules = isTeamMode && ["owner", "admin", "manager"].includes(role);
+  // Owners/Admins/Managers can always configure CRM Teams & Routing Rules upfront
+  const canManageRules = ["owner", "admin", "manager"].includes(role);
   const defaultOwnerFilter: "all" | "mine" =
     isTeamMode && role === "sales" ? "mine" : "all";
 
