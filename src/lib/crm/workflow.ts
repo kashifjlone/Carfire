@@ -85,3 +85,62 @@ export function matchesOwnerFilter(params: {
   }
   return assignedUserId === ownerFilter;
 }
+
+/**
+ * Checks whether a lead has a usable phone number (at least 6 digits).
+ */
+export function hasLeadPhone(phone?: string | null): boolean {
+  if (!phone) return false;
+  return phone.replace(/\D/g, "").length >= 6;
+}
+
+/**
+ * Builds a prefilled Australian WhatsApp deep-link for replying to a CRM lead.
+ * Returns null if the lead has no usable phone number.
+ */
+export function buildLeadWhatsAppReplyUrl(lead: {
+  name: string;
+  phone?: string | null;
+  vehicleTitle?: string | null;
+  dealershipName?: string | null;
+}): string | null {
+  const digits = (lead.phone || "").replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  const intl = digits.startsWith("0") ? `61${digits.slice(1)}` : digits;
+  const dealer = lead.dealershipName?.trim();
+  const text = lead.vehicleTitle
+    ? `Hi ${lead.name}, thanks for your enquiry on the ${lead.vehicleTitle}${
+        dealer ? ` at ${dealer}` : ""
+      }. How can we help?`
+    : `Hi ${lead.name}, thanks for contacting ${
+        dealer || "our dealership team"
+      }. How can we help?`;
+  return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Builds a prefilled mailto: link for replying to a CRM lead via email.
+ * Returns null if the lead has no valid email address.
+ */
+export function buildLeadEmailReplyHref(lead: {
+  name: string;
+  email?: string | null;
+  vehicleTitle?: string | null;
+  dealershipName?: string | null;
+}): string | null {
+  const email = (lead.email || "").trim();
+  if (!email || !email.includes("@")) return null;
+  const subject = lead.vehicleTitle
+    ? `Re: ${lead.vehicleTitle}`
+    : "Your Vehicle Enquiry";
+  const dealer = lead.dealershipName?.trim();
+  const body = lead.vehicleTitle
+    ? `Hi ${lead.name},\n\nThanks for your enquiry on the ${lead.vehicleTitle}${
+        dealer ? ` at ${dealer}` : ""
+      }. How can we help?\n`
+    : `Hi ${lead.name},\n\nThanks for contacting ${
+        dealer || "our dealership team"
+      }. How can we help?\n`;
+  return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+

@@ -27,6 +27,11 @@ import {
 } from "lucide-react";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import {
+  buildLeadEmailReplyHref,
+  buildLeadWhatsAppReplyUrl,
+  hasLeadPhone,
+} from "@/lib/crm/workflow";
+import {
   addLeadNoteAction,
   addLeadTaskAction,
   assignLeadStaffAction,
@@ -40,6 +45,7 @@ import {
 interface LeadDetailModalProps {
   lead: LeadItem | null;
   dealershipId: string;
+  dealershipName?: string;
   staffMembers?: StaffOption[];
   stages: Array<{
     key: LeadItem["stage"];
@@ -61,15 +67,6 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function formatAuWhatsAppHref(phone: string, lead: LeadItem): string {
-  const digits = phone.replace(/[^0-9]/g, "");
-  const intl = digits.startsWith("0") ? `61${digits.slice(1)}` : digits;
-  const text = lead.vehicleTitle
-    ? `Hi ${lead.name}, thanks for your enquiry on the ${lead.vehicleTitle}. How can we help?`
-    : `Hi ${lead.name}, thanks for contacting our dealership team. How can we help?`;
-  return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
-}
-
 /**
  * Clean 3-tab CRM Lead Detail Modal:
  * 1. Overview (Quick contact, stage, salesperson assignment, enquiry details)
@@ -79,6 +76,7 @@ function formatAuWhatsAppHref(phone: string, lead: LeadItem): string {
 export function LeadDetailModal({
   lead,
   dealershipId,
+  dealershipName,
   staffMembers = [],
   stages,
   onClose,
@@ -294,47 +292,93 @@ export function LeadDetailModal({
           {activeTab === "overview" && (
             <>
               {/* Quick Contact Action Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <a
-                  href={`tel:${lead.phone}`}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-bold transition"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>Call</span>
-                </a>
+              {(() => {
+                const phoneReady = hasLeadPhone(lead.phone);
+                const whatsAppHref = buildLeadWhatsAppReplyUrl({
+                  name: lead.name,
+                  phone: lead.phone,
+                  vehicleTitle: lead.vehicleTitle,
+                  dealershipName,
+                });
+                const emailHref = buildLeadEmailReplyHref({
+                  name: lead.name,
+                  email: lead.email,
+                  vehicleTitle: lead.vehicleTitle,
+                  dealershipName,
+                });
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {phoneReady ? (
+                      <a
+                        href={`tel:${lead.phone}`}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-bold transition"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Call</span>
+                      </a>
+                    ) : (
+                      <span
+                        aria-disabled="true"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 font-bold opacity-60 cursor-not-allowed"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Call</span>
+                      </span>
+                    )}
 
-                <a
-                  href={formatAuWhatsAppHref(lead.phone, lead)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </a>
+                    {whatsAppHref ? (
+                      <a
+                        href={whatsAppHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp</span>
+                      </a>
+                    ) : (
+                      <span
+                        aria-disabled="true"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/40 text-white/80 font-bold cursor-not-allowed"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp</span>
+                      </span>
+                    )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenSms(lead);
-                  }}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>SMS</span>
-                </button>
+                    <button
+                      type="button"
+                      disabled={!phoneReady}
+                      onClick={() => {
+                        onClose();
+                        onOpenSms(lead);
+                      }}
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>SMS</span>
+                    </button>
 
-                <a
-                  href={`mailto:${lead.email}?subject=${encodeURIComponent(
-                    lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
-                  )}`}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-bold transition"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>Email</span>
-                </a>
-              </div>
+                    {emailHref ? (
+                      <a
+                        href={emailHref}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-bold transition"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Email</span>
+                      </a>
+                    ) : (
+                      <span
+                        aria-disabled="true"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold opacity-60 cursor-not-allowed"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Email</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Contact & Vehicle Info Rows */}
               <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">

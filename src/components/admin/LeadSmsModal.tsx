@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useState } from "react";
 import { X, Send, MessageSquare, ShieldAlert, Ban, Loader2 } from "lucide-react";
@@ -12,11 +12,12 @@ import {
 
 interface LeadSmsModalProps {
   lead: LeadItem | null;
+  dealershipName?: string;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function LeadSmsModal({ lead, isOpen, onClose }: LeadSmsModalProps) {
+export function LeadSmsModal({ lead, dealershipName, isOpen, onClose }: LeadSmsModalProps) {
   const [thread, setThread] = useState<SmsMessage[]>([]);
   const [optedOut, setOptedOut] = useState(false);
   const [draft, setDraft] = useState("");
@@ -29,7 +30,7 @@ export function LeadSmsModal({ lead, isOpen, onClose }: LeadSmsModalProps) {
       setDraft(
         `Hi ${lead.name.split(" ")[0]}, thanks for enquiring about ${
           lead.vehicleTitle || "our vehicle"
-        } at Southern Auto Group. When suits for a test drive?`
+        } at ${dealershipName || "our dealership"}. When suits for a test drive?`
       );
       getLeadSmsThreadAction(lead.id, lead.phone).then((res) => {
         if (res.success) {
@@ -38,7 +39,7 @@ export function LeadSmsModal({ lead, isOpen, onClose }: LeadSmsModalProps) {
         }
       });
     }
-  }, [isOpen, lead]);
+  }, [isOpen, lead, dealershipName]);
 
   if (!isOpen || !lead) return null;
 

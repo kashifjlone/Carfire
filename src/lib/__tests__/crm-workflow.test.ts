@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildLeadEmailReplyHref,
+  buildLeadWhatsAppReplyUrl,
   getCrmTeamMode,
   getLeadSlaBadge,
+  hasLeadPhone,
   matchesOwnerFilter,
 } from "@/lib/crm/workflow";
 
@@ -76,5 +79,46 @@ describe("CRM Solo vs Multi-Team Workflow Helpers", () => {
         currentUserId: "manager-1",
       })
     ).toBe(true);
+  });
+
+  it("builds valid AU WhatsApp and mailto quick-reply links and guards missing contact details", () => {
+    expect(hasLeadPhone("0412 345 678")).toBe(true);
+    expect(hasLeadPhone("")).toBe(false);
+    expect(hasLeadPhone("123")).toBe(false);
+
+    const waUrl = buildLeadWhatsAppReplyUrl({
+      name: "Liam Cooper",
+      phone: "0412 345 678",
+      vehicleTitle: "2023 Toyota HiLux SR5",
+      dealershipName: "Sydney Motors",
+    });
+    expect(waUrl).toContain("https://wa.me/61412345678?text=");
+    expect(decodeURIComponent(waUrl || "")).toContain("Liam Cooper");
+    expect(decodeURIComponent(waUrl || "")).toContain("2023 Toyota HiLux SR5");
+    expect(decodeURIComponent(waUrl || "")).toContain("Sydney Motors");
+
+    expect(
+      buildLeadWhatsAppReplyUrl({
+        name: "No Phone",
+        phone: "",
+      })
+    ).toBeNull();
+
+    const emailHref = buildLeadEmailReplyHref({
+      name: "Liam Cooper",
+      email: "liam@example.com",
+      vehicleTitle: "2023 Toyota HiLux SR5",
+      dealershipName: "Sydney Motors",
+    });
+    expect(emailHref).toContain("mailto:liam@example.com?subject=");
+    expect(decodeURIComponent(emailHref || "")).toContain("Re: 2023 Toyota HiLux SR5");
+    expect(decodeURIComponent(emailHref || "")).toContain("Sydney Motors");
+
+    expect(
+      buildLeadEmailReplyHref({
+        name: "No Email",
+        email: "   ",
+      })
+    ).toBeNull();
   });
 });
