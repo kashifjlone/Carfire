@@ -562,76 +562,79 @@ export function LeadsKanban({
                   <>
                     {/* Mobile Cards (< md) */}
                     <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-                      {stageLeads.map((lead) => (
-                        <div key={lead.id} className="p-3.5 space-y-2 text-xs">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
-                                {getInitials(lead.name)}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
-                                  {lead.name}
+                      {stageLeads.map((lead) => {
+                        const assigneeName = lead.assignedUserId
+                          ? staffNameById.get(lead.assignedUserId)
+                          : undefined;
+                        return (
+                          <div key={lead.id} className="p-3.5 space-y-2 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">
+                                  {getInitials(lead.name)}
                                 </div>
-                                <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                                  <Clock className="w-3 h-3" />
-                                  <span>{formatRelativeTime(lead.createdAt)}</span>
-                                  <span>•</span>
-                                  <span>{lead.source}</span>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                    {lead.name}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                    <Clock className="w-3 h-3" />
+                                    <span>{formatRelativeTime(lead.createdAt)}</span>
+                                    <span>•</span>
+                                    <span>{lead.source}</span>
+                                  </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
 
-                          {lead.vehicleTitle && (
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                              <Car className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{lead.vehicleTitle}</span>
+                            {lead.vehicleTitle && (
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                                <Car className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{lead.vehicleTitle}</span>
+                              </div>
+                            )}
+
+                            {lead.message && (
+                              <p className="text-[11px] text-slate-500 line-clamp-2">{lead.message}</p>
+                            )}
+
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                              <a
+                                href={`tel:${lead.phone}`}
+                                className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300"
+                              >
+                                <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                                <span>{lead.phone}</span>
+                              </a>
+                              <span className="truncate">{lead.email}</span>
                             </div>
-                          )}
 
-                          {lead.message && (
-                            <p className="text-[11px] text-slate-500 line-clamp-2">{lead.message}</p>
-                          )}
+                            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                              {assigneeName ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50 truncate max-w-[60%]">
+                                  <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                                    {getInitials(assigneeName)}
+                                  </span>
+                                  <span className="truncate">{assigneeName}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
+                                  Unassigned
+                                </span>
+                              )}
 
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                            <a
-                              href={`tel:${lead.phone}`}
-                              className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300"
-                            >
-                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span>{lead.phone}</span>
-                            </a>
-                            <span className="truncate">{lead.email}</span>
+                              <button
+                                type="button"
+                                onClick={() => setDetailLeadId(lead.id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View</span>
+                              </button>
+                            </div>
                           </div>
-
-                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                            <select
-                              aria-label={`Stage for ${lead.name}`}
-                              value={lead.stage}
-                              onChange={(e) =>
-                                handleStageChange(lead.id, e.target.value as LeadItem["stage"])
-                              }
-                              className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                            >
-                              {STAGES.map((s) => (
-                                <option key={s.key} value={s.key}>
-                                  Move to: {s.label}
-                                </option>
-                              ))}
-                            </select>
-
-                            <button
-                              type="button"
-                              onClick={() => setDetailLeadId(lead.id)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>View</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Desktop Compact Table (>= md) */}
@@ -643,7 +646,7 @@ export function LeadsKanban({
                             <th className="py-2 px-3 whitespace-nowrap">Vehicle &amp; Message</th>
                             <th className="py-2 px-3 whitespace-nowrap">Contact</th>
                             <th className="py-2 px-3 whitespace-nowrap">Source</th>
-                            <th className="py-2 px-3 whitespace-nowrap">Move Stage</th>
+                            <th className="py-2 px-3 whitespace-nowrap">Assigned To</th>
                             <th className="py-2 px-3 text-right whitespace-nowrap">Action</th>
                           </tr>
                         </thead>
@@ -670,16 +673,8 @@ export function LeadsKanban({
                                       >
                                         {lead.name}
                                       </button>
-                                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                                        <span>{formatRelativeTime(lead.createdAt)}</span>
-                                        {assigneeName && (
-                                          <>
-                                            <span>•</span>
-                                            <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                                              {assigneeName}
-                                            </span>
-                                          </>
-                                        )}
+                                      <div className="text-[10px] text-slate-400">
+                                        {formatRelativeTime(lead.createdAt)}
                                       </div>
                                     </div>
                                   </div>
@@ -720,23 +715,18 @@ export function LeadsKanban({
                                 </td>
 
                                 <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                                  <select
-                                    aria-label={`Stage for ${lead.name}`}
-                                    value={lead.stage}
-                                    onChange={(e) =>
-                                      handleStageChange(
-                                        lead.id,
-                                        e.target.value as LeadItem["stage"]
-                                      )
-                                    }
-                                    className="px-2.5 py-1 text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                                  >
-                                    {STAGES.map((s) => (
-                                      <option key={s.key} value={s.key}>
-                                        {s.label}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  {assigneeName ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50">
+                                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                                        {getInitials(assigneeName)}
+                                      </span>
+                                      <span>{assigneeName}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
+                                      Unassigned
+                                    </span>
+                                  )}
                                 </td>
 
                                 <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
