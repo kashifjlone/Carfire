@@ -253,11 +253,6 @@ export function OnboardingWizard() {
               </div>
             </div>
 
-            <TurnstileWidget
-              onToken={setTurnstileToken}
-              onExpire={() => setTurnstileToken("")}
-            />
-
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -346,11 +341,6 @@ export function OnboardingWizard() {
                 />
               </div>
             </div>
-
-            <TurnstileWidget
-              onToken={setTurnstileToken}
-              onExpire={() => setTurnstileToken("")}
-            />
 
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
@@ -449,11 +439,6 @@ export function OnboardingWizard() {
               </span>
             </div>
 
-            <TurnstileWidget
-              onToken={setTurnstileToken}
-              onExpire={() => setTurnstileToken("")}
-            />
-
             {errorMessage && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -489,6 +474,16 @@ export function OnboardingWizard() {
               </button>
             </div>
           </form>
+        )}
+
+        {/* Single persistent Turnstile widget across Steps 1-3 so it verifies once in the background */}
+        {step <= 3 && (
+          <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              onExpire={() => setTurnstileToken("")}
+            />
+          </div>
         )}
 
         {/* STEP 4: Provisioned Success */}

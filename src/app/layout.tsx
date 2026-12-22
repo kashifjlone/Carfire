@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Script from "next/script";
 import "./globals.css";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
 import { FloatingContactWidget } from "@/components/support/FloatingContactWidget";
 import { fetchStorefrontBrandingByHost } from "@/lib/branding/actions";
+import {
+  isTurnstileSiteKeyConfigured,
+  TURNSTILE_SCRIPT_URL,
+} from "@/lib/security/turnstile";
 
 export const metadata: Metadata = {
   title: "Australian Used-Car Dealership SaaS",
@@ -23,6 +28,9 @@ export default async function RootLayout({
 }>) {
   let tenantMetaPixelId = "";
   let tenantGaId = "";
+  const turnstileConfigured = isTurnstileSiteKeyConfigured(
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  );
 
   try {
     const headerStore = await headers();
@@ -38,11 +46,28 @@ export default async function RootLayout({
 
   return (
     <html lang="en-AU">
+      {turnstileConfigured && (
+        <head>
+          <link
+            rel="preconnect"
+            href="https://challenges.cloudflare.com"
+            crossOrigin="anonymous"
+          />
+          <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
+        </head>
+      )}
       <body className="antialiased min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         {children}
         <PwaRegistrar />
         <FloatingContactWidget />
         <AnalyticsScripts tenantMetaPixelId={tenantMetaPixelId} tenantGaId={tenantGaId} />
+        {turnstileConfigured && (
+          <Script
+            id="cloudflare-turnstile-api"
+            src={TURNSTILE_SCRIPT_URL}
+            strategy="afterInteractive"
+          />
+        )}
       </body>
     </html>
   );
