@@ -369,7 +369,7 @@ export function LeadDetailModal({
                   </div>
                 )}
 
-                {staffMembers.length > 0 && (
+                {staffMembers.length > 1 && (
                   <div className="flex items-center justify-between gap-3 px-3.5 py-2">
                     <span className="text-slate-400 font-medium inline-flex items-center gap-1.5 shrink-0">
                       <UserCheck className="w-3.5 h-3.5" />

@@ -1,6 +1,7 @@
 import React from "react";
 import { LeadsKanban } from "@/components/admin/LeadsKanban";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import {
   fetchTenantLeads,
   fetchTenantTeamMembers,
@@ -13,8 +14,14 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLeadsPage() {
   const ctx = await getAuthenticatedTenantContext();
+  const branchScope = await getEffectiveBranchScope({
+    userId: ctx.userId,
+    dealershipId: ctx.dealershipId,
+    role: ctx.role,
+  });
+
   const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes] = await Promise.all([
-    fetchTenantLeads(ctx.dealershipId),
+    fetchTenantLeads(ctx.dealershipId, branchScope.effectiveBranchId),
     fetchTenantVehicles(ctx.dealershipId),
     fetchTenantTeamMembers(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
@@ -22,7 +29,12 @@ export default async function AdminLeadsPage() {
   ]);
 
   const sellableVehicles = vehicles
-    .filter((v) => !v.deleted_at && v.availability !== "sold")
+    .filter(
+      (v) =>
+        !v.deleted_at &&
+        v.availability !== "sold" &&
+        (!branchScope.effectiveBranchId || !v.branch_id || v.branch_id === branchScope.effectiveBranchId)
+    )
     .map((v) => ({
       id: v.id,
       stockNumber: v.stock_number,
@@ -36,17 +48,21 @@ export default async function AdminLeadsPage() {
       branchId: v.branch_id,
     }));
 
-  const staffOptions = teamMembers.map((m) => ({
-    id: m.id,
-    name: m.name,
-    role: m.role,
-  }));
+  const staffOptions = teamMembers
+    .filter((m) => m.status === "active")
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.role,
+    }));
 
   return (
     <LeadsKanban
       initialLeads={leads}
       dealershipId={ctx.dealershipId}
       dealershipName={ctx.dealershipName}
+      currentUserId={ctx.userId}
+      currentUserRole={ctx.role}
       dataSource={source}
       branding={branding}
       vehicles={sellableVehicles}

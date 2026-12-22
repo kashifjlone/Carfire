@@ -22,12 +22,21 @@ import {
   ChevronDown,
   ChevronRight,
   Zap,
+  UserCheck,
+  AlertTriangle,
 } from "lucide-react";
 import {
+  assignLeadStaffAction,
   createManualLeadAction,
   deleteLeadAction,
   updateLeadStageAction,
 } from "@/lib/crm/actions";
+import {
+  getCrmTeamMode,
+  getLeadSlaBadge,
+  matchesOwnerFilter,
+  type CrmOwnerFilter,
+} from "@/lib/crm/workflow";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
 import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRulesModal";
@@ -48,6 +57,7 @@ export interface LeadItem {
   email: string;
   phone: string;
   vehicleId?: string;
+  vehicleBranchId?: string;
   vehicleStockNumber?: string;
   vehicleTitle?: string;
   assignedUserId?: string;
@@ -134,6 +144,8 @@ interface LeadsKanbanProps {
   initialLeads: LeadItem[];
   dealershipId: string;
   dealershipName?: string;
+  currentUserId?: string;
+  currentUserRole?: string;
   dataSource?: "supabase" | "demo";
   branding?: StorefrontBranding;
   vehicles?: SellableVehicleOption[];
@@ -145,12 +157,19 @@ export function LeadsKanban({
   initialLeads,
   dealershipId,
   dealershipName,
+  currentUserId,
+  currentUserRole,
   dataSource = "supabase",
   branding,
   vehicles = [],
   staffMembers = [],
   initialAssignmentRules = [],
 }: LeadsKanbanProps) {
+  const { isTeamMode, canManageRules, defaultOwnerFilter } = getCrmTeamMode({
+    staffCount: staffMembers.length,
+    currentUserRole,
+  });
+
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
   const [assignmentRules, setAssignmentRules] =
     useState<LeadAssignmentRule[]>(initialAssignmentRules);
@@ -159,6 +178,8 @@ export function LeadsKanban({
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | "active" | LeadItem["stage"]>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [ownerFilter, setOwnerFilter] = useState<CrmOwnerFilter>(defaultOwnerFilter);
+  const [claimingLeadId, setClaimingLeadId] = useState<string | null>(null);
   const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
   const [dealLead, setDealLead] = useState<LeadItem | null>(null);
@@ -206,9 +227,27 @@ export function LeadsKanban({
     return map;
   }, [staffMembers]);
 
+  const ownershipCounts = useMemo(() => {
+    const mine = currentUserId
+      ? leads.filter((l) => l.assignedUserId === currentUserId).length
+      : 0;
+    const unassigned = leads.filter((l) => !l.assignedUserId).length;
+    return { mine, unassigned, all: leads.length };
+  }, [leads, currentUserId]);
+
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return leads.filter((l) => {
+      if (
+        isTeamMode &&
+        !matchesOwnerFilter({
+          assignedUserId: l.assignedUserId,
+          ownerFilter,
+          currentUserId,
+        })
+      ) {
+        return false;
+      }
       if (stageFilter === "active") {
         if (!["contacted", "test_drive_booked", "negotiating"].includes(l.stage)) return false;
       } else if (stageFilter !== "all" && l.stage !== stageFilter) {
@@ -221,7 +260,29 @@ export function LeadsKanban({
       }
       return true;
     });
-  }, [leads, searchQuery, stageFilter, sourceFilter]);
+  }, [leads, searchQuery, stageFilter, sourceFilter, isTeamMode, ownerFilter, currentUserId]);
+
+  const handleClaimLead = async (lead: LeadItem) => {
+    if (!currentUserId) return;
+    const myName = staffNameById.get(currentUserId) || "Me";
+    setClaimingLeadId(lead.id);
+    setLeads((prev) =>
+      prev.map((l) => (l.id === lead.id ? { ...l, assignedUserId: currentUserId } : l))
+    );
+    const res = await assignLeadStaffAction({
+      dealershipId,
+      leadId: lead.id,
+      assignedUserId: currentUserId,
+      assigneeName: myName,
+    });
+    setClaimingLeadId(null);
+    if (!res.success) {
+      setLeads((prev) =>
+        prev.map((l) => (l.id === lead.id ? { ...l, assignedUserId: lead.assignedUserId } : l))
+      );
+      alert(res.error || "Could not claim lead.");
+    }
+  };
 
   const detailLead = detailLeadId ? leads.find((l) => l.id === detailLeadId) ?? null : null;
 
@@ -315,16 +376,18 @@ export function LeadsKanban({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsRulesOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-bold transition shadow-sm"
-          >
-            <Zap className="w-3.5 h-3.5 text-amber-600" />
-            <span>
-              Auto-Assign Rules ({assignmentRules.filter((r) => r.isActive).length})
-            </span>
-          </button>
+          {canManageRules && (
+            <button
+              type="button"
+              onClick={() => setIsRulesOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-bold transition shadow-sm"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-600" />
+              <span>
+                Auto-Assign Rules ({assignmentRules.filter((r) => r.isActive).length})
+              </span>
+            </button>
+          )}
 
           <Link
             href="/admin/messages"
@@ -418,7 +481,72 @@ export function LeadsKanban({
       </div>
 
       {/* Single Clean Filter & View Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-sm space-y-2.5">
+        {isTeamMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setOwnerFilter("all")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  ownerFilter === "all"
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70"
+                }`}
+              >
+                All Team ({ownershipCounts.all})
+              </button>
+              {currentUserId && (
+                <button
+                  type="button"
+                  onClick={() => setOwnerFilter("mine")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    ownerFilter === "mine"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70"
+                  }`}
+                >
+                  My Leads ({ownershipCounts.mine})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOwnerFilter("unassigned")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  ownerFilter === "unassigned"
+                    ? "bg-amber-600 text-white shadow-sm"
+                    : ownershipCounts.unassigned > 0
+                    ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 hover:bg-amber-100"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                }`}
+              >
+                Unassigned ({ownershipCounts.unassigned})
+              </button>
+            </div>
+
+            {canManageRules && (
+              <select
+                aria-label="Filter by team member"
+                value={
+                  ownerFilter === "all" || ownerFilter === "mine" || ownerFilter === "unassigned"
+                    ? ""
+                    : ownerFilter
+                }
+                onChange={(e) => setOwnerFilter(e.target.value || "all")}
+                className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+              >
+                <option value="">Inspect Rep Pipeline...</option>
+                {staffMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({leads.filter((l) => l.assignedUserId === m.id).length})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-sm">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -502,6 +630,7 @@ export function LeadsKanban({
             <span>Board</span>
           </button>
         </div>
+        </div>
       </div>
 
       {/* Empty State */}
@@ -566,6 +695,7 @@ export function LeadsKanban({
                         const assigneeName = lead.assignedUserId
                           ? staffNameById.get(lead.assignedUserId)
                           : undefined;
+                        const sla = getLeadSlaBadge(lead.stage, lead.createdAt);
                         return (
                           <div key={lead.id} className="p-3.5 space-y-2 text-xs">
                             <div className="flex items-start justify-between gap-2">
@@ -577,11 +707,23 @@ export function LeadsKanban({
                                   <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
                                     {lead.name}
                                   </div>
-                                  <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                  <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5">
                                     <Clock className="w-3 h-3" />
                                     <span>{formatRelativeTime(lead.createdAt)}</span>
                                     <span>•</span>
                                     <span>{lead.source}</span>
+                                    {sla.label && (
+                                      <span
+                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-bold ${
+                                          sla.level === "critical"
+                                            ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                        }`}
+                                      >
+                                        <AlertTriangle className="w-2.5 h-2.5" />
+                                        {sla.label}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -610,16 +752,32 @@ export function LeadsKanban({
                             </div>
 
                             <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                              {assigneeName ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50 truncate max-w-[60%]">
-                                  <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
-                                    {getInitials(assigneeName)}
+                              {isTeamMode ? (
+                                assigneeName ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50 truncate max-w-[60%]">
+                                    <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                                      {getInitials(assigneeName)}
+                                    </span>
+                                    <span className="truncate">{assigneeName}</span>
                                   </span>
-                                  <span className="truncate">{assigneeName}</span>
-                                </span>
+                                ) : currentUserId ? (
+                                  <button
+                                    type="button"
+                                    disabled={claimingLeadId === lead.id}
+                                    onClick={() => void handleClaimLead(lead)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-[11px] font-bold transition"
+                                  >
+                                    <UserCheck className="w-3 h-3" />
+                                    <span>{claimingLeadId === lead.id ? "Claiming..." : "Claim Lead"}</span>
+                                  </button>
+                                ) : (
+                                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
+                                    Unassigned
+                                  </span>
+                                )
                               ) : (
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
-                                  Unassigned
+                                <span className="text-[11px] text-slate-400">
+                                  Tap View to reply &amp; update
                                 </span>
                               )}
 
@@ -646,7 +804,9 @@ export function LeadsKanban({
                             <th className="py-2 px-3 whitespace-nowrap">Vehicle &amp; Message</th>
                             <th className="py-2 px-3 whitespace-nowrap">Contact</th>
                             <th className="py-2 px-3 whitespace-nowrap">Source</th>
-                            <th className="py-2 px-3 whitespace-nowrap">Assigned To</th>
+                            {isTeamMode && (
+                              <th className="py-2 px-3 whitespace-nowrap">Assigned To</th>
+                            )}
                             <th className="py-2 px-3 text-right whitespace-nowrap">Action</th>
                           </tr>
                         </thead>
@@ -655,6 +815,7 @@ export function LeadsKanban({
                             const assigneeName = lead.assignedUserId
                               ? staffNameById.get(lead.assignedUserId)
                               : undefined;
+                            const sla = getLeadSlaBadge(lead.stage, lead.createdAt);
                             return (
                               <tr
                                 key={lead.id}
@@ -673,8 +834,20 @@ export function LeadsKanban({
                                       >
                                         {lead.name}
                                       </button>
-                                      <div className="text-[10px] text-slate-400">
-                                        {formatRelativeTime(lead.createdAt)}
+                                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                        <span>{formatRelativeTime(lead.createdAt)}</span>
+                                        {sla.label && (
+                                          <span
+                                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full font-bold ${
+                                              sla.level === "critical"
+                                                ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                            }`}
+                                          >
+                                            <AlertTriangle className="w-2.5 h-2.5" />
+                                            {sla.label}
+                                          </span>
+                                        )}
                                       </div>
                                     </div>
                                   </div>
@@ -714,20 +887,34 @@ export function LeadsKanban({
                                   </span>
                                 </td>
 
-                                <td className="py-2.5 px-3 align-middle whitespace-nowrap">
-                                  {assigneeName ? (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50">
-                                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
-                                        {getInitials(assigneeName)}
+                                {isTeamMode && (
+                                  <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                    {assigneeName ? (
+                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/50">
+                                        <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0">
+                                          {getInitials(assigneeName)}
+                                        </span>
+                                        <span>{assigneeName}</span>
                                       </span>
-                                      <span>{assigneeName}</span>
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
-                                      Unassigned
-                                    </span>
-                                  )}
-                                </td>
+                                    ) : currentUserId ? (
+                                      <button
+                                        type="button"
+                                        disabled={claimingLeadId === lead.id}
+                                        onClick={() => void handleClaimLead(lead)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-[11px] font-bold transition"
+                                      >
+                                        <UserCheck className="w-3 h-3" />
+                                        <span>
+                                          {claimingLeadId === lead.id ? "Claiming..." : "Claim"}
+                                        </span>
+                                      </button>
+                                    ) : (
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-400">
+                                        Unassigned
+                                      </span>
+                                    )}
+                                  </td>
+                                )}
 
                                 <td className="py-2.5 px-3 align-middle text-right whitespace-nowrap">
                                   <button

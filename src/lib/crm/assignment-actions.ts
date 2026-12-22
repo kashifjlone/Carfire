@@ -309,7 +309,26 @@ export async function resolveAutoAssigneeForLead(params: {
       fetchTenantTeamMembers(params.dealershipId),
     ]);
 
-    if (!ruleRows || ruleRows.length === 0) return null;
+    const eligibleStaff = members.filter(
+      (m) =>
+        m.status === "active" &&
+        ["sales", "manager", "admin", "owner"].includes(m.role) &&
+        UUID_REGEX.test(m.id)
+    );
+
+    // Zero-config Solo Dealer mode: if dealership has only 1 active user and no rules, auto-assign to owner
+    if (!ruleRows || ruleRows.length === 0) {
+      if (eligibleStaff.length === 1) {
+        const soloOwner = eligibleStaff[0];
+        return {
+          assignedUserId: soloOwner.id,
+          assigneeName: soloOwner.name,
+          assigneeEmail: soloOwner.email || undefined,
+          ruleName: "Solo Dealer Auto-Route",
+        };
+      }
+      return null;
+    }
 
     let vehicleCondition: "new" | "used" | null = null;
     let branchId: string | null = null;
@@ -327,12 +346,6 @@ export async function resolveAutoAssigneeForLead(params: {
     }
 
     const rules = ruleRows.map((row) => mapDbRowToRule(row as Record<string, unknown>));
-    const eligibleStaff = members.filter(
-      (m) =>
-        m.status === "active" &&
-        ["sales", "manager", "admin", "owner"].includes(m.role) &&
-        UUID_REGEX.test(m.id)
-    );
 
     const resolution = evaluateLeadAssignmentRules({
       rules,

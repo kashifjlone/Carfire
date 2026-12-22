@@ -45,7 +45,10 @@ export async function fetchTenantVehicles(dealershipId: string): Promise<{
  * Fetches CRM leads scoped to `dealershipId` from Supabase Postgres,
  * merging with any recent in-session leads if present.
  */
-export async function fetchTenantLeads(dealershipId: string): Promise<{
+export async function fetchTenantLeads(
+  dealershipId: string,
+  branchId?: string | null
+): Promise<{
   leads: LeadItem[];
   source: "supabase" | "demo";
 }> {
@@ -59,7 +62,7 @@ export async function fetchTenantLeads(dealershipId: string): Promise<{
     const { data, error } = await admin
       .from("leads")
       .select(
-        "id, stage, vehicle_id, assigned_user_id, created_at, customer:customers(name, email, phone), vehicle:vehicles(id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
+        "id, stage, vehicle_id, assigned_user_id, created_at, customer:customers(name, email, phone), vehicle:vehicles(id, branch_id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
       )
       .eq("dealership_id", dealershipId)
       .order("created_at", { ascending: false })
@@ -77,6 +80,7 @@ export async function fetchTenantLeads(dealershipId: string): Promise<{
       const cust = (row.customer as { name?: string; email?: string; phone?: string } | null) || {};
       const veh = (row.vehicle as {
         id?: string;
+        branch_id?: string | null;
         stock_number?: string;
         year?: number;
         make?: string;
@@ -123,6 +127,7 @@ export async function fetchTenantLeads(dealershipId: string): Promise<{
         email: cust.email || "",
         phone: cust.phone || "",
         vehicleId: veh.id ? String(veh.id) : row.vehicle_id ? String(row.vehicle_id) : undefined,
+        vehicleBranchId: veh.branch_id ? String(veh.branch_id) : undefined,
         vehicleStockNumber: veh.stock_number ? String(veh.stock_number) : undefined,
         vehicleTitle: vehTitle,
         assignedUserId: row.assigned_user_id ? String(row.assigned_user_id) : undefined,
@@ -133,7 +138,11 @@ export async function fetchTenantLeads(dealershipId: string): Promise<{
       };
     });
 
-    return { leads: dbLeads, source: "supabase" };
+    const scopedLeads = branchId
+      ? dbLeads.filter((l) => !l.vehicleBranchId || l.vehicleBranchId === branchId)
+      : dbLeads;
+
+    return { leads: scopedLeads, source: "supabase" };
   } catch {
     return { leads: inMemoryLeads, source: "demo" };
   }

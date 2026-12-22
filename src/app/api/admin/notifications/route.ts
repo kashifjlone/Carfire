@@ -37,25 +37,37 @@ export async function GET() {
 
   const now = new Date();
   const upcomingCutoff = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString();
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const isSalesScoped =
+    ctx.role === "sales" && Boolean(ctx.userId && UUID_REGEX.test(ctx.userId));
+
+  let leadsQuery = admin
+    .from("leads")
+    .select(
+      "id, created_at, assigned_user_id, customers(name, phone), vehicles(year, make, model, variant)"
+    )
+    .eq("dealership_id", ctx.dealershipId)
+    .eq("stage", "new");
+
+  let tasksQuery = admin
+    .from("lead_tasks")
+    .select("id, lead_id, title, due_date")
+    .eq("dealership_id", ctx.dealershipId)
+    .eq("is_completed", false)
+    .lte("due_date", upcomingCutoff);
+
+  if (isSalesScoped && ctx.userId) {
+    leadsQuery = leadsQuery.or(
+      `assigned_user_id.eq.${ctx.userId},assigned_user_id.is.null`
+    );
+    tasksQuery = tasksQuery.or(
+      `assigned_user_id.eq.${ctx.userId},assigned_user_id.is.null`
+    );
+  }
 
   const [{ data: leadRows }, { data: taskRows }] = await Promise.all([
-    admin
-      .from("leads")
-      .select(
-        "id, created_at, assigned_user_id, customers(name, phone), vehicles(year, make, model, variant)"
-      )
-      .eq("dealership_id", ctx.dealershipId)
-      .eq("stage", "new")
-      .order("created_at", { ascending: false })
-      .limit(10),
-    admin
-      .from("lead_tasks")
-      .select("id, lead_id, title, due_date")
-      .eq("dealership_id", ctx.dealershipId)
-      .eq("is_completed", false)
-      .lte("due_date", upcomingCutoff)
-      .order("due_date", { ascending: true })
-      .limit(10),
+    leadsQuery.order("created_at", { ascending: false }).limit(10),
+    tasksQuery.order("due_date", { ascending: true }).limit(10),
   ]);
 
   const newLeads: NotificationLeadItem[] = (leadRows || []).map((row) => {
