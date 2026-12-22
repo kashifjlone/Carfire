@@ -8,6 +8,7 @@ import { SubscriptionLockOverlay } from "@/components/admin/SubscriptionLockOver
 import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncementBanner";
 import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
+import { AdminNotificationBell } from "@/components/admin/AdminNotificationBell";
 import { BranchSwitcher } from "@/components/admin/BranchSwitcher";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
@@ -111,8 +112,9 @@ export default async function AdminLayout({
             canViewAllBranches={branchScope.canViewAllBranches}
           />
           <div className="flex items-center gap-3">
+            <AdminNotificationBell initialUnreadCount={newLeadsCount} />
             <AppDownloadModal dealershipName={ctx.dealershipName} />
-            <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900">
+            <span className="hidden sm:inline-flex text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900">
               ACL s 48 Compliant
             </span>
           </div>

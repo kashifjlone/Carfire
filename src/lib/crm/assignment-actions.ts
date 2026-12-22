@@ -291,6 +291,7 @@ export async function resolveAutoAssigneeForLead(params: {
 }): Promise<{
   assignedUserId: string;
   assigneeName: string;
+  assigneeEmail?: string;
   ruleName: string;
 } | null> {
   const admin = createServiceRoleClient();
@@ -367,6 +368,7 @@ export async function resolveAutoAssigneeForLead(params: {
     return {
       assignedUserId: resolution.assignedUserId,
       assigneeName,
+      assigneeEmail: staffMember?.email || undefined,
       ruleName: resolution.ruleName,
     };
   } catch {

@@ -14,6 +14,7 @@ import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
 import { addGlobalLead, removeGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
 import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
+import { notifyOnManualLeadAssignment, notifyOnNewLead } from "@/lib/crm/notifications";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,6 +162,20 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
           },
         });
       }
+
+      void notifyOnNewLead({
+        dealershipId: data.dealershipId,
+        leadId: String(lead.id),
+        vehicleId: data.vehicleId,
+        buyerName: data.name,
+        buyerPhone: data.phone,
+        buyerEmail: data.email,
+        source: "Website Enquiry",
+        message: data.message,
+        assigneeName: autoAssign?.assigneeName,
+        assigneeEmail: autoAssign?.assigneeEmail,
+        ruleName: autoAssign?.ruleName,
+      });
     }
   }
 
@@ -365,6 +380,20 @@ export async function createManualLeadAction(input: {
       },
     });
   }
+
+  void notifyOnNewLead({
+    dealershipId: input.dealershipId,
+    leadId: String(leadRow.id),
+    buyerName: name,
+    buyerPhone: phone,
+    buyerEmail: email || undefined,
+    vehicleTitle,
+    source,
+    message,
+    assigneeName: autoAssign?.assigneeName,
+    assigneeEmail: autoAssign?.assigneeEmail,
+    ruleName: autoAssign?.ruleName,
+  });
 
   try {
     revalidatePath("/admin/leads");
@@ -585,6 +614,20 @@ async function ingestVerifiedPublicLead(params: {
           },
         });
       }
+
+      void notifyOnNewLead({
+        dealershipId: params.dealershipId,
+        leadId: String(lead.id),
+        buyerName: params.name,
+        buyerPhone: params.phone,
+        buyerEmail: params.email,
+        vehicleTitle: params.vehicleTitle,
+        source: params.source,
+        message: params.activityNote,
+        assigneeName: autoAssign?.assigneeName,
+        assigneeEmail: autoAssign?.assigneeEmail,
+        ruleName: autoAssign?.ruleName,
+      });
     }
   }
 
@@ -835,6 +878,15 @@ export async function assignLeadStaffAction(params: {
         : "Lead unassigned",
     },
   });
+
+  if (validStaffUuid) {
+    void notifyOnManualLeadAssignment({
+      dealershipId: params.dealershipId,
+      leadId: params.leadId,
+      assignedUserId: validStaffUuid,
+      assigneeName: params.assigneeName,
+    });
+  }
 
   try {
     revalidatePath("/admin/leads");
