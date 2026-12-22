@@ -7,7 +7,7 @@ import type { Vehicle } from "@/lib/types/inventory";
 import { deleteVehicleAction, setVehiclePublicationStatusAction } from "@/lib/inventory/actions";
 import { runVehiclePpsrCheckAction } from "@/lib/ppsr/actions";
 import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
-import { AddVehicleModal } from "@/components/admin/AddVehicleModal";
+import { AddVehicleModal, type ModalBranchOption } from "@/components/admin/AddVehicleModal";
 import { VehicleDetailModal } from "@/components/admin/VehicleDetailModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
@@ -19,6 +19,7 @@ interface InventoryTableProps {
   initialVehicles: Vehicle[];
   dealershipId: string;
   branchId?: string;
+  branches?: ModalBranchOption[];
   branding?: StorefrontBranding;
   dealershipName?: string;
   dealerPhone?: string;
@@ -31,6 +32,7 @@ export function InventoryTable({
   initialVehicles,
   dealershipId,
   branchId,
+  branches = [],
   branding,
   dealershipName,
   ageingMap = {},
@@ -416,6 +418,7 @@ export function InventoryTable({
       <AddVehicleModal
         dealershipId={dealershipId}
         branchId={editingVehicle?.branch_id || branchId || "22222222-2222-2222-2222-222222222222"}
+        branches={branches}
         isOpen={Boolean(editingVehicle)}
         editingVehicle={editingVehicle}
         onClose={() => setEditingVehicle(null)}

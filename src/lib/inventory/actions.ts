@@ -8,6 +8,7 @@ import { requireTenantRole } from "@/lib/auth/rbac";
 import { VehicleFormSchema, generateVehicleSlug } from "@/lib/validations/vehicle";
 import { BUCKET_NAME, buildVehicleMediaKey, createPresignedUploadUrl, s3Client } from "@/lib/storage/s3";
 import { assertCanPublishVehicles } from "@/lib/billing/entitlements";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import type { PublicationStatus, Availability } from "@/lib/types/inventory";
 
 export interface ActionResult<T = unknown> {
@@ -34,6 +35,24 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
     return { success: false, error: rbac.error || "Unauthorized" };
   }
   const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
+
+  if (process.env.NODE_ENV !== "test" && rbac.context.userId !== "demo-owner") {
+    const branchScope = await getEffectiveBranchScope({
+      userId: rbac.context.userId,
+      dealershipId: data.dealershipId,
+      role: rbac.context.role,
+    });
+    if (
+      !branchScope.canViewAllBranches &&
+      branchScope.allowedBranchIds.length > 0 &&
+      !branchScope.allowedBranchIds.includes(data.branchId)
+    ) {
+      return {
+        success: false,
+        error: "You do not have permission to add vehicles to this branch.",
+      };
+    }
+  }
 
   if (data.publicationStatus === "published") {
     const quota = await assertCanPublishVehicles({
@@ -276,14 +295,34 @@ export async function updateVehicleAction(
   const canWritePrivateFinancials = ["owner", "admin", "manager"].includes(rbac.context.role);
   const supabase = createServiceRoleClient() || (await createClient());
 
-  if (data.publicationStatus === "published") {
-    const { data: currentRow } = await supabase
-      .from("vehicles")
-      .select("publication_status")
-      .eq("id", vehicleId)
-      .eq("dealership_id", data.dealershipId)
-      .maybeSingle();
+  const { data: currentRow } = await supabase
+    .from("vehicles")
+    .select("publication_status, branch_id")
+    .eq("id", vehicleId)
+    .eq("dealership_id", data.dealershipId)
+    .maybeSingle();
 
+  if (process.env.NODE_ENV !== "test" && rbac.context.userId !== "demo-owner") {
+    const branchScope = await getEffectiveBranchScope({
+      userId: rbac.context.userId,
+      dealershipId: data.dealershipId,
+      role: rbac.context.role,
+    });
+    if (!branchScope.canViewAllBranches && branchScope.allowedBranchIds.length > 0) {
+      const existingBranchId = currentRow?.branch_id ? String(currentRow.branch_id) : null;
+      if (
+        (existingBranchId && !branchScope.allowedBranchIds.includes(existingBranchId)) ||
+        !branchScope.allowedBranchIds.includes(data.branchId)
+      ) {
+        return {
+          success: false,
+          error: "You do not have permission to edit or move vehicles in this branch.",
+        };
+      }
+    }
+  }
+
+  if (data.publicationStatus === "published") {
     if (currentRow && currentRow.publication_status !== "published") {
       const quota = await assertCanPublishVehicles({
         dealershipId: data.dealershipId,

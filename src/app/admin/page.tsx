@@ -12,7 +12,7 @@ import { calculateTrueNetProfitCents } from "@/lib/accounting/finance-types";
 import { calculateDaysInYard, classifyAgeingBucket } from "@/lib/reports/ageing";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { getDealershipEntitlements } from "@/lib/billing/entitlements";
-import { fetchDealershipBranchesAction } from "@/lib/branches/actions";
+import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { getDealershipDomainsAction } from "@/lib/domains/actions";
 import { AdminExecutiveDashboard } from "@/components/admin/AdminExecutiveDashboard";
 
@@ -20,27 +20,50 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminRootPage() {
   const ctx = await getAuthenticatedTenantContext();
+  const branchScope = await getEffectiveBranchScope({
+    userId: ctx.userId,
+    dealershipId: ctx.dealershipId,
+    role: ctx.role,
+  });
+
+  const selectedBranchId =
+    branchScope.effectiveBranchId &&
+    branchScope.effectiveBranchId !== "all" &&
+    branchScope.effectiveBranchId !== "none"
+      ? branchScope.effectiveBranchId
+      : null;
+
   const [
-    { vehicles, source },
-    { leads },
+    { vehicles: rawVehicles, source },
+    { leads: rawLeads },
     sales,
     financeOps,
     branding,
     members,
     entitlements,
-    branches,
     domains,
   ] = await Promise.all([
     fetchTenantVehicles(ctx.dealershipId),
-    fetchTenantLeads(ctx.dealershipId),
+    fetchTenantLeads(ctx.dealershipId, selectedBranchId),
     fetchTenantAccountingSales(ctx.dealershipId),
     fetchFinanceOperationsAction(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
     fetchTenantTeamMembers(ctx.dealershipId),
     getDealershipEntitlements(ctx.dealershipId),
-    fetchDealershipBranchesAction(ctx.dealershipId),
     getDealershipDomainsAction(ctx.dealershipId),
   ]);
+
+  const vehicles = selectedBranchId
+    ? rawVehicles.filter((v) => v.branch_id === selectedBranchId)
+    : branchScope.canViewAllBranches
+      ? rawVehicles
+      : rawVehicles.filter((v) => branchScope.allowedBranchIds.includes(v.branch_id));
+
+  const leads = branchScope.canViewAllBranches
+    ? rawLeads
+    : rawLeads.filter(
+        (l) => !l.vehicleBranchId || branchScope.allowedBranchIds.includes(l.vehicleBranchId)
+      );
 
   const metrics = calculateAccountingSummary(sales);
   const totalExpensesCents = financeOps.expenses.reduce((acc, e) => acc + e.amountCents, 0);
@@ -90,7 +113,7 @@ export default async function AdminRootPage() {
     .slice(0, 6)
     .map(([bodyType, count]) => ({ bodyType, count }));
 
-  const activeBranches = branches.filter((b) => b.isActive);
+  const activeBranches = branchScope.visibleBranches;
   const branchBreakdown = activeBranches
     .map((b) => {
       const branchVehicles = activeVehicles.filter((v) => v.branch_id === b.id);

@@ -616,6 +616,7 @@ export function InventoryPageClient({
         initialVehicles={filteredVehicles}
         dealershipId={dealershipId}
         branchId={effectiveAddBranchId}
+        branches={branches}
         branding={branding}
         dealershipName={dealershipName}
         dealerPhone={dealerPhone}
@@ -630,6 +631,7 @@ export function InventoryPageClient({
       <AddVehicleModal
         dealershipId={dealershipId}
         branchId={effectiveAddBranchId}
+        branches={branches}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onVehicleAdded={() => router.refresh()}

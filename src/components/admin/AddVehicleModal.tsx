@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2 } from "lucide-react";
+import { X, Plus, DollarSign, ShieldAlert, Camera, Loader2, MapPin } from "lucide-react";
 import {
   cleanupUnsavedMediaAction,
   createVehicleAction,
@@ -10,9 +10,17 @@ import {
 } from "@/lib/inventory/actions";
 import type { BodyType, Transmission, FuelType, VehicleCondition, PublicationStatus, Vehicle } from "@/lib/types/inventory";
 
+export interface ModalBranchOption {
+  id: string;
+  name: string;
+  suburb?: string;
+  state?: string;
+}
+
 interface AddVehicleModalProps {
   dealershipId: string;
   branchId: string;
+  branches?: ModalBranchOption[];
   isOpen: boolean;
   onClose: () => void;
   onVehicleAdded?: () => void;
@@ -22,6 +30,7 @@ interface AddVehicleModalProps {
 export function AddVehicleModal({
   dealershipId,
   branchId,
+  branches = [],
   isOpen,
   onClose,
   onVehicleAdded,
@@ -31,6 +40,7 @@ export function AddVehicleModal({
   const [error, setError] = useState<string | null>(null);
 
   // Form states
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(branchId);
   const [vin, setVin] = useState("");
   const [stockNumber, setStockNumber] = useState("");
   const [make, setMake] = useState("");
@@ -61,6 +71,7 @@ export function AddVehicleModal({
     setRemovedMediaIds([]);
 
     if (editingVehicle) {
+      setSelectedBranchId(editingVehicle.branch_id || branchId);
       setVin(editingVehicle.vin);
       setStockNumber(editingVehicle.stock_number);
       setMake(editingVehicle.make);
@@ -91,6 +102,7 @@ export function AddVehicleModal({
         }
       });
     } else {
+      setSelectedBranchId(branchId || branches[0]?.id || "");
       setVin("");
       setStockNumber("");
       setMake("");
@@ -109,7 +121,7 @@ export function AddVehicleModal({
       setReconditioningCostDollars("");
       setUploadedPhotos([]);
     }
-  }, [isOpen, editingVehicle, dealershipId]);
+  }, [isOpen, editingVehicle, dealershipId, branchId, branches]);
 
   const handlePhotoUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -169,7 +181,7 @@ export function AddVehicleModal({
 
     const payload = {
       dealershipId,
-      branchId,
+      branchId: selectedBranchId || branchId,
       vin: vin.trim().toUpperCase(),
       stockNumber: stockNumber.trim(),
       make: make.trim(),
@@ -237,6 +249,56 @@ export function AddVehicleModal({
               <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {/* Branch / Yard Assignment Bar */}
+            {branches.length > 0 && (
+              <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 text-xs">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-bold text-slate-800 dark:text-slate-100">
+                      Branch / Yard Location
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {branches.length > 1
+                        ? editingVehicle
+                          ? "Change yard to transfer this vehicle between branches."
+                          : "Choose which branch/yard this vehicle belongs to."
+                        : "Vehicles you add are automatically assigned to your branch."}
+                    </div>
+                  </div>
+                </div>
+
+                {branches.length > 1 ? (
+                  <select
+                    aria-label="Vehicle Branch or Yard"
+                    required
+                    value={selectedBranchId}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    className="sm:min-w-[230px] px-3 py-2 text-xs font-bold rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                        {b.suburb || b.state
+                          ? ` (${[b.suburb, b.state].filter(Boolean).join(", ")})`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 text-xs font-bold text-blue-700 dark:text-blue-300">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>
+                      {branches[0].name}
+                      {branches[0].state ? ` (${branches[0].state})` : ""}
+                    </span>
+                  </span>
+                )}
               </div>
             )}
 
