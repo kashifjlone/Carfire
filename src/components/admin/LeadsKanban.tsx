@@ -21,6 +21,7 @@ import {
   TrendingUp,
   ChevronDown,
   ChevronRight,
+  Zap,
 } from "lucide-react";
 import {
   createManualLeadAction,
@@ -29,9 +30,11 @@ import {
 } from "@/lib/crm/actions";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
+import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRulesModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
 import type { SellableVehicleOption } from "@/lib/deals/actions";
 import type { StorefrontBranding } from "@/lib/branding/schema";
+import type { LeadAssignmentRule } from "@/lib/crm/assignment-rules";
 
 export interface TradeInPhotoAttachment {
   slot: "front" | "rear" | "interior" | "odometer";
@@ -135,6 +138,7 @@ interface LeadsKanbanProps {
   branding?: StorefrontBranding;
   vehicles?: SellableVehicleOption[];
   staffMembers?: StaffOption[];
+  initialAssignmentRules?: LeadAssignmentRule[];
 }
 
 export function LeadsKanban({
@@ -145,8 +149,12 @@ export function LeadsKanban({
   branding,
   vehicles = [],
   staffMembers = [],
+  initialAssignmentRules = [],
 }: LeadsKanbanProps) {
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
+  const [assignmentRules, setAssignmentRules] =
+    useState<LeadAssignmentRule[]>(initialAssignmentRules);
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | "active" | LeadItem["stage"]>("all");
@@ -307,6 +315,17 @@ export function LeadsKanban({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsRulesOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-bold transition shadow-sm"
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-600" />
+            <span>
+              Auto-Assign Rules ({assignmentRules.filter((r) => r.isActive).length})
+            </span>
+          </button>
+
           <Link
             href="/admin/messages"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-xs font-bold transition shadow-sm"
@@ -1018,6 +1037,16 @@ export function LeadsKanban({
         lead={smsLead}
         isOpen={Boolean(smsLead)}
         onClose={() => setSmsLead(null)}
+      />
+
+      {/* CRM Auto-Assignment Rules Modal */}
+      <LeadAssignmentRulesModal
+        isOpen={isRulesOpen}
+        onClose={() => setIsRulesOpen(false)}
+        dealershipId={dealershipId}
+        staffMembers={staffMembers}
+        rules={assignmentRules}
+        onRulesChange={setAssignmentRules}
       />
     </div>
   );

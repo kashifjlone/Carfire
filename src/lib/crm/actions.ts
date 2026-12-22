@@ -13,6 +13,7 @@ import {
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { checkFormRateLimit } from "@/lib/security/rate-limit";
 import { addGlobalLead, removeGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
+import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -119,14 +120,21 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
     customerId = newCustomer?.id || null;
   }
 
-  // (c) Create actionable lead
+  // (c) Create actionable lead (with automatic CRM rule assignment)
   if (customerId) {
+    const autoAssign = await resolveAutoAssigneeForLead({
+      dealershipId: data.dealershipId,
+      rawSource: "website_enquiry",
+      vehicleId: data.vehicleId,
+    });
+
     const { data: lead } = await supabase
       .from("leads")
       .insert({
         dealership_id: data.dealershipId,
         customer_id: customerId,
         vehicle_id: data.vehicleId || null,
+        assigned_user_id: autoAssign?.assignedUserId || null,
         stage: "new",
       })
       .select("id")
@@ -142,6 +150,17 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
           note: `New enquiry received via website: "${data.message || "General enquiry"}"`,
         },
       });
+
+      if (autoAssign) {
+        await supabase.from("lead_activities").insert({
+          dealership_id: data.dealershipId,
+          lead_id: lead.id,
+          activity_type: "note",
+          details: {
+            note: `Auto-assigned to ${autoAssign.assigneeName} via rule "${autoAssign.ruleName}"`,
+          },
+        });
+      }
     }
   }
 
@@ -297,12 +316,19 @@ export async function createManualLeadAction(input: {
     customerId = createdCust.id;
   }
 
+  const autoAssign = await resolveAutoAssigneeForLead({
+    dealershipId: input.dealershipId,
+    rawSource: source,
+    vehicleId: validVehicleId,
+  });
+
   const { data: leadRow, error: leadErr } = await supabase
     .from("leads")
     .insert({
       dealership_id: input.dealershipId,
       customer_id: customerId,
       vehicle_id: validVehicleId || null,
+      assigned_user_id: autoAssign?.assignedUserId || null,
       stage: "new",
     })
     .select("id, created_at")
@@ -328,6 +354,18 @@ export async function createManualLeadAction(input: {
     details: { note: noteText },
   });
 
+  if (autoAssign) {
+    await supabase.from("lead_activities").insert({
+      dealership_id: input.dealershipId,
+      lead_id: leadRow.id,
+      user_id: rbac.context?.userId || null,
+      activity_type: "note",
+      details: {
+        note: `Auto-assigned to ${autoAssign.assigneeName} via rule "${autoAssign.ruleName}"`,
+      },
+    });
+  }
+
   try {
     revalidatePath("/admin/leads");
     revalidatePath("/admin");
@@ -344,6 +382,7 @@ export async function createManualLeadAction(input: {
       phone,
       vehicleId: validVehicleId,
       vehicleTitle,
+      assignedUserId: autoAssign?.assignedUserId,
       source,
       stage: "new",
       createdAt: String(leadRow.created_at),
@@ -510,12 +549,19 @@ async function ingestVerifiedPublicLead(params: {
   }
 
   if (customerId) {
+    const autoAssign = await resolveAutoAssigneeForLead({
+      dealershipId: params.dealershipId,
+      rawSource: params.source,
+      vehicleId: params.vehicleId,
+    });
+
     const { data: lead } = await supabase
       .from("leads")
       .insert({
         dealership_id: params.dealershipId,
         customer_id: customerId,
         vehicle_id: params.vehicleId || null,
+        assigned_user_id: autoAssign?.assignedUserId || null,
         stage: params.stage,
       })
       .select("id")
@@ -528,6 +574,17 @@ async function ingestVerifiedPublicLead(params: {
         activity_type: "note",
         details: { note: params.activityNote },
       });
+
+      if (autoAssign) {
+        await supabase.from("lead_activities").insert({
+          dealership_id: params.dealershipId,
+          lead_id: lead.id,
+          activity_type: "note",
+          details: {
+            note: `Auto-assigned to ${autoAssign.assigneeName} via rule "${autoAssign.ruleName}"`,
+          },
+        });
+      }
     }
   }
 

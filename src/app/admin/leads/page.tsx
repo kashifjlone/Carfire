@@ -7,16 +7,18 @@ import {
   fetchTenantVehicles,
 } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
+import { fetchLeadAssignmentRulesAction } from "@/lib/crm/assignment-actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLeadsPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [{ leads, source }, { vehicles }, teamMembers, branding] = await Promise.all([
+  const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes] = await Promise.all([
     fetchTenantLeads(ctx.dealershipId),
     fetchTenantVehicles(ctx.dealershipId),
     fetchTenantTeamMembers(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
+    fetchLeadAssignmentRulesAction(ctx.dealershipId),
   ]);
 
   const sellableVehicles = vehicles
@@ -49,6 +51,7 @@ export default async function AdminLeadsPage() {
       branding={branding}
       vehicles={sellableVehicles}
       staffMembers={staffOptions}
+      initialAssignmentRules={rulesRes.rules}
     />
   );
 }
