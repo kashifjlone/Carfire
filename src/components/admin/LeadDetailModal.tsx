@@ -27,12 +27,13 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { UnifiedLeadChatPanel } from "@/components/admin/UnifiedLeadChatPanel";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
+import { hasLeadPhone } from "@/lib/crm/workflow";
 import {
-  buildLeadEmailReplyHref,
-  buildLeadWhatsAppReplyUrl,
-  hasLeadPhone,
-} from "@/lib/crm/workflow";
+  mapActivitiesToUnifiedTimeline,
+  type ComposerChannel,
+} from "@/lib/crm/omnichannel";
 import {
   addLeadNoteAction,
   addLeadTaskAction,
@@ -67,7 +68,7 @@ interface LeadDetailModalProps {
   onStageChange: (leadId: string, stage: LeadItem["stage"]) => void;
   onAssigneeChange?: (leadId: string, userId: string | undefined) => void;
   onDeleteLead?: (lead: LeadItem) => void;
-  onOpenSms: (lead: LeadItem) => void;
+  onOpenSms?: (lead: LeadItem) => void;
   onCreateDeal?: (lead: LeadItem) => void;
 }
 
@@ -79,10 +80,11 @@ function getInitials(name: string): string {
 }
 
 /**
- * Clean 3-tab CRM Lead Detail Modal:
+ * Clean 4-tab CRM Lead Detail Modal:
  * 1. Overview (Quick contact, stage, salesperson assignment, enquiry details)
- * 2. Tasks (Follow-up reminders with due dates & completion toggle)
- * 3. Notes & History (Internal sales notes, call logs, timeline)
+ * 2. Chat (Unified Omnichannel Hub: SMS, WhatsApp, Email, Call logs in one timeline)
+ * 3. Tasks (Follow-up reminders with due dates & completion toggle)
+ * 4. Notes & History (Internal sales notes, call logs, timeline)
  */
 export function LeadDetailModal({
   lead,
@@ -94,10 +96,10 @@ export function LeadDetailModal({
   onStageChange,
   onAssigneeChange,
   onDeleteLead,
-  onOpenSms,
   onCreateDeal,
 }: LeadDetailModalProps) {
-  const [activeTab, setActiveTab] = useState<"overview" | "tasks" | "notes">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "chat" | "tasks" | "notes">("overview");
+  const [chatChannel, setChatChannel] = useState<ComposerChannel>("sms");
   const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
   const [tasks, setTasks] = useState<LeadTaskEntry[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
@@ -157,19 +159,15 @@ export function LeadDetailModal({
 
   const activeStage = stages.find((s) => s.key === lead.stage);
   const phoneReady = hasLeadPhone(lead.phone);
-  const whatsAppHref = buildLeadWhatsAppReplyUrl({
-    name: lead.name,
-    phone: lead.phone,
-    vehicleTitle: lead.vehicleTitle,
-    dealershipName,
-  });
-  const emailHref = buildLeadEmailReplyHref({
-    name: lead.name,
-    email: lead.email,
-    vehicleTitle: lead.vehicleTitle,
-    dealershipName,
-  });
+  const emailReady = Boolean(lead.email && lead.email.includes("@"));
   const openTasksCount = tasks.filter((t) => !t.isCompleted).length;
+  const chatCount = mapActivitiesToUnifiedTimeline(activities).length;
+
+  const openChatWithChannel = (channel: ComposerChannel) => {
+    setReplyMenuOpen(false);
+    setChatChannel(channel);
+    setActiveTab("chat");
+  };
 
   const handleSaveNote = async (activityType: "note" | "call_logged") => {
     if (!noteText.trim()) return;
@@ -292,8 +290,8 @@ export function LeadDetailModal({
             </button>
           </div>
 
-          {/* 3-Tab Navigation */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] sm:text-xs font-bold">
+          {/* 4-Tab Navigation */}
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10.5px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("overview")}
@@ -305,6 +303,18 @@ export function LeadDetailModal({
             >
               <User className="w-3.5 h-3.5 shrink-0" />
               <span>Overview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("chat")}
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
+                activeTab === "chat"
+                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Chat{chatCount > 0 ? ` (${chatCount})` : ""}</span>
             </button>
             <button
               type="button"
@@ -406,19 +416,15 @@ export function LeadDetailModal({
                 </div>
               )}
 
-              {/* Quick Actions: View Chat & Reply Dropdown */}
+              {/* Quick Actions: Open Unified Chat & Reply Channel Shortcuts */}
               <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
                 <button
                   type="button"
-                  disabled={!phoneReady}
-                  onClick={() => {
-                    onClose();
-                    onOpenSms(lead);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                  onClick={() => openChatWithChannel(phoneReady ? "sms" : "email")}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                  <span>View Chat</span>
+                  <span>View Chat{chatCount > 0 ? ` (${chatCount})` : ""}</span>
                 </button>
 
                 <div className="relative" ref={replyMenuRef}>
@@ -477,46 +483,31 @@ export function LeadDetailModal({
                             </div>
                           )}
 
-                          {whatsAppHref ? (
-                            <a
-                              href={whatsAppHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              role="menuitem"
-                              onClick={() => setReplyMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
-                            >
-                              <span className="w-7 h-7 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
-                                <WhatsAppIcon className="w-4 h-4" />
-                              </span>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-900 dark:text-slate-100">
-                                  WhatsApp
-                                </div>
-                                <div className="text-[10.5px] text-slate-400">Open WhatsApp chat</div>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={!phoneReady}
+                            onClick={() => openChatWithChannel("whatsapp")}
+                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
+                              <WhatsAppIcon className="w-4 h-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100">
+                                WhatsApp
                               </div>
-                            </a>
-                          ) : (
-                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                              <span className="w-7 h-7 rounded-lg bg-[#25D366]/40 text-white flex items-center justify-center shrink-0">
-                                <WhatsAppIcon className="w-4 h-4" />
-                              </span>
-                              <div>
-                                <div className="font-bold text-slate-500">WhatsApp</div>
-                                <div className="text-[10px] text-slate-400">No phone number</div>
+                              <div className="text-[10.5px] text-slate-400">
+                                {phoneReady ? "Compose, log & open WhatsApp" : "No phone number"}
                               </div>
                             </div>
-                          )}
+                          </button>
 
                           <button
                             type="button"
                             role="menuitem"
                             disabled={!phoneReady}
-                            onClick={() => {
-                              setReplyMenuOpen(false);
-                              onClose();
-                              onOpenSms(lead);
-                            }}
+                            onClick={() => openChatWithChannel("sms")}
                             className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
                           >
                             <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -527,41 +518,30 @@ export function LeadDetailModal({
                                 Two-Way SMS
                               </div>
                               <div className="text-[10.5px] text-slate-400">
-                                {phoneReady ? "Send SMS reply" : "No phone number"}
+                                {phoneReady ? "Send in-app SMS reply" : "No phone number"}
                               </div>
                             </div>
                           </button>
 
-                          {emailHref ? (
-                            <a
-                              href={emailHref}
-                              role="menuitem"
-                              onClick={() => setReplyMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition"
-                            >
-                              <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
-                                <Mail className="w-3.5 h-3.5" />
-                              </span>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-900 dark:text-slate-100">
-                                  Send Email
-                                </div>
-                                <div className="text-[10.5px] text-slate-400 truncate">
-                                  {lead.email}
-                                </div>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={!emailReady}
+                            onClick={() => openChatWithChannel("email")}
+                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
+                              <Mail className="w-3.5 h-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100">
+                                Send Email
                               </div>
-                            </a>
-                          ) : (
-                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                              <span className="w-7 h-7 rounded-lg bg-violet-200 dark:bg-violet-950 text-violet-500 flex items-center justify-center shrink-0">
-                                <Mail className="w-3.5 h-3.5" />
-                              </span>
-                              <div>
-                                <div className="font-bold text-slate-500">Send Email</div>
-                                <div className="text-[10px] text-slate-400">No email address</div>
+                              <div className="text-[10.5px] text-slate-400 truncate">
+                                {emailReady ? lead.email : "No email address"}
                               </div>
                             </div>
-                          )}
+                          </button>
                         </div>
                       )}
                     </div>
@@ -605,6 +585,19 @@ export function LeadDetailModal({
                 </div>
               )}
             </>
+          )}
+
+          {activeTab === "chat" && (
+            <UnifiedLeadChatPanel
+              lead={lead}
+              dealershipId={dealershipId}
+              dealershipName={dealershipName}
+              activities={activities}
+              initialChannel={chatChannel}
+              onActivityAdded={(newActivity) =>
+                setActivities((prev) => [newActivity, ...prev])
+              }
+            />
           )}
 
           {activeTab === "tasks" && (
@@ -744,6 +737,8 @@ export function LeadDetailModal({
                     const summary =
                       typeof act.details.note === "string"
                         ? act.details.note
+                        : typeof act.details.body === "string"
+                        ? act.details.body
                         : typeof act.details.stage === "string"
                         ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
                         : act.activityType.replace(/_/g, " ");

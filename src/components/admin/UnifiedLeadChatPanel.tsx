@@ -1,0 +1,806 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Send,
+  Mail,
+  MessageSquare,
+  Phone,
+  PhoneCall,
+  ShieldCheck,
+  Ban,
+  Loader2,
+  CheckCheck,
+  ExternalLink,
+  Sparkles,
+  Check,
+} from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import type { LeadItem } from "@/components/admin/LeadsKanban";
+import type { LeadActivityEntry } from "@/lib/crm/actions";
+import type { SmsMessage } from "@/lib/crm/sms";
+import { hasLeadPhone } from "@/lib/crm/workflow";
+import {
+  getLeadSmsThreadAction,
+  sendLeadSmsAction,
+  simulateInboundSmsReplyAction,
+} from "@/lib/crm/sms-actions";
+import {
+  buildQuickReplyTemplates,
+  CALL_OUTCOME_LABELS,
+  mapActivitiesToUnifiedTimeline,
+  type CallOutcome,
+  type ChatChannel,
+  type ComposerChannel,
+  type UnifiedChatMessage,
+} from "@/lib/crm/omnichannel";
+import {
+  logLeadCallOutcomeAction,
+  logLeadWhatsAppMessageAction,
+  sendLeadEmailReplyAction,
+} from "@/lib/crm/omnichannel-actions";
+
+interface UnifiedLeadChatPanelProps {
+  lead: LeadItem;
+  dealershipId: string;
+  dealershipName?: string;
+  activities: LeadActivityEntry[];
+  initialChannel?: ComposerChannel;
+  onActivityAdded: (activity: LeadActivityEntry) => void;
+}
+
+const CALL_OUTCOMES: CallOutcome[] = [
+  "answered",
+  "no_answer",
+  "voicemail",
+  "callback_requested",
+];
+
+export function UnifiedLeadChatPanel({
+  lead,
+  dealershipId,
+  dealershipName,
+  activities,
+  initialChannel,
+  onActivityAdded,
+}: UnifiedLeadChatPanelProps) {
+  const phoneReady = hasLeadPhone(lead.phone);
+  const emailReady = Boolean(lead.email && lead.email.includes("@"));
+
+  const resolveDefaultChannel = (preferred?: ComposerChannel): ComposerChannel => {
+    if (preferred === "email" && emailReady) return "email";
+    if (preferred === "whatsapp" && phoneReady) return "whatsapp";
+    if (preferred === "sms" && phoneReady) return "sms";
+    if (phoneReady) return "sms";
+    if (emailReady) return "email";
+    return "sms";
+  };
+
+  const [composerChannel, setComposerChannel] = useState<ComposerChannel>(() =>
+    resolveDefaultChannel(initialChannel)
+  );
+  const [filterChannel, setFilterChannel] = useState<"all" | ChatChannel>("all");
+  const [smsThread, setSmsThread] = useState<SmsMessage[]>([]);
+  const [smsOptedOut, setSmsOptedOut] = useState(false);
+
+  const [draft, setDraft] = useState("");
+  const [emailSubject, setEmailSubject] = useState(() =>
+    lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
+  );
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Quick call logger drawer
+  const [callDrawerOpen, setCallDrawerOpen] = useState(false);
+  const [callOutcome, setCallOutcome] = useState<CallOutcome>("answered");
+  const [callNote, setCallNote] = useState("");
+  const [loggingCall, setLoggingCall] = useState(false);
+
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const templates = useMemo(
+    () =>
+      buildQuickReplyTemplates({
+        buyerName: lead.name,
+        vehicleTitle: lead.vehicleTitle,
+        dealershipName,
+      }),
+    [lead.name, lead.vehicleTitle, dealershipName]
+  );
+
+  // Sync channel if parent opens Chat targeting a specific channel
+  useEffect(() => {
+    if (initialChannel) {
+      setComposerChannel(resolveDefaultChannel(initialChannel));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialChannel, lead.id]);
+
+  // Load SMS thread & opt-out status for this lead
+  useEffect(() => {
+    setError(null);
+    setNotice(null);
+    setCallDrawerOpen(false);
+    setEmailSubject(
+      lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
+    );
+    getLeadSmsThreadAction(lead.id, lead.phone).then((res) => {
+      if (res.success) {
+        setSmsThread(res.thread || []);
+        setSmsOptedOut(Boolean(res.optedOut));
+      }
+    });
+  }, [lead.id, lead.phone, lead.vehicleTitle]);
+
+  const timeline = useMemo(
+    () => mapActivitiesToUnifiedTimeline(activities, smsThread),
+    [activities, smsThread]
+  );
+
+  const channelCounts = useMemo(() => {
+    const counts = { all: timeline.length, sms: 0, whatsapp: 0, email: 0, call: 0 };
+    for (const m of timeline) {
+      counts[m.channel] += 1;
+    }
+    return counts;
+  }, [timeline]);
+
+  const visibleMessages = useMemo(() => {
+    if (filterChannel === "all") return timeline;
+    return timeline.filter((m) => m.channel === filterChannel);
+  }, [timeline, filterChannel]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [visibleMessages.length, filterChannel]);
+
+  const showNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 3500);
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (sending) return;
+    setError(null);
+
+    if (composerChannel === "sms") {
+      if (!phoneReady) {
+        setError("Buyer does not have a valid phone number for SMS.");
+        return;
+      }
+      if (smsOptedOut) {
+        setError("SMS blocked: buyer opted out via STOP (Spam Act 2003).");
+        return;
+      }
+      if (!draft.trim()) return;
+
+      setSending(true);
+      const res = await sendLeadSmsAction({
+        leadId: lead.id,
+        toPhone: lead.phone,
+        message: draft.trim(),
+      });
+      setSending(false);
+
+      if (!res.success) {
+        setError(res.error || "Failed to send SMS.");
+        setSmsOptedOut(Boolean(res.optedOut));
+        return;
+      }
+
+      const updatedThread = res.thread || [];
+      setSmsThread(updatedThread);
+      const latest = updatedThread[updatedThread.length - 1];
+      if (latest) {
+        onActivityAdded({
+          id: latest.id,
+          activityType: "note",
+          details: {
+            channel: "sms",
+            direction: "outbound",
+            body: latest.body,
+            phoneE164: latest.phoneE164,
+            note: `SMS sent: ${latest.body}`,
+          },
+          createdAt: new Date().toISOString(),
+        });
+      }
+      setDraft("");
+      showNotice("SMS sent & logged.");
+      return;
+    }
+
+    if (composerChannel === "whatsapp") {
+      if (!phoneReady) {
+        setError("Buyer does not have a valid phone number for WhatsApp.");
+        return;
+      }
+      if (!draft.trim()) return;
+
+      setSending(true);
+      const res = await logLeadWhatsAppMessageAction({
+        dealershipId,
+        leadId: lead.id,
+        toPhone: lead.phone,
+        toName: lead.name,
+        message: draft.trim(),
+        vehicleTitle: lead.vehicleTitle,
+      });
+      setSending(false);
+
+      if (!res.success) {
+        setError(res.error || "Could not prepare WhatsApp message.");
+        return;
+      }
+
+      if (res.activity) {
+        onActivityAdded(res.activity);
+      }
+      setDraft("");
+      if (res.waUrl) {
+        window.open(res.waUrl, "_blank", "noopener,noreferrer");
+      }
+      showNotice("Logged to CRM & opened in WhatsApp.");
+      return;
+    }
+
+    // Email mode (in-app Brevo dispatch)
+    if (!emailReady) {
+      setError("Buyer does not have a valid email address.");
+      return;
+    }
+    if (!draft.trim() || !emailSubject.trim()) {
+      setError("Please enter both a subject and message for email.");
+      return;
+    }
+
+    setSending(true);
+    const res = await sendLeadEmailReplyAction({
+      dealershipId,
+      leadId: lead.id,
+      toEmail: lead.email,
+      toName: lead.name,
+      subject: emailSubject.trim(),
+      body: draft.trim(),
+      vehicleTitle: lead.vehicleTitle,
+    });
+    setSending(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to send email.");
+      return;
+    }
+
+    if (res.activity) {
+      onActivityAdded(res.activity);
+    }
+    setDraft("");
+    showNotice(
+      res.mode === "live"
+        ? "Email sent via Brevo & logged."
+        : "Email logged (Brevo sandbox mode)."
+    );
+  };
+
+  const handleSimulateStop = async () => {
+    setError(null);
+    const res = await simulateInboundSmsReplyAction({
+      leadId: lead.id,
+      fromPhone: lead.phone,
+      body: "STOP",
+    });
+    if (res.success) {
+      setSmsThread(res.thread || []);
+      setSmsOptedOut(Boolean(res.optedOut));
+      onActivityAdded({
+        id: `sms-stop-${Date.now()}`,
+        activityType: "note",
+        details: {
+          channel: "sms",
+          direction: "inbound",
+          body: "STOP",
+          optedOut: true,
+          note: "Buyer replied STOP (opted out)",
+        },
+        createdAt: new Date().toISOString(),
+      });
+    }
+  };
+
+  const handleLogCall = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loggingCall) return;
+    setLoggingCall(true);
+    setError(null);
+
+    const res = await logLeadCallOutcomeAction({
+      dealershipId,
+      leadId: lead.id,
+      phone: lead.phone,
+      outcome: callOutcome,
+      notes: callNote.trim() || undefined,
+    });
+    setLoggingCall(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to log call.");
+      return;
+    }
+
+    if (res.activity) {
+      onActivityAdded(res.activity);
+    }
+    setCallNote("");
+    setCallDrawerOpen(false);
+    showNotice("Call outcome logged to timeline.");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (composerChannel === "email") {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        void handleSend();
+      }
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
+  };
+
+  const renderMessageBubble = (msg: UnifiedChatMessage) => {
+    if (msg.channel === "call") {
+      return (
+        <div key={msg.id} className="flex justify-center">
+          <div className="max-w-[92%] inline-flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/95 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] shadow-2xs">
+            <PhoneCall className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+            <span className="font-bold">Call</span>
+            <span>•</span>
+            <span className="break-words">{msg.body}</span>
+            <span className="text-[10px] text-slate-400 ml-1">{msg.timestampLabel}</span>
+          </div>
+        </div>
+      );
+    }
+
+    const isOutbound = msg.direction === "outbound";
+
+    const channelBadge =
+      msg.channel === "whatsapp" ? (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/20 text-[9.5px] font-bold uppercase tracking-wide">
+          <WhatsAppIcon className="w-2.5 h-2.5 shrink-0" />
+          <span>WhatsApp</span>
+        </span>
+      ) : msg.channel === "email" ? (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/20 text-[9.5px] font-bold uppercase tracking-wide">
+          <Mail className="w-2.5 h-2.5 shrink-0" />
+          <span>Email</span>
+        </span>
+      ) : (
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
+          }`}
+        >
+          <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+          <span>SMS</span>
+        </span>
+      );
+
+    const bubbleClass = !isOutbound
+      ? "bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-2xl rounded-tl-xs"
+      : msg.channel === "whatsapp"
+      ? "bg-gradient-to-br from-emerald-600 to-teal-600 text-white rounded-2xl rounded-tr-xs"
+      : msg.channel === "email"
+      ? "bg-gradient-to-br from-violet-600 to-indigo-600 text-white rounded-2xl rounded-tr-xs"
+      : "bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl rounded-tr-xs";
+
+    const metaTextClass = !isOutbound
+      ? "text-slate-400"
+      : msg.channel === "whatsapp"
+      ? "text-emerald-100/85"
+      : msg.channel === "email"
+      ? "text-violet-100/85"
+      : "text-blue-100/85";
+
+    return (
+      <div
+        key={msg.id}
+        className={`flex ${isOutbound ? "justify-end" : "justify-start"}`}
+      >
+        <div
+          className={`max-w-[88%] sm:max-w-[80%] px-3 py-2 text-[12px] leading-relaxed shadow-xs whitespace-pre-line break-words ${bubbleClass}`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-1">
+            {channelBadge}
+            {msg.channel === "whatsapp" && isOutbound && (
+              <span className="text-[9.5px] opacity-85">Opened wa.me</span>
+            )}
+            {msg.channel === "email" && msg.status === "sandbox" && (
+              <span className="text-[9.5px] opacity-85">Sandbox</span>
+            )}
+          </div>
+
+          {msg.channel === "email" && msg.subject && (
+            <div className="font-bold text-[11.5px] pb-1 mb-1 border-b border-white/20">
+              {msg.subject}
+            </div>
+          )}
+
+          <div>{msg.body}</div>
+
+          <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${metaTextClass}`}>
+            <span>{msg.timestampLabel}</span>
+            {isOutbound && <CheckCheck className="w-3.5 h-3.5 shrink-0" />}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const canSendCurrent =
+    !sending &&
+    Boolean(draft.trim()) &&
+    ((composerChannel === "sms" && phoneReady && !smsOptedOut) ||
+      (composerChannel === "whatsapp" && phoneReady) ||
+      (composerChannel === "email" && emailReady && Boolean(emailSubject.trim())));
+
+  return (
+    <div className="flex flex-col h-[56vh] sm:h-[430px] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
+      {/* Top Filter & Quick Call Strip */}
+      <div className="px-2.5 sm:px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+          {(
+            [
+              { key: "all", label: "All", count: channelCounts.all },
+              { key: "sms", label: "SMS", count: channelCounts.sms },
+              { key: "whatsapp", label: "WhatsApp", count: channelCounts.whatsapp },
+              { key: "email", label: "Email", count: channelCounts.email },
+              { key: "call", label: "Calls", count: channelCounts.call },
+            ] as const
+          ).map((tab) => {
+            const active = filterChannel === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilterChannel(tab.key)}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition shrink-0 ${
+                  active
+                    ? "bg-slate-900 dark:bg-blue-600 text-white shadow-2xs"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                {tab.label}
+                {tab.count > 0 ? ` (${tab.count})` : ""}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {phoneReady && (
+            <a
+              href={`tel:${lead.phone}`}
+              title={`Dial ${lead.phone}`}
+              aria-label={`Dial ${lead.phone}`}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold transition"
+            >
+              <Phone className="w-3 h-3" />
+              <span className="hidden sm:inline">Dial</span>
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => setCallDrawerOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition ${
+              callDrawerOpen
+                ? "border-blue-500 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
+            }`}
+          >
+            <PhoneCall className="w-3 h-3 text-emerald-600" />
+            <span>Log Call</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Inline 1-Click Call Outcome Bar */}
+      {callDrawerOpen && (
+        <form
+          onSubmit={handleLogCall}
+          className="px-3 py-2.5 bg-slate-100/90 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CALL_OUTCOMES.map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setCallOutcome(outcome)}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition ${
+                  callOutcome === outcome
+                    ? "bg-slate-900 dark:bg-blue-600 text-white border-transparent"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {CALL_OUTCOME_LABELS[outcome]}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={callNote}
+              onChange={(e) => setCallNote(e.target.value)}
+              placeholder="Optional call summary (e.g. booked Saturday 11am)..."
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+            <button
+              type="submit"
+              disabled={loggingCall}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 shrink-0"
+            >
+              {loggingCall ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Check className="w-3 h-3" />
+              )}
+              <span>Save</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Unified Chronological Chat Timeline */}
+      <div
+        className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 min-h-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px)",
+          backgroundSize: "18px 18px",
+        }}
+      >
+        {/* Spam Act Notice when SMS mode is active */}
+        {composerChannel === "sms" && (
+          <div className="flex justify-center">
+            {smsOptedOut ? (
+              <div className="max-w-[95%] px-3 py-1.5 rounded-xl bg-rose-100/95 dark:bg-rose-950/90 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[10.5px] font-semibold flex items-center gap-1.5">
+                <Ban className="w-3.5 h-3.5 shrink-0" />
+                <span>Buyer replied STOP — SMS blocked (Spam Act 2003). Switch to Email or WhatsApp.</span>
+              </div>
+            ) : (
+              <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-blue-50/95 dark:bg-slate-900 border border-blue-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[10px] flex flex-wrap items-center justify-center gap-1.5">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <ShieldCheck className="w-3 h-3 text-blue-600 dark:text-sky-400 shrink-0" />
+                  <span>Spam Act 2003: &ldquo;Reply STOP to opt out&rdquo; auto-appended on SMS</span>
+                </span>
+                {phoneReady && (
+                  <button
+                    type="button"
+                    onClick={handleSimulateStop}
+                    className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-[9.5px] font-bold text-blue-700 dark:text-sky-300 hover:bg-rose-50 hover:text-rose-700 transition"
+                  >
+                    Simulate STOP
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {visibleMessages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <div className="px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 shadow-2xs max-w-xs">
+              {filterChannel === "all"
+                ? "No messages yet. Pick SMS, WhatsApp, or Email below — every reply stays synced in one timeline."
+                : `No ${filterChannel.toUpperCase()} activity recorded yet.`}
+            </div>
+          </div>
+        ) : (
+          visibleMessages.map(renderMessageBubble)
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {/* Status / Error Feedback Strip */}
+      {error && (
+        <div className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/70 border-t border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-[11px] font-semibold shrink-0">
+          {error}
+        </div>
+      )}
+      {notice && !error && (
+        <div className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/60 border-t border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold shrink-0">
+          {notice}
+        </div>
+      )}
+
+      {/* Bottom Omnichannel Composer */}
+      <form
+        onSubmit={handleSend}
+        className="px-2.5 sm:px-3 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 space-y-2 shrink-0"
+      >
+        {/* Mode Switcher + Quick Templates Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          {/* Channel Switcher Pill */}
+          <div
+            role="radiogroup"
+            aria-label="Reply channel"
+            className="inline-grid grid-cols-3 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "sms"}
+              disabled={!phoneReady}
+              onClick={() => {
+                setComposerChannel("sms");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
+                composerChannel === "sms"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <MessageSquare className="w-3 h-3 shrink-0" />
+              <span>SMS</span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "whatsapp"}
+              disabled={!phoneReady}
+              onClick={() => {
+                setComposerChannel("whatsapp");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
+                composerChannel === "whatsapp"
+                  ? "bg-[#25D366] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <WhatsAppIcon className="w-3 h-3 shrink-0" />
+              <span>WhatsApp</span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "email"}
+              disabled={!emailReady}
+              onClick={() => {
+                setComposerChannel("email");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
+                composerChannel === "email"
+                  ? "bg-violet-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Mail className="w-3 h-3 shrink-0" />
+              <span>Email</span>
+            </button>
+          </div>
+
+          {/* Quick-Reply Templates */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <Sparkles className="w-3 h-3 text-slate-400 shrink-0" />
+            {templates.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => {
+                  setDraft(tpl.body);
+                  if (composerChannel === "email") {
+                    setEmailSubject(tpl.subject);
+                  }
+                }}
+                className="px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-blue-400 hover:text-blue-600 text-[10px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap transition shrink-0"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Email Subject Line (Email mode only) */}
+        {composerChannel === "email" && (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl border border-violet-200 dark:border-violet-800/80 bg-violet-50/40 dark:bg-violet-950/20">
+            <span className="text-[10.5px] font-bold text-violet-700 dark:text-violet-300 shrink-0">
+              Subject:
+            </span>
+            <input
+              type="text"
+              value={emailSubject}
+              onChange={(e) => setEmailSubject(e.target.value)}
+              placeholder="Email subject..."
+              className="flex-1 min-w-0 bg-transparent text-[11.5px] font-medium text-slate-900 dark:text-slate-100 focus:outline-none"
+            />
+          </div>
+        )}
+
+        {/* Input & Dynamic Send Button */}
+        <div className="flex items-end gap-2">
+          <textarea
+            rows={2}
+            disabled={
+              (composerChannel === "sms" && (!phoneReady || smsOptedOut)) ||
+              (composerChannel === "whatsapp" && !phoneReady) ||
+              (composerChannel === "email" && !emailReady)
+            }
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              composerChannel === "sms"
+                ? smsOptedOut
+                  ? "SMS disabled (buyer replied STOP)"
+                  : phoneReady
+                  ? `Type SMS to ${lead.phone}... (Enter to send)`
+                  : "No phone number available"
+                : composerChannel === "whatsapp"
+                ? phoneReady
+                  ? `Compose WhatsApp message for ${lead.name}... (logs to CRM & opens wa.me)`
+                  : "No phone number available"
+                : emailReady
+                ? `Write email to ${lead.email}...`
+                : "No email address available"
+            }
+            className="flex-1 min-w-0 resize-none px-3 py-2 text-xs rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-50"
+          />
+
+          <button
+            type="submit"
+            disabled={!canSendCurrent}
+            title={
+              composerChannel === "whatsapp"
+                ? "Log & Open WhatsApp"
+                : composerChannel === "email"
+                ? "Send Email"
+                : "Send SMS"
+            }
+            aria-label={
+              composerChannel === "whatsapp"
+                ? "Log and open WhatsApp"
+                : composerChannel === "email"
+                ? "Send email"
+                : "Send SMS"
+            }
+            className={`h-10 px-3 sm:px-3.5 rounded-2xl text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 ${
+              composerChannel === "whatsapp"
+                ? "bg-[#25D366] hover:bg-[#1ebe5d]"
+                : composerChannel === "email"
+                ? "bg-violet-600 hover:bg-violet-700"
+                : "bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+            }`}
+          >
+            {sending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : composerChannel === "whatsapp" ? (
+              <>
+                <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Send</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </>
+            ) : (
+              <>
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {composerChannel === "email" ? "Email" : "SMS"}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
