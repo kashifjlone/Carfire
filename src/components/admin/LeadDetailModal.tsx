@@ -597,6 +597,7 @@ export function LeadDetailModal({
               onActivityAdded={(newActivity) =>
                 setActivities((prev) => [newActivity, ...prev])
               }
+              onActivitiesSynced={(fresh) => setActivities(fresh)}
             />
           )}
 

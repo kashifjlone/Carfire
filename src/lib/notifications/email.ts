@@ -14,6 +14,8 @@ export async function sendTransactionalEmail(params: {
   toName: string;
   subject: string;
   textContent: string;
+  senderName?: string;
+  replyTo?: { email: string; name?: string };
 }): Promise<EmailDispatchResult> {
   const brevoKey = process.env.BREVO_API_KEY;
   if (!brevoKey || brevoKey.includes("mock") || brevoKey.includes("your_")) {
@@ -25,21 +27,30 @@ export async function sendTransactionalEmail(params: {
   }
 
   try {
+    const payload: Record<string, unknown> = {
+      sender: {
+        name: params.senderName?.trim() || "Carfire Australia",
+        email: process.env.BREVO_SENDER_EMAIL || "leads@carfire.com.au",
+      },
+      to: [{ email: params.toEmail, name: params.toName }],
+      subject: params.subject,
+      textContent: params.textContent,
+    };
+
+    if (params.replyTo?.email) {
+      payload.replyTo = {
+        email: params.replyTo.email,
+        ...(params.replyTo.name ? { name: params.replyTo.name } : {}),
+      };
+    }
+
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
         "api-key": brevoKey,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        sender: {
-          name: "Carfire Australia",
-          email: process.env.BREVO_SENDER_EMAIL || "leads@carfire.com.au",
-        },
-        to: [{ email: params.toEmail, name: params.toName }],
-        subject: params.subject,
-        textContent: params.textContent,
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (!res.ok) {

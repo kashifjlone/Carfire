@@ -11,6 +11,7 @@ export interface UnifiedChatMessage {
   direction: "outbound" | "inbound" | "system";
   body: string;
   subject?: string;
+  fromEmail?: string;
   outcome?: CallOutcome;
   status?: string;
   createdAt: string;
@@ -147,17 +148,36 @@ export function mapActivitiesToUnifiedTimeline(
       continue;
     }
 
-    if (act.activityType === "email_sent" || channelHint === "email") {
+    if (channelHint === "email" || act.activityType === "email_sent") {
+      // Skip internal automated staff-notification alerts that are not buyer chat messages
+      const rawNote = typeof details.note === "string" ? details.note : "";
+      if (
+        channelHint !== "email" &&
+        !details.toEmail &&
+        !details.fromEmail &&
+        rawNote.startsWith("Automated email alert sent")
+      ) {
+        continue;
+      }
+
       const body = String(details.body || details.note || "").trim();
       const subject = typeof details.subject === "string" ? details.subject : undefined;
+      const fromEmail = typeof details.fromEmail === "string" ? details.fromEmail : undefined;
       if (!body && !subject) continue;
+      const direction = details.direction === "inbound" ? "inbound" : "outbound";
       items.push({
         id: act.id,
         channel: "email",
-        direction: details.direction === "inbound" ? "inbound" : "outbound",
+        direction,
         subject,
+        fromEmail,
         body,
-        status: typeof details.mode === "string" ? details.mode : "sent",
+        status:
+          direction === "inbound"
+            ? "received"
+            : typeof details.mode === "string"
+            ? details.mode
+            : "sent",
         createdAt: act.createdAt,
         timestampLabel: formatChatTimestamp(act.createdAt),
       });

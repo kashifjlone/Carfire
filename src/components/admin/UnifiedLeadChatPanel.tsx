@@ -14,10 +14,15 @@ import {
   ExternalLink,
   Sparkles,
   Check,
+  Inbox,
+  RefreshCw,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
-import type { LeadActivityEntry } from "@/lib/crm/actions";
+import {
+  getLeadActivitiesAction,
+  type LeadActivityEntry,
+} from "@/lib/crm/actions";
 import type { SmsMessage } from "@/lib/crm/sms";
 import { hasLeadPhone } from "@/lib/crm/workflow";
 import {
@@ -38,6 +43,7 @@ import {
   logLeadCallOutcomeAction,
   logLeadWhatsAppMessageAction,
   sendLeadEmailReplyAction,
+  simulateInboundEmailReplyAction,
 } from "@/lib/crm/omnichannel-actions";
 
 interface UnifiedLeadChatPanelProps {
@@ -47,6 +53,7 @@ interface UnifiedLeadChatPanelProps {
   activities: LeadActivityEntry[];
   initialChannel?: ComposerChannel;
   onActivityAdded: (activity: LeadActivityEntry) => void;
+  onActivitiesSynced?: (activities: LeadActivityEntry[]) => void;
 }
 
 const CALL_OUTCOMES: CallOutcome[] = [
@@ -63,6 +70,7 @@ export function UnifiedLeadChatPanel({
   activities,
   initialChannel,
   onActivityAdded,
+  onActivitiesSynced,
 }: UnifiedLeadChatPanelProps) {
   const phoneReady = hasLeadPhone(lead.phone);
   const emailReady = Boolean(lead.email && lead.email.includes("@"));
@@ -88,6 +96,7 @@ export function UnifiedLeadChatPanel({
     lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
   );
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -132,6 +141,33 @@ export function UnifiedLeadChatPanel({
       }
     });
   }, [lead.id, lead.phone, lead.vehicleTitle]);
+
+  // Quietly poll for new inbound client emails / SMS replies every 12s while Chat tab is open
+  useEffect(() => {
+    if (!onActivitiesSynced) return;
+    const syncLatest = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const res = await getLeadActivitiesAction({ dealershipId, leadId: lead.id });
+      if (res.success) {
+        onActivitiesSynced(res.activities);
+      }
+    };
+    const timer = setInterval(() => {
+      void syncLatest();
+    }, 12_000);
+    return () => clearInterval(timer);
+  }, [dealershipId, lead.id, onActivitiesSynced]);
+
+  const handleManualRefresh = async () => {
+    if (refreshing || !onActivitiesSynced) return;
+    setRefreshing(true);
+    const res = await getLeadActivitiesAction({ dealershipId, leadId: lead.id });
+    setRefreshing(false);
+    if (res.success) {
+      onActivitiesSynced(res.activities);
+      showNotice("Inbox synced.");
+    }
+  };
 
   const timeline = useMemo(
     () => mapActivitiesToUnifiedTimeline(activities, smsThread),
@@ -265,6 +301,7 @@ export function UnifiedLeadChatPanel({
       subject: emailSubject.trim(),
       body: draft.trim(),
       vehicleTitle: lead.vehicleTitle,
+      dealershipName,
     });
     setSending(false);
 
@@ -307,6 +344,30 @@ export function UnifiedLeadChatPanel({
         createdAt: new Date().toISOString(),
       });
     }
+  };
+
+  const handleSimulateInboundEmail = async () => {
+    if (!emailReady) {
+      setError("Buyer needs an email address to simulate an inbound reply.");
+      return;
+    }
+    setError(null);
+    const res = await simulateInboundEmailReplyAction({
+      dealershipId,
+      leadId: lead.id,
+      fromEmail: lead.email,
+      fromName: lead.name,
+      subject: emailSubject.trim() || `Re: ${lead.vehicleTitle || "Vehicle Enquiry"}`,
+      body: `Hi ${dealershipName || "team"}, thanks for getting back to me! Saturday 10:30am works great for a test drive. See you then.`,
+    });
+    if (!res.success) {
+      setError(res.error || "Could not simulate client email reply.");
+      return;
+    }
+    if (res.activity) {
+      onActivityAdded(res.activity);
+    }
+    showNotice("Simulated inbound client email received.");
   };
 
   const handleLogCall = async (e: React.FormEvent) => {
@@ -370,14 +431,26 @@ export function UnifiedLeadChatPanel({
 
     const channelBadge =
       msg.channel === "whatsapp" ? (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/20 text-[9.5px] font-bold uppercase tracking-wide">
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
           <WhatsAppIcon className="w-2.5 h-2.5 shrink-0" />
           <span>WhatsApp</span>
         </span>
       ) : msg.channel === "email" ? (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/20 text-[9.5px] font-bold uppercase tracking-wide">
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300"
+          }`}
+        >
           <Mail className="w-2.5 h-2.5 shrink-0" />
-          <span>Email</span>
+          <span>{isOutbound ? "Email" : "Client Email"}</span>
         </span>
       ) : (
         <span
@@ -427,8 +500,19 @@ export function UnifiedLeadChatPanel({
           </div>
 
           {msg.channel === "email" && msg.subject && (
-            <div className="font-bold text-[11.5px] pb-1 mb-1 border-b border-white/20">
+            <div
+              className={`font-bold text-[11.5px] pb-1 mb-1 border-b ${
+                isOutbound
+                  ? "border-white/20"
+                  : "border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+              }`}
+            >
               {msg.subject}
+              {!isOutbound && msg.fromEmail && (
+                <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                  From: {msg.fromEmail}
+                </div>
+              )}
             </div>
           )}
 
@@ -484,6 +568,18 @@ export function UnifiedLeadChatPanel({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {onActivitiesSynced && (
+            <button
+              type="button"
+              onClick={() => void handleManualRefresh()}
+              disabled={refreshing}
+              title="Refresh incoming messages"
+              aria-label="Refresh incoming messages"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 transition disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+          )}
           {phoneReady && (
             <a
               href={`tel:${lead.phone}`}
@@ -565,6 +661,27 @@ export function UnifiedLeadChatPanel({
           backgroundSize: "18px 18px",
         }}
       >
+        {/* Two-Way Email Inbound Notice when Email mode is active */}
+        {composerChannel === "email" && (
+          <div className="flex justify-center">
+            <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-violet-50/95 dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/70 text-slate-700 dark:text-slate-200 text-[10px] flex flex-wrap items-center justify-center gap-1.5">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Inbox className="w-3 h-3 text-violet-600 dark:text-violet-400 shrink-0" />
+                <span>Two-way email: client replies route back into this chat automatically</span>
+              </span>
+              {emailReady && (
+                <button
+                  type="button"
+                  onClick={() => void handleSimulateInboundEmail()}
+                  className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-violet-200 dark:border-violet-700 text-[9.5px] font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100 transition"
+                >
+                  Test Receive
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Spam Act Notice when SMS mode is active */}
         {composerChannel === "sms" && (
           <div className="flex justify-center">

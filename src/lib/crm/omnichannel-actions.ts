@@ -13,6 +13,7 @@ import {
   type CallOutcome,
   type UnifiedChatMessage,
 } from "@/lib/crm/omnichannel";
+import { buildLeadReplyToAddress } from "@/lib/crm/inbound-email";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,6 +25,16 @@ const SendEmailReplySchema = z.object({
   subject: z.string().trim().min(2, "Email subject is required.").max(180),
   body: z.string().trim().min(2, "Email message cannot be empty.").max(4000),
   vehicleTitle: z.string().optional(),
+  dealershipName: z.string().optional(),
+});
+
+const SimulateInboundEmailSchema = z.object({
+  dealershipId: z.string().min(1),
+  leadId: z.string().min(1),
+  fromEmail: z.string().email("Buyer email address is required."),
+  fromName: z.string().min(1),
+  subject: z.string().trim().min(1).max(180),
+  body: z.string().trim().min(1, "Reply body cannot be empty.").max(4000),
 });
 
 const LogWhatsAppSchema = z.object({
@@ -73,11 +84,19 @@ export async function sendLeadEmailReplyAction(
     return { success: false, error: rbac.error || "Forbidden" };
   }
 
+  const replyToEmail = buildLeadReplyToAddress(data.leadId);
   const dispatch = await sendTransactionalEmail({
     toEmail: data.toEmail,
     toName: data.toName,
     subject: data.subject,
     textContent: data.body,
+    senderName: data.dealershipName,
+    replyTo: replyToEmail
+      ? {
+          email: replyToEmail,
+          name: data.dealershipName || "Carfire Dealership",
+        }
+      : undefined,
   });
 
   if (!dispatch.success) {
@@ -335,6 +354,85 @@ export async function logLeadCallOutcomeAction(
     activity: {
       id: persistedId,
       activityType: "call_logged",
+      details,
+      createdAt: persistedAt,
+    },
+  };
+}
+
+/**
+ * Server Action: Simulate receiving an inbound client email reply into the CRM thread
+ * so staff can test two-way email rendering & activity logging directly from the Chat tab.
+ */
+export async function simulateInboundEmailReplyAction(
+  rawInput: unknown
+): Promise<OmnichannelActionResult> {
+  const parsed = SimulateInboundEmailSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Invalid inbound email payload.",
+    };
+  }
+
+  const data = parsed.data;
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const nowIso = new Date().toISOString();
+  const details: Record<string, unknown> = {
+    channel: "email",
+    direction: "inbound",
+    fromEmail: data.fromEmail.toLowerCase(),
+    fromName: data.fromName,
+    subject: data.subject,
+    body: data.body,
+    note: `Inbound email from ${data.fromName} (${data.fromEmail}): ${data.subject}`,
+    simulated: true,
+  };
+
+  let persistedId = `email-in-${Date.now()}`;
+  let persistedAt = nowIso;
+
+  if (UUID_REGEX.test(data.leadId) && process.env.NODE_ENV !== "test") {
+    const admin = createServiceRoleClient();
+    if (admin) {
+      const { data: inserted } = await admin
+        .from("lead_activities")
+        .insert({
+          dealership_id: data.dealershipId,
+          lead_id: data.leadId,
+          activity_type: "note",
+          details,
+        })
+        .select("id, created_at")
+        .single();
+
+      if (inserted?.id) {
+        persistedId = String(inserted.id);
+        persistedAt = String(inserted.created_at || nowIso);
+      }
+    }
+  }
+
+  return {
+    success: true,
+    message: {
+      id: persistedId,
+      channel: "email",
+      direction: "inbound",
+      subject: data.subject,
+      fromEmail: data.fromEmail.toLowerCase(),
+      body: data.body,
+      status: "received",
+      createdAt: persistedAt,
+      timestampLabel: formatChatTimestamp(persistedAt),
+    },
+    activity: {
+      id: persistedId,
+      activityType: "note",
       details,
       createdAt: persistedAt,
     },
