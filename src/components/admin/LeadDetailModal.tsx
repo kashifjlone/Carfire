@@ -265,151 +265,14 @@ export function LeadDetailModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Compact Reply Dropdown Menu (Call, WhatsApp, SMS, Email) */}
-              <div className="relative" ref={replyMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setReplyMenuOpen((prev) => !prev)}
-                  aria-expanded={replyMenuOpen}
-                  aria-haspopup="menu"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition"
-                >
-                  <Reply className="w-3.5 h-3.5" />
-                  <span>Reply</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform ${
-                      replyMenuOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {replyMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs"
-                  >
-                    {phoneReady ? (
-                      <a
-                        href={`tel:${lead.phone}`}
-                        role="menuitem"
-                        onClick={() => setReplyMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                      >
-                        <span className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center shrink-0">
-                          <Phone className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-slate-100">Call Buyer</div>
-                          <div className="text-[10.5px] text-slate-400 font-mono truncate">
-                            {lead.phone}
-                          </div>
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                        <span className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0">
-                          <Phone className="w-3.5 h-3.5" />
-                        </span>
-                        <div>
-                          <div className="font-bold text-slate-500">Call Buyer</div>
-                          <div className="text-[10px] text-slate-400">No phone number</div>
-                        </div>
-                      </div>
-                    )}
-
-                    {whatsAppHref ? (
-                      <a
-                        href={whatsAppHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        role="menuitem"
-                        onClick={() => setReplyMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
-                      >
-                        <span className="w-7 h-7 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
-                          <WhatsAppIcon className="w-4 h-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-slate-100">WhatsApp</div>
-                          <div className="text-[10.5px] text-slate-400">Open WhatsApp chat</div>
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                        <span className="w-7 h-7 rounded-lg bg-[#25D366]/40 text-white flex items-center justify-center shrink-0">
-                          <WhatsAppIcon className="w-4 h-4" />
-                        </span>
-                        <div>
-                          <div className="font-bold text-slate-500">WhatsApp</div>
-                          <div className="text-[10px] text-slate-400">No phone number</div>
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!phoneReady}
-                      onClick={() => {
-                        setReplyMenuOpen(false);
-                        onClose();
-                        onOpenSms(lead);
-                      }}
-                      className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
-                    >
-                      <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-                        <MessageSquare className="w-3.5 h-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-slate-100">Two-Way SMS</div>
-                        <div className="text-[10.5px] text-slate-400">
-                          {phoneReady ? "Send SMS reply" : "No phone number"}
-                        </div>
-                      </div>
-                    </button>
-
-                    {emailHref ? (
-                      <a
-                        href={emailHref}
-                        role="menuitem"
-                        onClick={() => setReplyMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition"
-                      >
-                        <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
-                          <Mail className="w-3.5 h-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-900 dark:text-slate-100">Send Email</div>
-                          <div className="text-[10.5px] text-slate-400 truncate">
-                            {lead.email}
-                          </div>
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                        <span className="w-7 h-7 rounded-lg bg-violet-200 dark:bg-violet-950 text-violet-500 flex items-center justify-center shrink-0">
-                          <Mail className="w-3.5 h-3.5" />
-                        </span>
-                        <div>
-                          <div className="font-bold text-slate-500">Send Email</div>
-                          <div className="text-[10px] text-slate-400">No email address</div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close lead details"
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close lead details"
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* 3-Tab Navigation */}
@@ -526,10 +389,169 @@ export function LeadDetailModal({
                 </div>
               )}
 
-              {/* Pipeline Stage Selector */}
+              {/* Pipeline Stage Selector + View Chat & Reply Actions */}
               <div>
-                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2">
-                  Pipeline Stage
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                    Pipeline Stage
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!phoneReady}
+                      onClick={() => {
+                        onClose();
+                        onOpenSms(lead);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>View Chat</span>
+                    </button>
+
+                    <div className="relative" ref={replyMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setReplyMenuOpen((prev) => !prev)}
+                        aria-expanded={replyMenuOpen}
+                        aria-haspopup="menu"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold shadow-sm transition"
+                      >
+                        <Reply className="w-3.5 h-3.5" />
+                        <span>Reply</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${
+                            replyMenuOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {replyMenuOpen && (
+                        <div
+                          role="menu"
+                          className="absolute right-0 bottom-full mb-1.5 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs"
+                        >
+                          {phoneReady ? (
+                            <a
+                              href={`tel:${lead.phone}`}
+                              role="menuitem"
+                              onClick={() => setReplyMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            >
+                              <span className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center shrink-0">
+                                <Phone className="w-3.5 h-3.5" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                  Call Buyer
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 font-mono truncate">
+                                  {lead.phone}
+                                </div>
+                              </div>
+                            </a>
+                          ) : (
+                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
+                              <span className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0">
+                                <Phone className="w-3.5 h-3.5" />
+                              </span>
+                              <div>
+                                <div className="font-bold text-slate-500">Call Buyer</div>
+                                <div className="text-[10px] text-slate-400">No phone number</div>
+                              </div>
+                            </div>
+                          )}
+
+                          {whatsAppHref ? (
+                            <a
+                              href={whatsAppHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              role="menuitem"
+                              onClick={() => setReplyMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                            >
+                              <span className="w-7 h-7 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
+                                <WhatsAppIcon className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                  WhatsApp
+                                </div>
+                                <div className="text-[10.5px] text-slate-400">Open WhatsApp chat</div>
+                              </div>
+                            </a>
+                          ) : (
+                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
+                              <span className="w-7 h-7 rounded-lg bg-[#25D366]/40 text-white flex items-center justify-center shrink-0">
+                                <WhatsAppIcon className="w-4 h-4" />
+                              </span>
+                              <div>
+                                <div className="font-bold text-slate-500">WhatsApp</div>
+                                <div className="text-[10px] text-slate-400">No phone number</div>
+                              </div>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={!phoneReady}
+                            onClick={() => {
+                              setReplyMenuOpen(false);
+                              onClose();
+                              onOpenSms(lead);
+                            }}
+                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100">
+                                Two-Way SMS
+                              </div>
+                              <div className="text-[10.5px] text-slate-400">
+                                {phoneReady ? "Send SMS reply" : "No phone number"}
+                              </div>
+                            </div>
+                          </button>
+
+                          {emailHref ? (
+                            <a
+                              href={emailHref}
+                              role="menuitem"
+                              onClick={() => setReplyMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition"
+                            >
+                              <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
+                                <Mail className="w-3.5 h-3.5" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-slate-100">
+                                  Send Email
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 truncate">
+                                  {lead.email}
+                                </div>
+                              </div>
+                            </a>
+                          ) : (
+                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
+                              <span className="w-7 h-7 rounded-lg bg-violet-200 dark:bg-violet-950 text-violet-500 flex items-center justify-center shrink-0">
+                                <Mail className="w-3.5 h-3.5" />
+                              </span>
+                              <div>
+                                <div className="font-bold text-slate-500">Send Email</div>
+                                <div className="text-[10px] text-slate-400">No email address</div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {stages.map((s) => {
