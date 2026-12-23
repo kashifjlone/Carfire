@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Printer, MessageCircle, FileSignature } from "lucide-react";
+import { X, Printer, FileSignature } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { formatAud } from "@/lib/utils";
 import {
   buildInvoiceWhatsAppMessage,
@@ -306,7 +307,7 @@ export function TaxInvoiceModal({
               rel="noopener noreferrer"
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 transition shadow-sm"
             >
-              <MessageCircle className="w-4 h-4" />
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Send via WhatsApp</span>
             </a>
           </div>

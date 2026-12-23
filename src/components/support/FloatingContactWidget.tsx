@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { MessageCircle, X, PhoneCall, HelpCircle } from "lucide-react";
+import { X, PhoneCall, HelpCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp/share";
 import { trackWhatsAppClick } from "@/lib/analytics/tracking";
 
@@ -38,7 +39,7 @@ export function FloatingContactWidget() {
             onClick={() => trackWhatsAppClick("floating_widget")}
             className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2 transition"
           >
-            <MessageCircle className="w-4 h-4" />
+            <WhatsAppIcon className="w-4 h-4" />
             <span>Chat on WhatsApp</span>
           </a>
           <a

@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { MessageSquare, MessageCircle, ShieldCheck, ArrowRight } from "lucide-react";
+import { MessageSquare, ShieldCheck, ArrowRight } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantMessages } from "@/lib/crm/message-log";
 
@@ -53,7 +54,7 @@ export default async function AdminSmsMarketingPage() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 text-xs">
                     {m.channel === "whatsapp" ? (
-                      <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
+                      <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
                     ) : (
                       <MessageSquare className="w-3.5 h-3.5 text-indigo-500" />
                     )}

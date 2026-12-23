@@ -12,8 +12,8 @@ import {
   Phone,
   MapPin,
   Car,
-  MessageCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
   buildVehicleQuoteWhatsAppMessage,
   buildWhatsAppShareUrl,
@@ -167,7 +167,7 @@ export function WindowCardModal({
               rel="noopener noreferrer"
               className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
             >
-              <MessageCircle className="w-4 h-4" />
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Share Quote</span>
             </a>
 

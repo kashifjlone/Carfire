@@ -17,6 +17,7 @@ import { createTradeInPhotoPresignAction, submitTradeInAction } from "@/lib/trad
 import { estimateTradeInValuation } from "@/lib/trade-in/valuation";
 import type { TradeInPhotoSlot } from "@/lib/trade-in/photo-upload";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 const PHOTO_SLOT_LABELS: Array<{ slot: TradeInPhotoSlot; label: string }> = [
   { slot: "front", label: "Front Exterior" },
@@ -611,6 +612,7 @@ export function TradeInAppraisalWidget({
               rel="noopener noreferrer"
               className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm inline-flex items-center justify-center gap-2"
             >
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Fast-Track via WhatsApp</span>
             </a>
 

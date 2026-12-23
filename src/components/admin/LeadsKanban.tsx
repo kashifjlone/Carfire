@@ -15,7 +15,6 @@ import {
   Plus,
   Loader2,
   MessageSquare,
-  MessageCircle,
   Sparkles,
   CalendarCheck,
   Trophy,
@@ -26,6 +25,7 @@ import {
   UserCheck,
   AlertTriangle,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
   assignLeadStaffAction,
   createManualLeadAction,
@@ -400,10 +400,8 @@ export function LeadsKanban({
       dealershipName,
     });
 
-    const sizeClass = compact
-      ? "px-2 py-1 text-[10px] gap-1"
-      : "px-2 py-1 text-[11px] gap-1";
-    const iconClass = "w-3 h-3 shrink-0";
+    const sizeClass = compact ? "w-7 h-7" : "w-7 h-7";
+    const iconClass = "w-3.5 h-3.5 shrink-0";
 
     return (
       <>
@@ -415,12 +413,11 @@ export function LeadsKanban({
             e.stopPropagation();
             setSmsLead(lead);
           }}
-          title={phoneReady ? `Reply via SMS to ${lead.name}` : "No phone number"}
+          title={phoneReady ? `SMS ${lead.name}` : "No phone number"}
           aria-label={`SMS ${lead.name}`}
-          className={`inline-flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/80 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${sizeClass}`}
+          className={`inline-flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/80 dark:bg-sky-950/40 text-sky-600 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition disabled:opacity-35 disabled:cursor-not-allowed ${sizeClass}`}
         >
           <MessageSquare className={iconClass} />
-          <span>SMS</span>
         </button>
 
         {whatsAppHref ? (
@@ -430,21 +427,19 @@ export function LeadsKanban({
             rel="noopener noreferrer"
             draggable={false}
             onClick={(e) => e.stopPropagation()}
-            title={`Reply via WhatsApp to ${lead.name}`}
+            title={`WhatsApp ${lead.name}`}
             aria-label={`WhatsApp ${lead.name}`}
-            className={`inline-flex items-center justify-center rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-semibold transition ${sizeClass}`}
+            className={`inline-flex items-center justify-center rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/40 text-[#25D366] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition ${sizeClass}`}
           >
-            <MessageCircle className={iconClass} />
-            <span>WhatsApp</span>
+            <WhatsAppIcon className="w-4 h-4 shrink-0" />
           </a>
         ) : (
           <span
             aria-disabled="true"
             title="No phone number"
-            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 font-semibold opacity-45 cursor-not-allowed ${sizeClass}`}
+            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 opacity-35 cursor-not-allowed ${sizeClass}`}
           >
-            <MessageCircle className={iconClass} />
-            <span>WhatsApp</span>
+            <WhatsAppIcon className="w-4 h-4 shrink-0" />
           </span>
         )}
 
@@ -453,21 +448,19 @@ export function LeadsKanban({
             href={emailHref}
             draggable={false}
             onClick={(e) => e.stopPropagation()}
-            title={`Reply via Email to ${lead.name}`}
+            title={`Email ${lead.name}`}
             aria-label={`Email ${lead.name}`}
-            className={`inline-flex items-center justify-center rounded-lg border border-violet-200 dark:border-violet-800/80 bg-violet-50/80 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 font-semibold transition ${sizeClass}`}
+            className={`inline-flex items-center justify-center rounded-lg border border-violet-200 dark:border-violet-800/80 bg-violet-50/80 dark:bg-violet-950/40 text-violet-600 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 transition ${sizeClass}`}
           >
             <Mail className={iconClass} />
-            <span>Email</span>
           </a>
         ) : (
           <span
             aria-disabled="true"
             title="No email address"
-            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 font-semibold opacity-45 cursor-not-allowed ${sizeClass}`}
+            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 opacity-35 cursor-not-allowed ${sizeClass}`}
           >
             <Mail className={iconClass} />
-            <span>Email</span>
           </span>
         )}
       </>

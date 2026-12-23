@@ -10,7 +10,6 @@ import {
   Calendar,
   Camera,
   Lock,
-  MessageCircle,
   CheckCircle2,
   Send,
   History,
@@ -25,6 +24,7 @@ import {
   ListTodo,
   User,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import {
   buildLeadEmailReplyHref,
@@ -307,22 +307,23 @@ export function LeadDetailModal({
                   dealershipName,
                 });
                 return (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {phoneReady ? (
                       <a
                         href={`tel:${lead.phone}`}
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-bold transition"
+                        title={`Call ${lead.name}`}
+                        aria-label={`Call ${lead.name}`}
+                        className="flex items-center justify-center py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white transition"
                       >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>Call</span>
+                        <Phone className="w-4 h-4" />
                       </a>
                     ) : (
                       <span
                         aria-disabled="true"
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 font-bold opacity-60 cursor-not-allowed"
+                        title="No phone number"
+                        className="flex items-center justify-center py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 opacity-50 cursor-not-allowed"
                       >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>Call</span>
+                        <Phone className="w-4 h-4" />
                       </span>
                     )}
 
@@ -331,49 +332,52 @@ export function LeadDetailModal({
                         href={whatsAppHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"
+                        title={`WhatsApp ${lead.name}`}
+                        aria-label={`WhatsApp ${lead.name}`}
+                        className="flex items-center justify-center py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white transition"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
+                        <WhatsAppIcon className="w-4 h-4" />
                       </a>
                     ) : (
                       <span
                         aria-disabled="true"
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/40 text-white/80 font-bold cursor-not-allowed"
+                        title="No phone number"
+                        className="flex items-center justify-center py-2.5 rounded-xl bg-[#25D366]/40 text-white/80 cursor-not-allowed"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
+                        <WhatsAppIcon className="w-4 h-4" />
                       </span>
                     )}
 
                     <button
                       type="button"
                       disabled={!phoneReady}
+                      title={phoneReady ? `SMS ${lead.name}` : "No phone number"}
+                      aria-label={`SMS ${lead.name}`}
                       onClick={() => {
                         onClose();
                         onOpenSms(lead);
                       }}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                      className="flex items-center justify-center py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition disabled:opacity-45 disabled:cursor-not-allowed"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>SMS</span>
+                      <MessageSquare className="w-4 h-4" />
                     </button>
 
                     {emailHref ? (
                       <a
                         href={emailHref}
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 font-bold transition"
+                        title={`Email ${lead.name}`}
+                        aria-label={`Email ${lead.name}`}
+                        className="flex items-center justify-center py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-slate-700 transition"
                       >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>Email</span>
+                        <Mail className="w-4 h-4" />
                       </a>
                     ) : (
                       <span
                         aria-disabled="true"
-                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 font-bold opacity-60 cursor-not-allowed"
+                        title="No email address"
+                        className="flex items-center justify-center py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 opacity-50 cursor-not-allowed"
                       >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>Email</span>
+                        <Mail className="w-4 h-4" />
                       </span>
                     )}
                   </div>

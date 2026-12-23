@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { formatAud } from "@/lib/utils";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp/share";
 import { trackWhatsAppClick } from "@/lib/analytics/tracking";
@@ -40,7 +40,7 @@ export function WhatsAppButton({
       onClick={() => trackWhatsAppClick(`vdp_${stockNumber}`)}
       className={`inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-6 rounded-xl transition shadow-sm ${className}`}
     >
-      <MessageCircle className="w-5 h-5 fill-current" />
+      <WhatsAppIcon className="w-5 h-5" />
       <span>Chat on WhatsApp</span>
     </a>
   );

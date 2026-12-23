@@ -2,7 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantMessages } from "@/lib/crm/message-log";
-import { MessageSquare, Mail, MessageCircle, CheckCircle2, Ban, ArrowLeft } from "lucide-react";
+import { MessageSquare, Mail, CheckCircle2, Ban, ArrowLeft } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function AdminMessagesPage() {
                   <td className="py-3.5 px-5 font-bold uppercase">
                     <span className="inline-flex items-center gap-1.5">
                       {m.channel === "whatsapp" ? (
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
+                        <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
                       ) : m.channel === "email" ? (
                         <Mail className="w-3.5 h-3.5 text-blue-500" />
                       ) : (
