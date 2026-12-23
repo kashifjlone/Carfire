@@ -24,6 +24,7 @@ import {
   Zap,
   UserCheck,
   AlertTriangle,
+  Inbox,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
@@ -44,6 +45,7 @@ import {
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
 import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRulesModal";
+import { InboundEmailSetupModal } from "@/components/admin/InboundEmailSetupModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
 import type { SellableVehicleOption } from "@/lib/deals/actions";
 import type { StorefrontBranding } from "@/lib/branding/schema";
@@ -148,6 +150,9 @@ interface LeadsKanbanProps {
   initialLeads: LeadItem[];
   dealershipId: string;
   dealershipName?: string;
+  dealershipSlug?: string;
+  primaryDomain?: string | null;
+  platformInboundDomain?: string;
   currentUserId?: string;
   currentUserRole?: string;
   dataSource?: "supabase" | "demo";
@@ -162,6 +167,9 @@ export function LeadsKanban({
   initialLeads,
   dealershipId,
   dealershipName,
+  dealershipSlug,
+  primaryDomain,
+  platformInboundDomain,
   currentUserId,
   currentUserRole,
   dataSource = "supabase",
@@ -181,6 +189,7 @@ export function LeadsKanban({
     useState<LeadAssignmentRule[]>(initialAssignmentRules);
   const [crmTeams, setCrmTeams] = useState<CrmTeam[]>(initialTeams);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [isEmailSetupOpen, setIsEmailSetupOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | "active" | LeadItem["stage"]>("all");
@@ -491,17 +500,28 @@ export function LeadsKanban({
 
         <div className="flex flex-wrap items-center gap-2">
           {canManageRules && (
-            <button
-              type="button"
-              onClick={() => setIsRulesOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-bold transition shadow-sm"
-            >
-              <Zap className="w-3.5 h-3.5 text-amber-600" />
-              <span>
-                Teams &amp; Routing ({crmTeams.length}T •{" "}
-                {assignmentRules.filter((r) => r.isActive).length}R)
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsEmailSetupOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/40 text-violet-800 dark:text-violet-200 hover:bg-violet-100 text-xs font-bold transition shadow-sm"
+              >
+                <Inbox className="w-3.5 h-3.5 text-violet-600" />
+                <span>Email Inbox</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRulesOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100 text-xs font-bold transition shadow-sm"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-600" />
+                <span>
+                  Teams &amp; Routing ({crmTeams.length}T •{" "}
+                  {assignmentRules.filter((r) => r.isActive).length}R)
+                </span>
+              </button>
+            </>
           )}
 
           <Link
@@ -1353,6 +1373,16 @@ export function LeadsKanban({
         onRulesChange={setAssignmentRules}
         teams={crmTeams}
         onTeamsChange={setCrmTeams}
+      />
+
+      {/* Multi-Tenant Inbound Email & Custom Domain Setup Modal */}
+      <InboundEmailSetupModal
+        isOpen={isEmailSetupOpen}
+        onClose={() => setIsEmailSetupOpen(false)}
+        dealershipName={dealershipName}
+        dealershipSlug={dealershipSlug}
+        primaryDomain={primaryDomain}
+        platformInboundDomain={platformInboundDomain}
       />
     </div>
   );

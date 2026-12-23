@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
+  buildDealershipInboundConfig,
   buildLeadReplyToAddress,
+  extractCustomDomainCandidatesFromRecipients,
+  extractDealershipSlugFromRecipients,
   extractLeadIdFromRecipients,
   parseInboundEmailWebhookPayload,
   stripEmailQuotedReply,
@@ -34,9 +37,21 @@ describe("Inbound Client Email Parsing & Reply-To Routing", () => {
     }
   });
 
-  it("constructs plus-addressed Reply-To when CRM_INBOUND_EMAIL_DOMAIN is configured", () => {
+  it("constructs plus-addressed Reply-To with custom domain, dealership slug, or fallback", () => {
     process.env.CRM_INBOUND_EMAIL_DOMAIN = "inbound.carfire.co.uk";
     const leadId = "11111111-2222-3333-4444-555555555555";
+
+    expect(
+      buildLeadReplyToAddress(leadId, {
+        dealershipSlug: "southern-autos",
+        customInboundDomain: "crm.southernautos.com.au",
+      })
+    ).toBe("reply+11111111-2222-3333-4444-555555555555@crm.southernautos.com.au");
+
+    expect(
+      buildLeadReplyToAddress(leadId, { dealershipSlug: "southern-autos" })
+    ).toBe("southern-autos+11111111-2222-3333-4444-555555555555@inbound.carfire.co.uk");
+
     expect(buildLeadReplyToAddress(leadId)).toBe(
       "reply+11111111-2222-3333-4444-555555555555@inbound.carfire.co.uk"
     );
@@ -44,6 +59,45 @@ describe("Inbound Client Email Parsing & Reply-To Routing", () => {
     delete process.env.CRM_INBOUND_EMAIL_DOMAIN;
     process.env.BREVO_SENDER_EMAIL = "sales@carfire.co.uk";
     expect(buildLeadReplyToAddress(leadId)).toBe("sales@carfire.co.uk");
+  });
+
+  it("builds 3-tier dealership inbound addresses and resolves slugs & custom domains", () => {
+    const cfg = buildDealershipInboundConfig({
+      dealershipSlug: "southern-auto-group",
+      primaryDomain: "https://www.southernautos.com.au/",
+      platformInboundDomain: "inbound.carfire.co.uk",
+    });
+    expect(cfg.platformInboundAddress).toBe("southern-auto-group@inbound.carfire.co.uk");
+    expect(cfg.customInboundSubdomain).toBe("crm.southernautos.com.au");
+    expect(cfg.customInboundAddress).toBe("leads@crm.southernautos.com.au");
+
+    expect(
+      extractDealershipSlugFromRecipients(
+        ["southern-auto-group@inbound.carfire.co.uk"],
+        "inbound.carfire.co.uk"
+      )
+    ).toBe("southern-auto-group");
+
+    expect(
+      extractDealershipSlugFromRecipients(
+        ["southern-auto-group+11111111-2222-3333-4444-555555555555@inbound.carfire.co.uk"],
+        "inbound.carfire.co.uk"
+      )
+    ).toBe("southern-auto-group");
+
+    expect(
+      extractDealershipSlugFromRecipients(
+        ["reply+11111111-2222-3333-4444-555555555555@inbound.carfire.co.uk"],
+        "inbound.carfire.co.uk"
+      )
+    ).toBeNull();
+
+    expect(
+      extractCustomDomainCandidatesFromRecipients(
+        ["leads@crm.southernautos.com.au", "southern-autos@inbound.carfire.co.uk"],
+        "inbound.carfire.co.uk"
+      )
+    ).toEqual(["crm.southernautos.com.au", "southernautos.com.au"]);
   });
 
   it("extracts lead UUIDs from recipient plus-addresses", () => {

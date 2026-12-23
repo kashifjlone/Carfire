@@ -73,6 +73,9 @@ export default async function AdminLeadsPage() {
       initialLeads={leads}
       dealershipId={ctx.dealershipId}
       dealershipName={ctx.dealershipName}
+      dealershipSlug={ctx.dealershipSlug}
+      primaryDomain={ctx.primaryDomain}
+      platformInboundDomain={process.env.CRM_INBOUND_EMAIL_DOMAIN || "inbound.carfire.co.uk"}
       currentUserId={ctx.userId}
       currentUserRole={ctx.role}
       dataSource={source}

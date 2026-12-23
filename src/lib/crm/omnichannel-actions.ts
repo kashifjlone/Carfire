@@ -26,6 +26,7 @@ const SendEmailReplySchema = z.object({
   body: z.string().trim().min(2, "Email message cannot be empty.").max(4000),
   vehicleTitle: z.string().optional(),
   dealershipName: z.string().optional(),
+  dealershipSlug: z.string().optional(),
 });
 
 const SimulateInboundEmailSchema = z.object({
@@ -84,7 +85,22 @@ export async function sendLeadEmailReplyAction(
     return { success: false, error: rbac.error || "Forbidden" };
   }
 
-  const replyToEmail = buildLeadReplyToAddress(data.leadId);
+  let resolvedSlug = data.dealershipSlug?.trim() || undefined;
+  if (!resolvedSlug && UUID_REGEX.test(data.dealershipId) && process.env.NODE_ENV !== "test") {
+    const admin = createServiceRoleClient();
+    if (admin) {
+      const { data: dealer } = await admin
+        .from("dealerships")
+        .select("slug")
+        .eq("id", data.dealershipId)
+        .maybeSingle();
+      if (dealer?.slug) resolvedSlug = String(dealer.slug);
+    }
+  }
+
+  const replyToEmail = buildLeadReplyToAddress(data.leadId, {
+    dealershipSlug: resolvedSlug,
+  });
   const dispatch = await sendTransactionalEmail({
     toEmail: data.toEmail,
     toName: data.toName,

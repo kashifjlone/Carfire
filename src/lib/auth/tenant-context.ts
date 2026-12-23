@@ -10,6 +10,8 @@ export interface AuthenticatedTenantContext {
   dealershipId: string;
   branchId: string;
   dealershipName: string;
+  dealershipSlug?: string;
+  primaryDomain?: string | null;
   role: StaffRole;
   isAuthenticated: boolean;
   isSupportView?: boolean;
@@ -23,6 +25,8 @@ const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
   dealershipId: "11111111-1111-1111-1111-111111111111",
   branchId: "22222222-2222-2222-2222-222222222222",
   dealershipName: "Southern Auto Group",
+  dealershipSlug: "southern-auto-group",
+  primaryDomain: null,
   role: "owner",
   isAuthenticated: false,
   source: "demo",
@@ -40,10 +44,16 @@ const resolveAuthenticatedTenantContext = requestCache(
     const admin = createServiceRoleClient();
     let branchId = DEMO_TENANT_CONTEXT.branchId;
     let dealershipName = supportView.dealershipName;
+    let dealershipSlug = DEMO_TENANT_CONTEXT.dealershipSlug;
+    let primaryDomain: string | null = null;
 
     if (admin && process.env.NODE_ENV !== "test") {
       const [{ data: dealer }, { data: branch }] = await Promise.all([
-        admin.from("dealerships").select("name").eq("id", supportView.dealershipId).maybeSingle(),
+        admin
+          .from("dealerships")
+          .select("name, slug, primary_domain")
+          .eq("id", supportView.dealershipId)
+          .maybeSingle(),
         admin
           .from("branches")
           .select("id")
@@ -53,6 +63,8 @@ const resolveAuthenticatedTenantContext = requestCache(
           .maybeSingle(),
       ]);
       if (dealer?.name) dealershipName = dealer.name;
+      if (dealer?.slug) dealershipSlug = dealer.slug;
+      if (dealer?.primary_domain) primaryDomain = dealer.primary_domain;
       if (branch?.id) branchId = branch.id;
     }
 
@@ -63,6 +75,8 @@ const resolveAuthenticatedTenantContext = requestCache(
       dealershipId: supportView.dealershipId,
       branchId,
       dealershipName,
+      dealershipSlug,
+      primaryDomain,
       role: "viewer",
       isAuthenticated: true,
       isSupportView: true,
@@ -124,7 +138,7 @@ const resolveAuthenticatedTenantContext = requestCache(
     const [{ data: dealership }, { data: branch }] = await Promise.all([
       admin
         .from("dealerships")
-        .select("name")
+        .select("name, slug, primary_domain")
         .eq("id", membership.dealership_id)
         .maybeSingle(),
       admin
@@ -148,6 +162,8 @@ const resolveAuthenticatedTenantContext = requestCache(
       dealershipId: membership.dealership_id,
       branchId: branch?.id || DEMO_TENANT_CONTEXT.branchId,
       dealershipName: dealership?.name || "Dealership Workspace",
+      dealershipSlug: dealership?.slug || DEMO_TENANT_CONTEXT.dealershipSlug,
+      primaryDomain: dealership?.primary_domain || null,
       role: (membership.role as StaffRole) || "owner",
       isAuthenticated: true,
       source: "supabase",

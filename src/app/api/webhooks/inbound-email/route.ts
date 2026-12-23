@@ -10,9 +10,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 function verifyWebhookSecret(request: Request): boolean {
   const expected = process.env.CRM_INBOUND_EMAIL_SECRET?.trim();
-  // If secret is configured, fail closed unless provided and equal
   if (!expected) {
-    // Require secret in production unless explicitly running in local dev/test
     return process.env.NODE_ENV !== "production";
   }
 
@@ -44,19 +42,21 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     endpoint: "/api/webhooks/inbound-email",
+    multiTenantRouting: ["lead_uuid_tag", "dealership_slug", "custom_domain", "sender_email"],
     inboundDomainConfigured: Boolean(process.env.CRM_INBOUND_EMAIL_DOMAIN?.trim()),
     secretConfigured: Boolean(process.env.CRM_INBOUND_EMAIL_SECRET?.trim()),
   });
 }
 
 /**
- * Inbound Email Webhook (Brevo Inbound Parsing, Resend, Postmark, Mailgun, Cloudflare Email Workers)
+ * Multi-Tenant Inbound Email Webhook (Brevo Inbound Parsing, Cloudflare Email Workers, Resend, Mailgun)
  *
- * Routes incoming client email replies directly into the matched CRM lead's unified chat timeline
- * (`lead_activities` with `details.channel = "email"` and `details.direction = "inbound"`).
- *
- * Tenant isolation: `dealership_id` is ALWAYS derived from the matched `leads` / `customers`
- * database row (never trusted from external request fields).
+ * Tenant isolation guarantees (AGENTS.md Rule 2):
+ * - `dealership_id` is ALWAYS resolved from PostgreSQL (`leads`, `dealership_domains`, `dealerships`).
+ * - Supports all 3 multi-tenant email tiers:
+ *   1. Platform slug routing: `<slug>@inbound.carfire.co.uk` & `<slug>+<lead-uuid>@inbound.carfire.co.uk`
+ *   2. Forwarding from dealer's own inbox (`sales@dealer.com.au` -> `<slug>@inbound.carfire.co.uk`)
+ *   3. White-label custom domain routing (`leads@crm.dealer.com.au` / `reply+<uuid>@crm.dealer.com.au`)
  */
 export async function POST(request: Request) {
   if (!verifyWebhookSecret(request)) {
@@ -69,7 +69,10 @@ export async function POST(request: Request) {
   let rawBody: unknown;
   try {
     const contentType = request.headers.get("content-type") || "";
-    if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
+    if (
+      contentType.includes("application/x-www-form-urlencoded") ||
+      contentType.includes("multipart/form-data")
+    ) {
       const formData = await request.formData();
       const obj: Record<string, string> = {};
       formData.forEach((value, key) => {
@@ -107,9 +110,14 @@ export async function POST(request: Request) {
     try {
       let targetDealershipId: string | null = null;
       let targetLeadId: string | null = null;
-      let matchedBy: "reply_to_tag" | "sender_email" | "new_lead" = "reply_to_tag";
+      let matchedBy:
+        | "reply_to_tag"
+        | "custom_domain"
+        | "dealership_slug"
+        | "sender_email"
+        | "new_lead" = "reply_to_tag";
 
-      // 1. Exact match via Reply-To plus-address tag (`reply+<lead-uuid>@...`)
+      // 1. Exact Lead Match via Reply-To plus-address tag (`<slug>+<lead-uuid>@...` or `reply+<lead-uuid>@...`)
       if (email.matchedLeadId && UUID_REGEX.test(email.matchedLeadId)) {
         const { data: leadRow } = await admin
           .from("leads")
@@ -124,14 +132,80 @@ export async function POST(request: Request) {
         }
       }
 
-      // 2. Fallback: Match existing customer by sender email -> latest lead for that customer
+      // 2. Resolve Tenant Dealership cleanly BEFORE customer lookup (prevents cross-tenant bleed)
+      if (!targetDealershipId) {
+        // 2a. Custom Domain Match (`dealership_domains.hostname` or `dealerships.primary_domain`)
+        if (email.customDomainCandidates.length > 0) {
+          const { data: domainRow } = await admin
+            .from("dealership_domains")
+            .select("dealership_id")
+            .in("hostname", email.customDomainCandidates)
+            .in("status", ["verified", "active", "pending_dns"])
+            .limit(1)
+            .maybeSingle();
+
+          if (domainRow?.dealership_id) {
+            targetDealershipId = String(domainRow.dealership_id);
+            matchedBy = "custom_domain";
+          } else {
+            const { data: primaryRow } = await admin
+              .from("dealerships")
+              .select("id")
+              .in("primary_domain", email.customDomainCandidates)
+              .limit(1)
+              .maybeSingle();
+
+            if (primaryRow?.id) {
+              targetDealershipId = String(primaryRow.id);
+              matchedBy = "custom_domain";
+            }
+          }
+        }
+
+        // 2b. Dealership Slug Match (`<slug>@inbound.carfire.co.uk` — Tier 1 & Tier 2 forwarding)
+        if (!targetDealershipId && email.matchedSlug) {
+          const { data: slugRow } = await admin
+            .from("dealerships")
+            .select("id")
+            .eq("slug", email.matchedSlug)
+            .maybeSingle();
+
+          if (slugRow?.id) {
+            targetDealershipId = String(slugRow.id);
+            matchedBy = "dealership_slug";
+          }
+        }
+
+        // 2c. Dealership Primary Contact Email Match
+        if (!targetDealershipId && email.toAddresses.length > 0) {
+          const { data: emailDealerRow } = await admin
+            .from("dealerships")
+            .select("id")
+            .in("email", email.toAddresses)
+            .limit(1)
+            .maybeSingle();
+
+          if (emailDealerRow?.id) {
+            targetDealershipId = String(emailDealerRow.id);
+            matchedBy = "custom_domain";
+          }
+        }
+      }
+
+      // 3. Match Existing Customer -> Latest Lead (strictly scoped to targetDealershipId when resolved)
       if (!targetLeadId) {
-        const { data: customerRows } = await admin
+        let customerQuery = admin
           .from("customers")
           .select("id, dealership_id")
           .ilike("email", email.fromEmail)
           .order("created_at", { ascending: false })
           .limit(5);
+
+        if (targetDealershipId) {
+          customerQuery = customerQuery.eq("dealership_id", targetDealershipId);
+        }
+
+        const { data: customerRows } = await customerQuery;
 
         if (customerRows && customerRows.length > 0) {
           for (const cust of customerRows) {
@@ -147,54 +221,53 @@ export async function POST(request: Request) {
             if (latestLead?.id && latestLead?.dealership_id) {
               targetLeadId = String(latestLead.id);
               targetDealershipId = String(latestLead.dealership_id);
-              matchedBy = "sender_email";
+              if (matchedBy === "reply_to_tag") {
+                matchedBy = "sender_email";
+              }
               break;
             }
           }
         }
       }
 
-      // 3. Optional Fallback: Brand-new email from an unknown buyer -> create a new CRM lead
+      // 4. New Cold Buyer Email -> Auto-create Customer + Lead inside the resolved dealership
       if (!targetLeadId) {
-        let fallbackDealerId = process.env.CRM_DEFAULT_INBOUND_DEALERSHIP_ID?.trim() || null;
-
-        // If not explicitly pinned, match by recipient email against dealership.email, or single dealership
-        if (!fallbackDealerId && email.toAddresses.length > 0) {
-          const { data: dealerMatch } = await admin
-            .from("dealerships")
-            .select("id")
-            .in("email", email.toAddresses)
-            .limit(1)
-            .maybeSingle();
-
-          if (dealerMatch?.id) {
-            fallbackDealerId = String(dealerMatch.id);
-          }
-        }
+        let fallbackDealerId =
+          targetDealershipId || process.env.CRM_DEFAULT_INBOUND_DEALERSHIP_ID?.trim() || null;
 
         if (!fallbackDealerId) {
-          const { data: allDealers } = await admin
-            .from("dealerships")
-            .select("id")
-            .limit(2);
+          const { data: allDealers } = await admin.from("dealerships").select("id").limit(2);
           if (allDealers && allDealers.length === 1) {
             fallbackDealerId = String(allDealers[0].id);
           }
         }
 
         if (fallbackDealerId && UUID_REGEX.test(fallbackDealerId)) {
-          const { data: newCust } = await admin
+          // Reuse existing customer in that dealership if present, otherwise insert
+          const { data: existingCust } = await admin
             .from("customers")
-            .insert({
-              dealership_id: fallbackDealerId,
-              name: email.fromName,
-              email: email.fromEmail,
-              phone: "",
-            })
             .select("id")
-            .single();
+            .eq("dealership_id", fallbackDealerId)
+            .ilike("email", email.fromEmail)
+            .maybeSingle();
 
-          if (newCust?.id) {
+          let customerId: string | null = existingCust?.id ? String(existingCust.id) : null;
+
+          if (!customerId) {
+            const { data: newCust } = await admin
+              .from("customers")
+              .insert({
+                dealership_id: fallbackDealerId,
+                name: email.fromName,
+                email: email.fromEmail,
+                phone: "",
+              })
+              .select("id")
+              .single();
+            customerId = newCust?.id ? String(newCust.id) : null;
+          }
+
+          if (customerId) {
             const autoAssign = await resolveAutoAssigneeForLead({
               dealershipId: fallbackDealerId,
               rawSource: "website_enquiry",
@@ -205,7 +278,7 @@ export async function POST(request: Request) {
               .from("leads")
               .insert({
                 dealership_id: fallbackDealerId,
-                customer_id: newCust.id,
+                customer_id: customerId,
                 assigned_user_id: autoAssign?.assignedUserId || null,
                 stage: "new",
               })
