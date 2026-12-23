@@ -21,13 +21,21 @@ export interface PublicBranchCard {
   vehicleCount: number;
 }
 
+const hostDealerCache = new Map<string, { dealershipId: string; expiresAt: number }>();
+const HOST_CACHE_TTL_MS = 60_000;
+
 export async function resolvePublicDealershipIdByHost(host: string): Promise<string> {
   const defaultDealerId = "11111111-1111-1111-1111-111111111111";
   const admin = createServiceRoleClient();
   if (!admin || process.env.NODE_ENV === "test") return defaultDealerId;
 
+  const cleanHost = normalizeHost(host);
+  const cached = hostDealerCache.get(cleanHost);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.dealershipId;
+  }
+
   try {
-    const cleanHost = normalizeHost(host);
     const { data: domainRow } = await admin
       .from("dealership_domains")
       .select("dealership_id")
@@ -35,7 +43,11 @@ export async function resolvePublicDealershipIdByHost(host: string): Promise<str
       .eq("status", "active")
       .maybeSingle();
 
-    if (domainRow?.dealership_id) return String(domainRow.dealership_id);
+    if (domainRow?.dealership_id) {
+      const id = String(domainRow.dealership_id);
+      hostDealerCache.set(cleanHost, { dealershipId: id, expiresAt: Date.now() + HOST_CACHE_TTL_MS });
+      return id;
+    }
 
     const wildcardSlug = extractWildcardSubdomain(host);
     if (wildcardSlug) {
@@ -44,11 +56,16 @@ export async function resolvePublicDealershipIdByHost(host: string): Promise<str
         .select("id")
         .eq("slug", wildcardSlug)
         .maybeSingle();
-      if (slugDealer?.id) return String(slugDealer.id);
+      if (slugDealer?.id) {
+        const id = String(slugDealer.id);
+        hostDealerCache.set(cleanHost, { dealershipId: id, expiresAt: Date.now() + HOST_CACHE_TTL_MS });
+        return id;
+      }
     }
   } catch {
     // Fallback to default
   }
+  hostDealerCache.set(cleanHost, { dealershipId: defaultDealerId, expiresAt: Date.now() + HOST_CACHE_TTL_MS });
   return defaultDealerId;
 }
 

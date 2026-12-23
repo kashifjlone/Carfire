@@ -53,7 +53,17 @@ export default async function AdminLayout({
   let newLeadsCount = 0;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
-  const [activeAnnouncement, maintenanceState, branchScope] = await Promise.all([
+  const admin = createServiceRoleClient();
+  const shouldQueryDb = Boolean(admin && process.env.NODE_ENV !== "test");
+
+  // Collapse all layout queries into ONE parallel batch instead of sequential waterfalls
+  const [
+    activeAnnouncement,
+    maintenanceState,
+    branchScope,
+    leadsCountRes,
+    dealerSubRes,
+  ] = await Promise.all([
     getActivePlatformAnnouncement(),
     getMaintenanceState(),
     getEffectiveBranchScope({
@@ -61,40 +71,39 @@ export default async function AdminLayout({
       dealershipId: ctx.dealershipId,
       role: ctx.role,
     }),
+    shouldQueryDb
+      ? admin!
+          .from("leads")
+          .select("id", { count: "exact", head: true })
+          .eq("dealership_id", ctx.dealershipId)
+          .eq("stage", "new")
+      : Promise.resolve({ count: null }),
+    shouldQueryDb
+      ? admin!
+          .from("dealerships")
+          .select("subscription_status, trial_ends_at, subscription_ends_at, plan_id")
+          .eq("id", ctx.dealershipId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
-  const admin = createServiceRoleClient();
-  if (admin && process.env.NODE_ENV !== "test") {
-    const [{ count }, { data: dealerSub }] = await Promise.all([
-      admin
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq("dealership_id", ctx.dealershipId)
-        .eq("stage", "new"),
-      admin
-        .from("dealerships")
-        .select("subscription_status, trial_ends_at, subscription_ends_at, plan_id")
-        .eq("id", ctx.dealershipId)
-        .maybeSingle(),
-    ]);
+  if (typeof leadsCountRes.count === "number") {
+    newLeadsCount = leadsCountRes.count;
+  }
 
-    if (typeof count === "number") {
-      newLeadsCount = count;
-    }
-
-    if (dealerSub) {
-      subscriptionNotice = buildSubscriptionNotice({
-        subscriptionStatus: dealerSub.subscription_status as string | null,
-        trialEndsAt: dealerSub.trial_ends_at as string | null,
-        planTier: dealerSub.plan_id as string | null,
-      });
-      subscriptionLock = evaluateSubscriptionLock({
-        subscriptionStatus: dealerSub.subscription_status as string | null,
-        trialEndsAt: dealerSub.trial_ends_at as string | null,
-        subscriptionEndsAt: dealerSub.subscription_ends_at as string | null,
-        isSupportView: ctx.isSupportView,
-      });
-    }
+  const dealerSub = dealerSubRes.data;
+  if (dealerSub) {
+    subscriptionNotice = buildSubscriptionNotice({
+      subscriptionStatus: dealerSub.subscription_status as string | null,
+      trialEndsAt: dealerSub.trial_ends_at as string | null,
+      planTier: dealerSub.plan_id as string | null,
+    });
+    subscriptionLock = evaluateSubscriptionLock({
+      subscriptionStatus: dealerSub.subscription_status as string | null,
+      trialEndsAt: dealerSub.trial_ends_at as string | null,
+      subscriptionEndsAt: dealerSub.subscription_ends_at as string | null,
+      isSupportView: ctx.isSupportView,
+    });
   }
 
   return (

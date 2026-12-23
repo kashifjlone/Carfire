@@ -35,37 +35,35 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
   const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "localhost";
   const supabase = await createClient();
 
-  // 1. Fetch storefront config
-  const { data: configData } = await supabase.rpc("public_storefront_config", { p_host: host });
+  // Run storefront config, RPC vehicles, branding, and branches in parallel (eliminates 3x sequential waterfall)
+  const [{ data: configData }, { data: rpcVehiclesData }, branding, branches] = await Promise.all([
+    supabase.rpc("public_storefront_config", { p_host: host }),
+    supabase.rpc("public_vehicles", {
+      p_host: host,
+      p_make: query.make || null,
+      p_model: query.model || null,
+      p_body: query.body || null,
+      p_transmission: query.transmission || null,
+      p_condition: query.condition || null,
+      p_branch: query.branch || null,
+      p_sort: query.sort || "newest",
+      p_limit: 24,
+      p_offset: 0,
+    }),
+    fetchStorefrontBrandingByHost(host),
+    fetchPublicBranchesByHost(host),
+  ]);
+
   const config = configData || {
     name: "Southern Auto Group",
     phone: "02 9999 8888",
     licences: [{ type: "Motor Dealer", number: "MD089123", jurisdiction: "NSW" }],
   };
 
-  // 2. Query published vehicles via allowlisted security-definer RPC, or host-resolved service query
-  const { data: rpcVehiclesData } = await supabase.rpc("public_vehicles", {
-    p_host: host,
-    p_make: query.make || null,
-    p_model: query.model || null,
-    p_body: query.body || null,
-    p_transmission: query.transmission || null,
-    p_condition: query.condition || null,
-    p_branch: query.branch || null,
-    p_sort: query.sort || "newest",
-    p_limit: 24,
-    p_offset: 0,
-  });
-
-  const [liveCatalog, branding, branches] = await Promise.all([
-    Promise.resolve(
-      !query.fuel && Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
-        ? (rpcVehiclesData as PublicVehicleSummary[])
-        : null
-    ).then(
-      (rpc) =>
-        rpc ||
-        fetchStorefrontCatalogByHost(host, {
+  const liveCatalog =
+    !query.fuel && Array.isArray(rpcVehiclesData) && rpcVehiclesData.length > 0
+      ? (rpcVehiclesData as PublicVehicleSummary[])
+      : await fetchStorefrontCatalogByHost(host, {
           body: query.body,
           transmission: query.transmission,
           condition: query.condition,
@@ -74,11 +72,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
           make: query.make,
           model: query.model,
           sort: query.sort,
-        })
-    ),
-    fetchStorefrontBrandingByHost(host),
-    fetchPublicBranchesByHost(host),
-  ]);
+        });
 
   const r2PublicDomain =
     process.env.R2_PUBLIC_DOMAIN ||
