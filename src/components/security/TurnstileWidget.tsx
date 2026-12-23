@@ -14,7 +14,7 @@ interface TurnstileApi {
       sitekey: string;
       callback: (token: string) => void;
       "expired-callback"?: () => void;
-      "error-callback"?: () => void;
+      "error-callback"?: (errorCode?: string | number) => void;
       "timeout-callback"?: () => void;
       theme?: "light" | "dark" | "auto";
       size?: "normal" | "flexible" | "compact";
@@ -25,7 +25,6 @@ interface TurnstileApi {
       "refresh-expired"?: "auto" | "manual" | "never";
     }
   ) => string;
-  ready?: (cb: () => void) => void;
   reset: (widgetId?: string) => void;
   remove: (widgetId: string) => void;
 }
@@ -142,10 +141,12 @@ export function TurnstileWidget({ onToken, onExpire }: TurnstileWidgetProps) {
   const [status, setStatus] = useState<"verifying" | "verified" | "error">(
     isConfigured ? "verifying" : "verified"
   );
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
 
   const handleRetry = useCallback(() => {
     setStatus("verifying");
+    setErrorCode(null);
     onExpireRef.current?.();
     if (widgetIdRef.current && window.turnstile) {
       try {
@@ -184,45 +185,40 @@ export function TurnstileWidget({ onToken, onExpire }: TurnstileWidgetProps) {
           widgetIdRef.current = null;
         }
 
-        const mountWidget = () => {
-          if (cancelled || !containerRef.current) return;
-          widgetIdRef.current = api.render(containerRef.current, {
-            sitekey: siteKey,
-            size: "flexible",
-            appearance: "always",
-            execution: "render",
-            retry: "auto",
-            "retry-interval": 1000,
-            "refresh-expired": "auto",
-            theme: "auto",
-            callback: (token) => {
-              if (cancelled) return;
-              setStatus("verified");
-              onTokenRef.current(token);
-            },
-            "expired-callback": () => {
-              if (cancelled) return;
-              setStatus("verifying");
-              onExpireRef.current?.();
-            },
-            "error-callback": () => {
-              if (cancelled) return;
-              setStatus("error");
-              onExpireRef.current?.();
-            },
-            "timeout-callback": () => {
-              if (cancelled) return;
-              setStatus("error");
-              onExpireRef.current?.();
-            },
-          });
-        };
-
-        if (typeof api.ready === "function") {
-          api.ready(mountWidget);
-        } else {
-          mountWidget();
-        }
+        // Call api.render() directly — Cloudflare explicitly forbids turnstile.ready() with async/defer scripts
+        widgetIdRef.current = api.render(containerRef.current, {
+          sitekey: siteKey,
+          size: "flexible",
+          appearance: "always",
+          execution: "render",
+          retry: "auto",
+          "retry-interval": 1000,
+          "refresh-expired": "auto",
+          theme: "auto",
+          callback: (token) => {
+            if (cancelled) return;
+            setErrorCode(null);
+            setStatus("verified");
+            onTokenRef.current(token);
+          },
+          "expired-callback": () => {
+            if (cancelled) return;
+            setStatus("verifying");
+            onExpireRef.current?.();
+          },
+          "error-callback": (code) => {
+            if (cancelled) return;
+            setErrorCode(code ? String(code) : null);
+            setStatus("error");
+            onExpireRef.current?.();
+          },
+          "timeout-callback": () => {
+            if (cancelled) return;
+            setErrorCode("timeout");
+            setStatus("error");
+            onExpireRef.current?.();
+          },
+        });
       })
       .catch(() => {
         if (!cancelled) {
@@ -265,7 +261,7 @@ export function TurnstileWidget({ onToken, onExpire }: TurnstileWidgetProps) {
             <>
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span className="text-amber-600 dark:text-amber-400">
-                Security check slow or interrupted.
+                Security check slow or interrupted{errorCode ? ` (${errorCode})` : ""}.
               </span>
             </>
           ) : (

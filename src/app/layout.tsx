@@ -59,18 +59,19 @@ export default async function RootLayout({
 
   return (
     <html lang="en-AU">
-      {shouldPreloadTurnstile && (
-        <head>
-          <link
-            rel="preconnect"
-            href="https://challenges.cloudflare.com"
-            crossOrigin="anonymous"
-          />
-          <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
-          {/* Start downloading Cloudflare Turnstile in parallel with HTML parsing (much faster than afterInteractive) */}
-          <script src={TURNSTILE_SCRIPT_URL} async defer />
-        </head>
-      )}
+      <head>
+        {shouldPreloadTurnstile && (
+          <>
+            <link
+              rel="preconnect"
+              href="https://challenges.cloudflare.com"
+              crossOrigin="anonymous"
+            />
+            <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
+            <script src={TURNSTILE_SCRIPT_URL} async defer />
+          </>
+        )}
+      </head>
       <body className="antialiased min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         {children}
         <PwaRegistrar />
