@@ -238,36 +238,36 @@ export function LeadDetailModal({
       aria-modal="true"
       aria-labelledby="lead-detail-title"
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-3 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm">
+        <div className="px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-2.5 sm:space-y-3 shrink-0">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-sm">
                 {getInitials(lead.name)}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h3
                     id="lead-detail-title"
-                    className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 truncate"
+                    className="text-sm sm:text-lg font-black text-slate-900 dark:text-slate-100 truncate max-w-[180px] sm:max-w-none"
                   >
                     {lead.name}
                   </h3>
                   {activeStage && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeStage.badgeClass}`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${activeStage.badgeClass}`}
                     >
                       {activeStage.label}
                     </span>
                   )}
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     {lead.source}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] text-slate-500 mt-0.5">
                   <Calendar className="w-3 h-3 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {Number.isNaN(new Date(lead.createdAt).getTime())
                       ? lead.createdAt
                       : new Date(lead.createdAt).toLocaleString("en-AU", {
@@ -293,63 +293,63 @@ export function LeadDetailModal({
           </div>
 
           {/* 3-Tab Navigation */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("overview")}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeTab === "overview"
                   ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <User className="w-3.5 h-3.5" />
+              <User className="w-3.5 h-3.5 shrink-0" />
               <span>Overview</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("tasks")}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeTab === "tasks"
                   ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <ListTodo className="w-3.5 h-3.5" />
+              <ListTodo className="w-3.5 h-3.5 shrink-0" />
               <span>Tasks{openTasksCount > 0 ? ` (${openTasksCount})` : ""}</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("notes")}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeTab === "notes"
                   ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5 shrink-0" />
               <span>Notes ({activities.length})</span>
             </button>
           </div>
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1">
+        <div className="p-3.5 sm:p-5 overflow-y-auto space-y-3.5 sm:space-y-4 text-xs flex-1 min-h-0">
           {activeTab === "overview" && (
             <>
               {/* Contact & Vehicle Info Rows */}
               <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                 <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-800">
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                    <span className="text-slate-400 font-medium">Phone</span>
+                  <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 min-w-0">
+                    <span className="text-slate-400 font-medium shrink-0">Phone</span>
                     <a
                       href={`tel:${lead.phone}`}
-                      className="font-bold text-slate-800 dark:text-slate-200 hover:underline"
+                      className="font-bold text-slate-800 dark:text-slate-200 hover:underline truncate font-mono"
                     >
                       {lead.phone}
                     </a>
                   </div>
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 min-w-0">
                     <span className="text-slate-400 font-medium shrink-0">Email</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                       {lead.email || "—"}
@@ -358,11 +358,11 @@ export function LeadDetailModal({
                 </div>
 
                 {lead.vehicleTitle && (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 min-w-0">
                     <span className="text-slate-400 font-medium shrink-0">Vehicle</span>
-                    <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400 min-w-0">
                       <Car className="w-3.5 h-3.5 shrink-0" />
-                      <span>
+                      <span className="truncate">
                         {lead.vehicleTitle}
                         {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
                       </span>
@@ -371,7 +371,7 @@ export function LeadDetailModal({
                 )}
 
                 {staffMembers.length > 1 && (
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3 sm:px-3.5 py-2.5">
                     <span className="text-slate-400 font-medium inline-flex items-center gap-1.5 shrink-0">
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Assigned Salesperson</span>
@@ -381,7 +381,7 @@ export function LeadDetailModal({
                       disabled={assigning}
                       value={lead.assignedUserId || ""}
                       onChange={(e) => void handleAssignStaff(e.target.value)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
+                      className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
                     >
                       <option value="">Unassigned</option>
                       {staffMembers.map((m) => (
@@ -396,56 +396,56 @@ export function LeadDetailModal({
 
               {/* Enquiry Message */}
               {lead.message && (
-                <div className="p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
+                <div className="p-3 sm:p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
                   <div className="text-[10px] text-blue-700 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">
                     Enquiry / Offer Details
                   </div>
-                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line break-words">
                     {lead.message}
                   </p>
                 </div>
               )}
 
               {/* Quick Actions: View Chat & Reply Dropdown */}
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
                 <button
                   type="button"
                   disabled={!phoneReady}
                   onClick={() => {
-                        onClose();
-                        onOpenSms(lead);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                    onClose();
+                    onOpenSms(lead);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span>View Chat</span>
+                </button>
+
+                <div className="relative" ref={replyMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyMenuOpen((prev) => !prev);
+                      setStageMenuOpen(false);
+                    }}
+                    aria-expanded={replyMenuOpen}
+                    aria-haspopup="menu"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold shadow-sm transition"
+                  >
+                    <Reply className="w-3.5 h-3.5 shrink-0" />
+                    <span>Reply</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform shrink-0 ${
+                        replyMenuOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {replyMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 bottom-full mb-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>View Chat</span>
-                    </button>
-
-                    <div className="relative" ref={replyMenuRef}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setReplyMenuOpen((prev) => !prev);
-                          setStageMenuOpen(false);
-                        }}
-                        aria-expanded={replyMenuOpen}
-                        aria-haspopup="menu"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold shadow-sm transition"
-                      >
-                        <Reply className="w-3.5 h-3.5" />
-                        <span>Reply</span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform ${
-                            replyMenuOpen ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
-
-                      {replyMenuOpen && (
-                        <div
-                          role="menu"
-                          className="absolute right-0 bottom-full mb-1.5 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs"
-                        >
                           {phoneReady ? (
                             <a
                               href={`tel:${lead.phone}`}
@@ -580,7 +580,7 @@ export function LeadDetailModal({
                       Private R2
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {lead.tradeInPhotos.map((p) => (
                       <div
                         key={p.slot}
@@ -775,7 +775,7 @@ export function LeadDetailModal({
 
         {/* Inline Stage Change Confirmation Banner (above footer) */}
         {pendingStage && (
-          <div className="px-4 sm:px-6 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          <div className="px-3.5 sm:px-6 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
             <div className="text-[11.5px] text-amber-950 dark:text-amber-200">
               Move <strong>{lead.name}</strong> from{" "}
               <span className="font-bold">{activeStage?.label || lead.stage}</span> to{" "}
@@ -784,11 +784,11 @@ export function LeadDetailModal({
               </span>
               ?
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setPendingStage(null)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 transition"
+                className="px-2.5 py-1.5 sm:py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 transition"
               >
                 Cancel
               </button>
@@ -799,7 +799,7 @@ export function LeadDetailModal({
                   setPendingStage(null);
                   onStageChange(lead.id, targetStage);
                 }}
-                className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs transition"
+                className="px-3 py-1.5 sm:py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs transition"
               >
                 Confirm Move
               </button>
@@ -807,9 +807,9 @@ export function LeadDetailModal({
           </div>
         )}
 
-        {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Responsive Footer (2-Row Mobile Grid / Single Row Desktop) */}
+        <div className="px-3.5 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {/* Sleek Change Stage Dropdown Button (before Create Quote / Invoice) */}
             <div className="relative" ref={stageMenuRef}>
               <button
@@ -820,7 +820,7 @@ export function LeadDetailModal({
                 }}
                 aria-expanded={stageMenuOpen}
                 aria-haspopup="menu"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 text-xs font-bold shadow-xs transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 text-[11.5px] sm:text-xs font-bold shadow-xs transition whitespace-nowrap"
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
@@ -829,7 +829,7 @@ export function LeadDetailModal({
                 />
                 <span>Change Stage</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform shrink-0 ${
                     stageMenuOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -838,7 +838,7 @@ export function LeadDetailModal({
               {stageMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute left-0 bottom-full mb-2 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-50 space-y-0.5 text-xs"
+                  className="absolute left-0 bottom-full mb-2 w-52 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-50 space-y-0.5 text-xs"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Current: {activeStage?.label || lead.stage}
@@ -887,10 +887,11 @@ export function LeadDetailModal({
                   onClose();
                   onCreateDeal(lead);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] sm:text-xs font-bold shadow-sm transition whitespace-nowrap"
               >
-                <Receipt className="w-3.5 h-3.5" />
-                <span>Create Quote / Invoice</span>
+                <Receipt className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Quote / Invoice</span>
+                <span className="hidden sm:inline">Create Quote / Invoice</span>
               </button>
             )}
 
@@ -898,7 +899,7 @@ export function LeadDetailModal({
               <button
                 type="button"
                 onClick={() => onDeleteLead(lead)}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold transition"
+                className="hidden sm:inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold transition"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -906,13 +907,27 @@ export function LeadDetailModal({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          >
-            Close
-          </button>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            {onDeleteLead && (
+              <button
+                type="button"
+                onClick={() => onDeleteLead(lead)}
+                className="sm:hidden w-full inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 text-xs font-bold transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className={`${
+                onDeleteLead ? "w-full sm:w-auto" : "col-span-2 sm:w-auto"
+              } px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition`}
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

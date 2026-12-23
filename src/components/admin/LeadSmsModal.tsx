@@ -118,7 +118,7 @@ export function LeadSmsModal({ lead, dealershipName, isOpen, onClose }: LeadSmsM
       aria-modal="true"
       aria-label={`Two-Way SMS with ${lead.name}`}
     >
-      <div className="w-full max-w-md h-[88vh] sm:h-[600px] sm:max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
+      <div className="w-full max-w-md h-[90dvh] sm:h-[600px] sm:max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
         {/* Modern Carfire Blue-Indigo Chat Header */}
         <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 dark:from-slate-900 dark:via-blue-950 dark:to-indigo-950 text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0 shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
@@ -261,7 +261,7 @@ export function LeadSmsModal({ lead, dealershipName, isOpen, onClose }: LeadSmsM
         {/* Bottom Composer Bar */}
         <form
           onSubmit={handleSend}
-          className="px-3 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 flex items-end gap-2 shrink-0"
+          className="px-3 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 flex items-end gap-2 shrink-0"
         >
           <textarea
             rows={2}
