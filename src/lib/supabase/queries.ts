@@ -1,4 +1,5 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { requestCache } from "@/lib/perf/request-cache";
 import { SAMPLE_VEHICLES } from "@/lib/inventory/mock-data";
 import { getGlobalLeads } from "@/lib/crm/leads-store";
 import { SAMPLE_VEHICLE_PRIVATE_COSTS_CENTS } from "@/lib/reports/ageing-data";
@@ -15,30 +16,41 @@ import type { StaffMember, StaffRole } from "@/lib/types/team";
  * Fetches vehicles scoped to `dealershipId` from Supabase Postgres.
  * Gracefully falls back to `SAMPLE_VEHICLES` in unit tests or offline/empty DBs.
  */
+const fetchTenantVehiclesCached = requestCache(
+  async (
+    dealershipId: string
+  ): Promise<{
+    vehicles: Vehicle[];
+    source: "supabase" | "demo";
+  }> => {
+    const admin = createServiceRoleClient();
+    if (!admin || process.env.NODE_ENV === "test") {
+      return { vehicles: SAMPLE_VEHICLES, source: "demo" };
+    }
+
+    try {
+      const { data, error } = await admin
+        .from("vehicles")
+        .select("*")
+        .eq("dealership_id", dealershipId)
+        .order("stock_number", { ascending: true });
+
+      if (error || !data || data.length === 0) {
+        return { vehicles: SAMPLE_VEHICLES, source: "demo" };
+      }
+
+      return { vehicles: data as Vehicle[], source: "supabase" };
+    } catch {
+      return { vehicles: SAMPLE_VEHICLES, source: "demo" };
+    }
+  }
+);
+
 export async function fetchTenantVehicles(dealershipId: string): Promise<{
   vehicles: Vehicle[];
   source: "supabase" | "demo";
 }> {
-  const admin = createServiceRoleClient();
-  if (!admin || process.env.NODE_ENV === "test") {
-    return { vehicles: SAMPLE_VEHICLES, source: "demo" };
-  }
-
-  try {
-    const { data, error } = await admin
-      .from("vehicles")
-      .select("*")
-      .eq("dealership_id", dealershipId)
-      .order("stock_number", { ascending: true });
-
-    if (error || !data || data.length === 0) {
-      return { vehicles: SAMPLE_VEHICLES, source: "demo" };
-    }
-
-    return { vehicles: data as Vehicle[], source: "supabase" };
-  } catch {
-    return { vehicles: SAMPLE_VEHICLES, source: "demo" };
-  }
+  return fetchTenantVehiclesCached(dealershipId);
 }
 
 /**
@@ -402,41 +414,52 @@ export async function fetchTenantDealingsRegister(dealershipId: string): Promise
  * Fetches dealership staff memberships from `public.memberships`,
  * falling back to `getGlobalStaffMembers()` when no DB memberships exist yet.
  */
-export async function fetchTenantTeamMembers(dealershipId: string): Promise<StaffMember[]> {
-  const fallback = getGlobalStaffMembers();
-  const admin = createServiceRoleClient();
-  if (!admin || process.env.NODE_ENV === "test") {
-    return fallback;
-  }
-
-  try {
-    const { data, error } = await admin
-      .from("memberships")
-      .select("user_id, role, status, all_branches, created_at")
-      .eq("dealership_id", dealershipId)
-      .order("created_at", { ascending: true });
-
-    if (error || !data || data.length === 0) {
+const fetchTenantTeamMembersCached = requestCache(
+  async (dealershipId: string): Promise<StaffMember[]> => {
+    const fallback = getGlobalStaffMembers();
+    const admin = createServiceRoleClient();
+    if (!admin || process.env.NODE_ENV === "test") {
       return fallback;
     }
 
-    const enriched = await Promise.all(
-      data.map(async (m: Record<string, unknown>, idx: number) => {
+    try {
+      const [{ data, error }, usersRes] = await Promise.all([
+        admin
+          .from("memberships")
+          .select("user_id, role, status, all_branches, created_at")
+          .eq("dealership_id", dealershipId)
+          .order("created_at", { ascending: true }),
+        admin.auth.admin.listUsers({ page: 1, perPage: 200 }).catch(() => ({ data: null })),
+      ]);
+
+      if (error || !data || data.length === 0) {
+        return fallback;
+      }
+
+      const authUserById = new Map<
+        string,
+        { email?: string; phone?: string; user_metadata?: Record<string, unknown> }
+      >();
+      for (const u of usersRes?.data?.users || []) {
+        authUserById.set(u.id, {
+          email: u.email,
+          phone: u.phone,
+          user_metadata: (u.user_metadata || {}) as Record<string, unknown>,
+        });
+      }
+
+      return data.map((m: Record<string, unknown>, idx: number) => {
         const userId = String(m.user_id);
         let name = idx === 0 ? "Dealership Owner" : `Staff Member ${idx + 1}`;
         let email = `staff-${idx + 1}@dealership.com.au`;
         let phone = "0412 000 000";
 
-        try {
-          const { data: userRes } = await admin.auth.admin.getUserById(userId);
-          if (userRes?.user) {
-            const meta = (userRes.user.user_metadata || {}) as Record<string, unknown>;
-            name = String(meta.full_name || meta.name || userRes.user.email?.split("@")[0] || name);
-            email = userRes.user.email || email;
-            phone = String(meta.phone || userRes.user.phone || phone);
-          }
-        } catch {
-          // Non-blocking fallback if auth lookup unavailable
+        const authUser = authUserById.get(userId);
+        if (authUser) {
+          const meta = authUser.user_metadata || {};
+          name = String(meta.full_name || meta.name || authUser.email?.split("@")[0] || name);
+          email = authUser.email || email;
+          phone = String(meta.phone || authUser.phone || phone);
         }
 
         return {
@@ -453,13 +476,15 @@ export async function fetchTenantTeamMembers(dealershipId: string): Promise<Staf
           lastActive: m.status === "invited" ? "Invitation Pending" : "Recently",
           dealershipId,
         };
-      })
-    );
-
-    return enriched;
-  } catch {
-    return fallback;
+      });
+    } catch {
+      return fallback;
+    }
   }
+);
+
+export async function fetchTenantTeamMembers(dealershipId: string): Promise<StaffMember[]> {
+  return fetchTenantTeamMembersCached(dealershipId);
 }
 
 /**

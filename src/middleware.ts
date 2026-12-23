@@ -46,10 +46,11 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Forward normalised host & optional wildcard subdomain header to Server Components & Route Handlers
+  // Forward normalised host, pathname, & optional wildcard subdomain header to Server Components
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-forwarded-host", host);
   requestHeaders.set("x-tenant-host", normalisedHost);
+  requestHeaders.set("x-pathname", pathname);
   if (wildcardSubdomain) {
     requestHeaders.set("x-tenant-subdomain", wildcardSubdomain);
   }

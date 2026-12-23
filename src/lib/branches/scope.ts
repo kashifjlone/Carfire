@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getGlobalStaffMembers } from "@/lib/team/team-store";
+import { requestCache } from "@/lib/perf/request-cache";
 import type { StaffRole } from "@/lib/types/team";
 import { ACTIVE_BRANCH_COOKIE, type DealershipBranch } from "./branch-store";
 import { fetchDealershipBranchesAction } from "./actions";
@@ -71,62 +72,72 @@ export function computeBranchScope(params: {
   };
 }
 
+const resolveEffectiveBranchScope = requestCache(
+  async (
+    userId: string,
+    dealershipId: string,
+    role: StaffRole
+  ): Promise<BranchScopeResult> => {
+    const [branches, cookieStore] = await Promise.all([
+      fetchDealershipBranchesAction(dealershipId),
+      cookies(),
+    ]);
+    const activeBranches = branches.filter((b) => b.isActive);
+    const requestedBranchId = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
+
+    let allBranchesAccess = role === "owner" || role === "admin";
+    let assignedBranchIds: string[] = [];
+
+    const admin = createServiceRoleClient();
+    if (admin && process.env.NODE_ENV !== "test" && userId !== "demo-owner") {
+      try {
+        const [{ data: membership }, { data: accessRows }] = await Promise.all([
+          admin
+            .from("memberships")
+            .select("all_branches")
+            .eq("dealership_id", dealershipId)
+            .eq("user_id", userId)
+            .maybeSingle(),
+          admin
+            .from("membership_branch_access")
+            .select("branch_id")
+            .eq("dealership_id", dealershipId)
+            .eq("user_id", userId),
+        ]);
+
+        if (membership && typeof membership.all_branches === "boolean") {
+          allBranchesAccess = membership.all_branches;
+        }
+        if (accessRows) {
+          assignedBranchIds = accessRows.map((r: { branch_id: string }) => String(r.branch_id));
+        }
+      } catch {
+        // Fallback safely
+      }
+    } else {
+      const member = getGlobalStaffMembers().find(
+        (m) => m.userId === userId && m.dealershipId === dealershipId
+      );
+      if (member) {
+        allBranchesAccess = member.allBranches;
+        assignedBranchIds = member.branches.map((b) => b.branchId);
+      }
+    }
+
+    return computeBranchScope({
+      role,
+      allBranchesAccess,
+      assignedBranchIds,
+      activeBranches,
+      requestedBranchId,
+    });
+  }
+);
+
 export async function getEffectiveBranchScope(params: {
   userId: string;
   dealershipId: string;
   role: StaffRole;
 }): Promise<BranchScopeResult> {
-  const [branches, cookieStore] = await Promise.all([
-    fetchDealershipBranchesAction(params.dealershipId),
-    cookies(),
-  ]);
-  const activeBranches = branches.filter((b) => b.isActive);
-  const requestedBranchId = cookieStore.get(ACTIVE_BRANCH_COOKIE)?.value || "all";
-
-  let allBranchesAccess = params.role === "owner" || params.role === "admin";
-  let assignedBranchIds: string[] = [];
-
-  const admin = createServiceRoleClient();
-  if (admin && process.env.NODE_ENV !== "test" && params.userId !== "demo-owner") {
-    try {
-      const [{ data: membership }, { data: accessRows }] = await Promise.all([
-        admin
-          .from("memberships")
-          .select("all_branches")
-          .eq("dealership_id", params.dealershipId)
-          .eq("user_id", params.userId)
-          .maybeSingle(),
-        admin
-          .from("membership_branch_access")
-          .select("branch_id")
-          .eq("dealership_id", params.dealershipId)
-          .eq("user_id", params.userId),
-      ]);
-
-      if (membership && typeof membership.all_branches === "boolean") {
-        allBranchesAccess = membership.all_branches;
-      }
-      if (accessRows) {
-        assignedBranchIds = accessRows.map((r: { branch_id: string }) => String(r.branch_id));
-      }
-    } catch {
-      // Fallback safely
-    }
-  } else {
-    const member = getGlobalStaffMembers().find(
-      (m) => m.userId === params.userId && m.dealershipId === params.dealershipId
-    );
-    if (member) {
-      allBranchesAccess = member.allBranches;
-      assignedBranchIds = member.branches.map((b) => b.branchId);
-    }
-  }
-
-  return computeBranchScope({
-    role: params.role,
-    allBranchesAccess,
-    assignedBranchIds,
-    activeBranches,
-    requestedBranchId,
-  });
+  return resolveEffectiveBranchScope(params.userId, params.dealershipId, params.role);
 }

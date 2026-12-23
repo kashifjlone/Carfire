@@ -17,7 +17,14 @@ export interface PlatformAnnouncement {
 
 const globalForAnnouncements = globalThis as unknown as {
   platformAnnouncements?: PlatformAnnouncement[];
+  activeAnnouncementCache?: { value: PlatformAnnouncement | null; expiresAt: number };
 };
+
+const ANNOUNCEMENT_CACHE_TTL_MS = 30_000;
+
+function invalidateAnnouncementCache() {
+  globalForAnnouncements.activeAnnouncementCache = undefined;
+}
 
 function getStore(): PlatformAnnouncement[] {
   if (!globalForAnnouncements.platformAnnouncements) {
@@ -60,6 +67,11 @@ export async function listPlatformAnnouncementsAction(): Promise<PlatformAnnounc
 export async function getActivePlatformAnnouncement(): Promise<PlatformAnnouncement | null> {
   const admin = createServiceRoleClient();
   if (admin && process.env.NODE_ENV !== "test") {
+    const cached = globalForAnnouncements.activeAnnouncementCache;
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
     try {
       const { data, error } = await admin
         .from("platform_announcements")
@@ -68,10 +80,14 @@ export async function getActivePlatformAnnouncement(): Promise<PlatformAnnouncem
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (!error && data) {
-        return mapRow(data as Record<string, unknown>);
+      if (!error) {
+        const mapped = data ? mapRow(data as Record<string, unknown>) : null;
+        globalForAnnouncements.activeAnnouncementCache = {
+          value: mapped,
+          expiresAt: Date.now() + ANNOUNCEMENT_CACHE_TTL_MS,
+        };
+        return mapped;
       }
-      if (!error) return null;
     } catch {
       // Fallback to in-memory
     }
@@ -125,6 +141,7 @@ export async function createPlatformAnnouncementAction(rawInput: unknown): Promi
         .single();
 
       if (!error && data) {
+        invalidateAnnouncementCache();
         try {
           revalidatePath("/admin");
           revalidatePath("/super-admin");
@@ -188,6 +205,7 @@ export async function togglePlatformAnnouncementAction(
         .eq("id", id);
 
       if (!error) {
+        invalidateAnnouncementCache();
         try {
           revalidatePath("/admin");
           revalidatePath("/super-admin");

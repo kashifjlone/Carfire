@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { getVerifiedSupabaseUser, requestCache } from "@/lib/perf/request-cache";
 
 export const SUPPORT_VIEW_COOKIE = "carfire_support_view_as";
 
@@ -60,12 +60,12 @@ export async function getActiveSupportView(): Promise<SupportViewPayload | null>
  * When real Supabase Auth is configured, ALWAYS requires an authenticated session
  * whose email appears in PLATFORM_ADMIN_EMAILS.
  */
-export async function requirePlatformAdmin(): Promise<{
+const resolvePlatformAdmin = requestCache(async (): Promise<{
   authorized: boolean;
   email: string;
   userId: string | null;
   error?: string;
-}> {
+}> => {
   const enforceAuth = process.env.ENFORCE_ADMIN_AUTH === "true";
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const isRealSupabase = Boolean(url && !url.includes("mock-project"));
@@ -83,10 +83,7 @@ export async function requirePlatformAdmin(): Promise<{
   }
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getVerifiedSupabaseUser();
 
     if (!user) {
       return {
@@ -126,4 +123,13 @@ export async function requirePlatformAdmin(): Promise<{
       error: "Failed to verify platform admin session.",
     };
   }
+});
+
+export async function requirePlatformAdmin(): Promise<{
+  authorized: boolean;
+  email: string;
+  userId: string | null;
+  error?: string;
+}> {
+  return resolvePlatformAdmin();
 }

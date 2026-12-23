@@ -1,6 +1,6 @@
-﻿import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getActiveSupportView } from "@/lib/super-admin/auth";
+import { getVerifiedSupabaseUser, requestCache } from "@/lib/perf/request-cache";
 import type { StaffRole } from "@/lib/types/team";
 
 export interface AuthenticatedTenantContext {
@@ -33,7 +33,8 @@ const DEMO_TENANT_CONTEXT: AuthenticatedTenantContext = {
  * Never trusts client-supplied dealership_id or role claims (AGENTS.md Rule 2).
  * Auto-activates "invited" staff memberships on their first verified login.
  */
-export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTenantContext> {
+const resolveAuthenticatedTenantContext = requestCache(
+  async (): Promise<AuthenticatedTenantContext> => {
   const supportView = await getActiveSupportView();
   if (supportView) {
     const admin = createServiceRoleClient();
@@ -75,10 +76,7 @@ export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTena
   }
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getVerifiedSupabaseUser();
 
     if (!user) {
       return DEMO_TENANT_CONTEXT;
@@ -157,4 +155,8 @@ export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTena
   } catch {
     return DEMO_TENANT_CONTEXT;
   }
+});
+
+export async function getAuthenticatedTenantContext(): Promise<AuthenticatedTenantContext> {
+  return resolveAuthenticatedTenantContext();
 }

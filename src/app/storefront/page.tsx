@@ -166,7 +166,7 @@ export default async function StorefrontCatalogPage({ searchParams }: Storefront
         <div className="rounded-3xl overflow-hidden shadow-xl relative bg-[#0b1324] min-h-[210px] sm:min-h-[245px] lg:min-h-[270px] flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/storefront-hero-banner.jpg"
+            src="/images/storefront-hero-banner.webp"
             alt={`${config.name} — Find Your Next Vehicle`}
             className="absolute inset-0 w-full h-full object-cover object-center"
           />

@@ -34,11 +34,21 @@ export default async function RootLayout({
 
   try {
     const headerStore = await headers();
-    const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "";
-    if (host) {
-      const branding = await fetchStorefrontBrandingByHost(host);
-      tenantMetaPixelId = branding.metaPixelId || "";
-      tenantGaId = branding.gaMeasurementId || "";
+    const pathname = headerStore.get("x-pathname") || "";
+    const isAdminOrAuthRoute =
+      pathname.startsWith("/admin") ||
+      pathname.startsWith("/super-admin") ||
+      pathname.startsWith("/login") ||
+      pathname.startsWith("/auth") ||
+      pathname.startsWith("/onboarding");
+
+    if (!isAdminOrAuthRoute) {
+      const host = headerStore.get("x-tenant-host") || headerStore.get("host") || "";
+      if (host) {
+        const branding = await fetchStorefrontBrandingByHost(host);
+        tenantMetaPixelId = branding.metaPixelId || "";
+        tenantGaId = branding.gaMeasurementId || "";
+      }
     }
   } catch {
     // Non-blocking fallback when headers() is unavailable
