@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Script from "next/script";
 import "./globals.css";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import { AnalyticsScripts } from "@/components/analytics/AnalyticsScripts";
@@ -28,6 +27,7 @@ export default async function RootLayout({
 }>) {
   let tenantMetaPixelId = "";
   let tenantGaId = "";
+  let isDashboardRoute = false;
   const turnstileConfigured = isTurnstileSiteKeyConfigured(
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   );
@@ -35,9 +35,10 @@ export default async function RootLayout({
   try {
     const headerStore = await headers();
     const pathname = headerStore.get("x-pathname") || "";
+    isDashboardRoute =
+      pathname.startsWith("/admin") || pathname.startsWith("/super-admin");
     const isAdminOrAuthRoute =
-      pathname.startsWith("/admin") ||
-      pathname.startsWith("/super-admin") ||
+      isDashboardRoute ||
       pathname.startsWith("/login") ||
       pathname.startsWith("/auth") ||
       pathname.startsWith("/onboarding");
@@ -54,9 +55,11 @@ export default async function RootLayout({
     // Non-blocking fallback when headers() is unavailable
   }
 
+  const shouldPreloadTurnstile = turnstileConfigured && !isDashboardRoute;
+
   return (
     <html lang="en-AU">
-      {turnstileConfigured && (
+      {shouldPreloadTurnstile && (
         <head>
           <link
             rel="preconnect"
@@ -64,6 +67,8 @@ export default async function RootLayout({
             crossOrigin="anonymous"
           />
           <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
+          {/* Start downloading Cloudflare Turnstile in parallel with HTML parsing (much faster than afterInteractive) */}
+          <script src={TURNSTILE_SCRIPT_URL} async defer />
         </head>
       )}
       <body className="antialiased min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -71,13 +76,6 @@ export default async function RootLayout({
         <PwaRegistrar />
         <FloatingContactWidget />
         <AnalyticsScripts tenantMetaPixelId={tenantMetaPixelId} tenantGaId={tenantGaId} />
-        {turnstileConfigured && (
-          <Script
-            id="cloudflare-turnstile-api"
-            src={TURNSTILE_SCRIPT_URL}
-            strategy="afterInteractive"
-          />
-        )}
       </body>
     </html>
   );

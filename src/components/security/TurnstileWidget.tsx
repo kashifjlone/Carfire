@@ -17,6 +17,7 @@ interface TurnstileApi {
       "error-callback"?: () => void;
       "timeout-callback"?: () => void;
       theme?: "light" | "dark" | "auto";
+      size?: "normal" | "flexible" | "compact";
       appearance?: "always" | "execute" | "interaction-only";
       execution?: "render" | "execute";
       retry?: "auto" | "never";
@@ -24,6 +25,7 @@ interface TurnstileApi {
       "refresh-expired"?: "auto" | "manual" | "never";
     }
   ) => string;
+  ready?: (cb: () => void) => void;
   reset: (widgetId?: string) => void;
   remove: (widgetId: string) => void;
 }
@@ -72,12 +74,12 @@ function loadTurnstileApi(): Promise<TurnstileApi> {
       reject(new Error(reason));
     };
 
-    // Guard against missed script load events (e.g. script preloaded in RootLayout)
+    // Fast poll guard against missed script load events (script preloaded in <head>)
     pollTimer = setInterval(() => {
       if (window.turnstile) {
         finishOk();
       }
-    }, 50);
+    }, 25);
 
     timeoutTimer = setTimeout(() => {
       if (window.turnstile) {
@@ -85,7 +87,7 @@ function loadTurnstileApi(): Promise<TurnstileApi> {
       } else {
         finishErr("Turnstile script timed out");
       }
-    }, 10000);
+    }, 12000);
 
     const existingScript = document.querySelector<HTMLScriptElement>(
       'script[src*="challenges.cloudflare.com/turnstile"]'
@@ -182,35 +184,45 @@ export function TurnstileWidget({ onToken, onExpire }: TurnstileWidgetProps) {
           widgetIdRef.current = null;
         }
 
-        widgetIdRef.current = api.render(containerRef.current, {
-          sitekey: siteKey,
-          appearance: "interaction-only",
-          execution: "render",
-          retry: "auto",
-          "retry-interval": 2000,
-          "refresh-expired": "auto",
-          theme: "auto",
-          callback: (token) => {
-            if (cancelled) return;
-            setStatus("verified");
-            onTokenRef.current(token);
-          },
-          "expired-callback": () => {
-            if (cancelled) return;
-            setStatus("verifying");
-            onExpireRef.current?.();
-          },
-          "error-callback": () => {
-            if (cancelled) return;
-            setStatus("error");
-            onExpireRef.current?.();
-          },
-          "timeout-callback": () => {
-            if (cancelled) return;
-            setStatus("error");
-            onExpireRef.current?.();
-          },
-        });
+        const mountWidget = () => {
+          if (cancelled || !containerRef.current) return;
+          widgetIdRef.current = api.render(containerRef.current, {
+            sitekey: siteKey,
+            size: "flexible",
+            appearance: "always",
+            execution: "render",
+            retry: "auto",
+            "retry-interval": 1000,
+            "refresh-expired": "auto",
+            theme: "auto",
+            callback: (token) => {
+              if (cancelled) return;
+              setStatus("verified");
+              onTokenRef.current(token);
+            },
+            "expired-callback": () => {
+              if (cancelled) return;
+              setStatus("verifying");
+              onExpireRef.current?.();
+            },
+            "error-callback": () => {
+              if (cancelled) return;
+              setStatus("error");
+              onExpireRef.current?.();
+            },
+            "timeout-callback": () => {
+              if (cancelled) return;
+              setStatus("error");
+              onExpireRef.current?.();
+            },
+          });
+        };
+
+        if (typeof api.ready === "function") {
+          api.ready(mountWidget);
+        } else {
+          mountWidget();
+        }
       })
       .catch(() => {
         if (!cancelled) {
