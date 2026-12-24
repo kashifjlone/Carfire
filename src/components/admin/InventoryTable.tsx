@@ -170,10 +170,10 @@ export function InventoryTable({
                     #{v.stock_number} • {v.vin}
                   </span>
                   <span
-                    title={`${days} days in yard`}
+                    title={`${days} ${days === 1 ? "day" : "days"} in yard`}
                     className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0"
                   >
-                    {days}d
+                    {days} {days === 1 ? "day" : "days"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -287,10 +287,10 @@ export function InventoryTable({
                         {v.stock_number}
                       </span>
                       <span
-                        title={`${days} days in yard`}
+                        title={`${days} ${days === 1 ? "day" : "days"} in yard`}
                         className={`px-1.5 py-0 rounded-full text-[9.5px] font-bold border shrink-0 leading-4 ${agePillColor}`}
                       >
-                        {days}d
+                        {days} {days === 1 ? "day" : "days"}
                       </span>
                     </div>
                     <div className="text-[10px] font-mono text-slate-400">{v.vin}</div>
