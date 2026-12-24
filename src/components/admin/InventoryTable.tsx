@@ -223,24 +223,31 @@ export function InventoryTable({
               {canViewFinancials && <th className="py-2.5 px-2 text-right whitespace-nowrap">Capital</th>}
               {canViewFinancials && <th className="py-2.5 px-2 text-right whitespace-nowrap">Holding</th>}
               <th className="py-2.5 px-2 text-center whitespace-nowrap">PPSR</th>
-              <th className="py-2.5 px-2 whitespace-nowrap">Status</th>
               <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {vehicles.map((v) => {
               const isChecking = checkingVin === v.vin;
+              const days = calculateDaysInYard(v.created_at);
+              const bucket = classifyAgeingBucket(days);
+              const agePillColor =
+                bucket === "critical"
+                  ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+                  : bucket === "aged" || bucket === "watch"
+                  ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                  : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
 
               return (
                 <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
-                  {/* Vehicle Title & Badge */}
+                  {/* Vehicle Title, Publication Status & Days in Yard */}
                   <td className="py-2.5 px-2.5 align-middle">
-                    <div className="flex items-center gap-1.5 whitespace-nowrap">
-                      <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[165px]">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[180px]">
                         {v.year} {v.make} {v.model}
                       </span>
                       <span
-                        className={`px-1 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${
                           v.condition === "new"
                             ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
@@ -248,9 +255,31 @@ export function InventoryTable({
                       >
                         {v.condition || "used"}
                       </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold capitalize shrink-0 border ${
+                          v.publication_status === "published"
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-900"
+                            : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-900"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"
+                          }`}
+                        />
+                        <span>{v.publication_status}</span>
+                      </span>
                     </div>
-                    <div className="text-[11px] text-slate-500 capitalize truncate max-w-[200px]">
-                      {v.variant || "Standard"} • {v.body_type} • {v.transmission}
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <span className="capitalize truncate max-w-[205px]">
+                        {v.variant || "Standard"} • {v.body_type} • {v.transmission}
+                      </span>
+                      <span
+                        title={`${days} days in yard`}
+                        className={`px-1.5 py-0 rounded-full text-[9.5px] font-bold border shrink-0 leading-4 ${agePillColor}`}
+                      >
+                        {days}d
+                      </span>
                     </div>
                   </td>
 
@@ -317,36 +346,6 @@ export function InventoryTable({
                         )}
                       </button>
                     )}
-                  </td>
-
-                  {/* Publication Status Badge */}
-                  <td className="py-2.5 px-2 align-middle whitespace-nowrap">
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${v.publication_status === "published"
-                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
-                          : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900"
-                          }`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${v.publication_status === "published" ? "bg-emerald-500" : "bg-amber-500"}`} />
-                        <span>{v.publication_status}</span>
-                      </span>
-                      {(() => {
-                        const days = calculateDaysInYard(v.created_at);
-                        const bucket = classifyAgeingBucket(days);
-                        const pillColor =
-                          bucket === "critical"
-                            ? "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
-                            : bucket === "aged" || bucket === "watch"
-                              ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                              : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-                        return (
-                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${pillColor}`}>
-                            {days}d
-                          </span>
-                        );
-                      })()}
-                    </div>
                   </td>
 
                   {/* Actions */}
