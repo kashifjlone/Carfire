@@ -139,17 +139,17 @@ export function InventoryTable({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {v.year} {v.make} {v.model}
-                    </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${
                         v.condition === "new"
                           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                           : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                       }`}
                     >
                       {v.condition || "used"}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {v.year} {v.make} {v.model}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-500 capitalize truncate">
@@ -165,9 +165,17 @@ export function InventoryTable({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                <span className="font-mono">
-                  #{v.stock_number} • {v.vin}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono truncate">
+                    #{v.stock_number} • {v.vin}
+                  </span>
+                  <span
+                    title={`${days} days in yard`}
+                    className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0"
+                  >
+                    {days}d
+                  </span>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
@@ -177,9 +185,6 @@ export function InventoryTable({
                     }`}
                   >
                     {v.publication_status}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    {days}d
                   </span>
                   <button
                     type="button"
@@ -240,12 +245,9 @@ export function InventoryTable({
 
               return (
                 <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition">
-                  {/* Vehicle Title, Publication Status & Days in Yard */}
+                  {/* Vehicle Condition, Title & Publication Status */}
                   <td className="py-2.5 px-2.5 align-middle">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[180px]">
-                        {v.year} {v.make} {v.model}
-                      </span>
                       <span
                         className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${
                           v.condition === "new"
@@ -254,6 +256,9 @@ export function InventoryTable({
                         }`}
                       >
                         {v.condition || "used"}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100 truncate max-w-[180px]">
+                        {v.year} {v.make} {v.model}
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold capitalize shrink-0 border ${
@@ -270,9 +275,16 @@ export function InventoryTable({
                         <span>{v.publication_status}</span>
                       </span>
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <span className="capitalize truncate max-w-[205px]">
-                        {v.variant || "Standard"} • {v.body_type} • {v.transmission}
+                    <div className="mt-0.5 text-[11px] text-slate-500 capitalize truncate max-w-[235px]">
+                      {v.variant || "Standard"} • {v.body_type} • {v.transmission}
+                    </div>
+                  </td>
+
+                  {/* Stock Number, Days in Yard & VIN */}
+                  <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {v.stock_number}
                       </span>
                       <span
                         title={`${days} days in yard`}
@@ -281,11 +293,6 @@ export function InventoryTable({
                         {days}d
                       </span>
                     </div>
-                  </td>
-
-                  {/* Stock Number & VIN */}
-                  <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
-                    <div className="font-semibold text-slate-800 dark:text-slate-200">{v.stock_number}</div>
                     <div className="text-[10px] font-mono text-slate-400">{v.vin}</div>
                   </td>
 
