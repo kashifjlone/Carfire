@@ -182,6 +182,7 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
   } catch {
     // Non-blocking outside request context
   }
@@ -219,6 +220,7 @@ export async function updateLeadStageAction({
     updateGlobalLeadStage(leadId, stage);
     try {
       revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
     } catch {
       // Non-blocking outside request context
     }
@@ -296,6 +298,7 @@ export async function updateLeadStageAction({
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
   } catch {
     // Non-blocking outside request context
   }
@@ -457,6 +460,7 @@ export async function createManualLeadAction(input: {
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
     revalidatePath("/admin");
   } catch {
     // Non-blocking
@@ -694,6 +698,7 @@ async function ingestVerifiedPublicLead(params: {
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
     revalidatePath("/admin");
   } catch {
     // Non-blocking outside request context
@@ -862,6 +867,7 @@ export async function deleteLeadAction(params: {
     removeGlobalLead(params.leadId);
     try {
       revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
       revalidatePath("/admin");
     } catch {
       // Non-blocking
@@ -884,6 +890,7 @@ export async function deleteLeadAction(params: {
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
     revalidatePath("/admin");
   } catch {
     // Non-blocking
@@ -951,6 +958,7 @@ export async function assignLeadStaffAction(params: {
 
   try {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/inventory");
   } catch {
     // Non-blocking
   }

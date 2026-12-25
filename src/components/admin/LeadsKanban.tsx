@@ -71,6 +71,7 @@ export interface LeadItem {
   stage: "new" | "contacted" | "test_drive_booked" | "negotiating" | "won" | "lost";
   createdAt: string;
   message?: string;
+  latestNote?: string;
   tradeInPhotos?: TradeInPhotoAttachment[];
 }
 

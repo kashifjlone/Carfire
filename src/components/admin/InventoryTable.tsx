@@ -10,10 +10,59 @@ import { PpsrCertificateModal } from "@/components/admin/PpsrCertificateModal";
 import { AddVehicleModal, type ModalBranchOption } from "@/components/admin/AddVehicleModal";
 import { VehicleDetailModal } from "@/components/admin/VehicleDetailModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
+import { VehicleLeadsModal } from "@/components/admin/VehicleLeadsModal";
+import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
+import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import type { PpsrCertificate } from "@/lib/types/ppsr";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import { calculateDaysInYard, classifyAgeingBucket, type StockAgeingItem } from "@/lib/reports/ageing";
-import { ShieldCheck, ShieldAlert, Loader2, SlidersHorizontal } from "lucide-react";
+import {
+  LEAD_STAGE_META,
+  type VehicleLeadsSummary,
+} from "@/lib/inventory/vehicle-leads";
+import { ShieldCheck, ShieldAlert, Loader2, SlidersHorizontal, MessageSquare } from "lucide-react";
+
+const LEAD_MODAL_STAGES: Array<{
+  key: LeadItem["stage"];
+  label: string;
+  badgeClass: string;
+}> = (Object.keys(LEAD_STAGE_META) as LeadItem["stage"][]).map((key) => ({
+  key,
+  label: LEAD_STAGE_META[key].label,
+  badgeClass: LEAD_STAGE_META[key].badgeClass,
+}));
+
+function buildLeadButtonTooltip(summary: VehicleLeadsSummary): string {
+  const parts: string[] = [];
+  if (summary.negotiating > 0) {
+    parts.push(`${summary.negotiating} negotiating`);
+  }
+  if (summary.offers > 0) {
+    parts.push(
+      `${summary.offers} ${summary.offers === 1 ? "offer" : "offers"}${
+        summary.highestOffer ? ` (top ${summary.highestOffer.formatted})` : ""
+      }`
+    );
+  }
+  if (summary.generalEnquiries > 0) {
+    parts.push(
+      `${summary.generalEnquiries} general ${
+        summary.generalEnquiries === 1 ? "enquiry" : "enquiries"
+      }`
+    );
+  }
+  if (summary.testDrives > 0) {
+    parts.push(`${summary.testDrives} test ${summary.testDrives === 1 ? "drive" : "drives"}`);
+  }
+  if (summary.tradeIns > 0) {
+    parts.push(`${summary.tradeIns} trade-in`);
+  }
+  if (summary.financeEnquiries > 0) {
+    parts.push(`${summary.financeEnquiries} finance`);
+  }
+  const detail = parts.length > 0 ? ` (${parts.join(", ")})` : "";
+  return `${summary.total} ${summary.total === 1 ? "lead" : "leads"} received${detail} — Click to view`;
+}
 
 interface InventoryTableProps {
   initialVehicles: Vehicle[];
@@ -26,6 +75,11 @@ interface InventoryTableProps {
   dealerAddress?: string;
   ageingMap?: Record<string, StockAgeingItem>;
   canViewFinancials?: boolean;
+  leadsByVehicle?: Record<string, VehicleLeadsSummary>;
+  staffMembers?: StaffOption[];
+  onLeadStageChange?: (leadId: string, stage: LeadItem["stage"]) => void;
+  onLeadAssigneeChange?: (leadId: string, userId: string | undefined) => void;
+  onLeadDelete?: (lead: LeadItem) => void;
 }
 
 export function InventoryTable({
@@ -37,6 +91,11 @@ export function InventoryTable({
   dealershipName,
   ageingMap = {},
   canViewFinancials = true,
+  leadsByVehicle = {},
+  staffMembers = [],
+  onLeadStageChange,
+  onLeadAssigneeChange,
+  onLeadDelete,
 }: InventoryTableProps) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
@@ -44,6 +103,8 @@ export function InventoryTable({
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [viewingVehicleId, setViewingVehicleId] = useState<string | null>(null);
+  const [leadsModalVehicleId, setLeadsModalVehicleId] = useState<string | null>(null);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [dealVehicle, setDealVehicle] = useState<Vehicle | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
@@ -53,6 +114,17 @@ export function InventoryTable({
   const viewingVehicle = viewingVehicleId
     ? vehicles.find((v) => v.id === viewingVehicleId) ?? null
     : null;
+
+  const leadsModalVehicle = leadsModalVehicleId
+    ? vehicles.find((v) => v.id === leadsModalVehicleId) ?? null
+    : null;
+  const leadsModalSummary = leadsModalVehicleId
+    ? leadsByVehicle[leadsModalVehicleId] ?? null
+    : null;
+  const selectedLead =
+    selectedLeadId && leadsModalSummary
+      ? leadsModalSummary.items.find((item) => item.lead.id === selectedLeadId)?.lead ?? null
+      : null;
 
   const handleDelete = (v: Vehicle) => {
     setDeleteReason("");
@@ -134,6 +206,7 @@ export function InventoryTable({
         {vehicles.map((v) => {
           const isChecking = checkingVin === v.vin;
           const days = calculateDaysInYard(v.created_at);
+          const leadSummary = leadsByVehicle[v.id];
           return (
             <div key={v.id} className="p-3.5 space-y-2.5 text-xs">
               <div className="flex items-start justify-between gap-2">
@@ -176,7 +249,7 @@ export function InventoryTable({
                     {days} {days === 1 ? "day" : "days"}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
                       v.publication_status === "published"
@@ -198,6 +271,28 @@ export function InventoryTable({
                   >
                     {v.ppsr_status === "clear" ? "PPSR Clear" : isChecking ? "..." : "Run PPSR"}
                   </button>
+                  {leadSummary && leadSummary.total > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedLeadId(null);
+                        setLeadsModalVehicleId(v.id);
+                      }}
+                      title={buildLeadButtonTooltip(leadSummary)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        leadSummary.negotiating > 0
+                          ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
+                          : leadSummary.offers > 0
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                            : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
+                      }`}
+                    >
+                      <MessageSquare className="w-2.5 h-2.5" />
+                      <span>
+                        {leadSummary.total} {leadSummary.total === 1 ? "Lead" : "Leads"}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -228,6 +323,7 @@ export function InventoryTable({
               {canViewFinancials && <th className="py-2.5 px-2 text-right whitespace-nowrap">Capital</th>}
               {canViewFinancials && <th className="py-2.5 px-2 text-right whitespace-nowrap">Holding</th>}
               <th className="py-2.5 px-2 text-center whitespace-nowrap">PPSR</th>
+              <th className="py-2.5 px-2 text-center whitespace-nowrap">Leads Received</th>
               <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
@@ -236,6 +332,7 @@ export function InventoryTable({
               const isChecking = checkingVin === v.vin;
               const days = calculateDaysInYard(v.created_at);
               const bucket = classifyAgeingBucket(days);
+              const leadSummary = leadsByVehicle[v.id];
               const agePillColor =
                 bucket === "critical"
                   ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
@@ -355,6 +452,34 @@ export function InventoryTable({
                     )}
                   </td>
 
+                  {/* Leads Received */}
+                  <td className="py-2.5 px-2 align-middle text-center whitespace-nowrap">
+                    {leadSummary && leadSummary.total > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedLeadId(null);
+                          setLeadsModalVehicleId(v.id);
+                        }}
+                        title={buildLeadButtonTooltip(leadSummary)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border transition ${
+                          leadSummary.negotiating > 0
+                            ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100"
+                            : leadSummary.offers > 0
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                              : "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100"
+                        }`}
+                      >
+                        <MessageSquare className="w-3 h-3 shrink-0" />
+                        <span>
+                          {leadSummary.total} {leadSummary.total === 1 ? "Lead" : "Leads"}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 dark:text-slate-600">—</span>
+                    )}
+                  </td>
+
                   {/* Actions */}
                   <td className="py-2.5 px-2.5 align-middle text-right whitespace-nowrap">
                     <button
@@ -373,6 +498,47 @@ export function InventoryTable({
           </tbody>
         </table>
       </div>
+
+      {/* Vehicle Leads Received Modal (Enquiries, Offers & Negotiations) */}
+      <VehicleLeadsModal
+        vehicle={selectedLead ? null : leadsModalVehicle}
+        summary={selectedLead ? null : leadsModalSummary}
+        staffMembers={staffMembers}
+        onClose={() => {
+          setSelectedLeadId(null);
+          setLeadsModalVehicleId(null);
+        }}
+        onSelectLead={(lead) => setSelectedLeadId(lead.id)}
+      />
+
+      {/* Full Lead Detail & Omnichannel Chat Drill-Down */}
+      <LeadDetailModal
+        lead={selectedLead}
+        dealershipId={dealershipId}
+        dealershipName={dealershipName}
+        staffMembers={staffMembers}
+        stages={LEAD_MODAL_STAGES}
+        onClose={() => setSelectedLeadId(null)}
+        onStageChange={(leadId, stage) => onLeadStageChange?.(leadId, stage)}
+        onAssigneeChange={(leadId, userId) => onLeadAssigneeChange?.(leadId, userId)}
+        onDeleteLead={
+          onLeadDelete
+            ? (lead) => {
+                setSelectedLeadId(null);
+                onLeadDelete(lead);
+              }
+            : undefined
+        }
+        onCreateDeal={
+          leadsModalVehicle
+            ? () => {
+                setSelectedLeadId(null);
+                setLeadsModalVehicleId(null);
+                setDealVehicle(leadsModalVehicle);
+              }
+            : undefined
+        }
+      />
 
       {/* Vehicle Detail Modal */}
       <VehicleDetailModal

@@ -1,7 +1,12 @@
 import React from "react";
 import { InventoryPageClient } from "@/components/admin/InventoryPageClient";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
-import { fetchTenantAgeingData, fetchTenantVehicles } from "@/lib/supabase/queries";
+import {
+  fetchTenantAgeingData,
+  fetchTenantLeads,
+  fetchTenantTeamMembers,
+  fetchTenantVehicles,
+} from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
@@ -10,22 +15,42 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminInventoryPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [{ vehicles, source }, ageingData, branding, branchScope] = await Promise.all([
-    fetchTenantVehicles(ctx.dealershipId),
-    fetchTenantAgeingData(ctx.dealershipId),
-    getStorefrontBrandingAction(ctx.dealershipId),
-    getEffectiveBranchScope({
-      userId: ctx.userId,
-      dealershipId: ctx.dealershipId,
-      role: ctx.role,
-    }),
-  ]);
+  const [{ vehicles, source }, ageingData, { leads }, teamMembers, branding, branchScope] =
+    await Promise.all([
+      fetchTenantVehicles(ctx.dealershipId),
+      fetchTenantAgeingData(ctx.dealershipId),
+      fetchTenantLeads(ctx.dealershipId, null, { limit: 500 }),
+      fetchTenantTeamMembers(ctx.dealershipId),
+      getStorefrontBrandingAction(ctx.dealershipId),
+      getEffectiveBranchScope({
+        userId: ctx.userId,
+        dealershipId: ctx.dealershipId,
+        role: ctx.role,
+      }),
+    ]);
   const canViewFinancials = ["owner", "admin", "manager"].includes(ctx.role);
 
   const matchedBranch = branchScope.activeBranch || branchScope.visibleBranches[0] || null;
   const authorizedVehicles = branchScope.canViewAllBranches
     ? vehicles
     : vehicles.filter((v) => branchScope.allowedBranchIds.includes(v.branch_id));
+
+  const authorizedVehicleIds = new Set(authorizedVehicles.map((v) => v.id));
+  const authorizedLeads = branchScope.canViewAllBranches
+    ? leads
+    : leads.filter(
+        (l) =>
+          (l.vehicleId && authorizedVehicleIds.has(l.vehicleId)) ||
+          (l.vehicleBranchId && branchScope.allowedBranchIds.includes(l.vehicleBranchId))
+      );
+
+  const staffOptions = teamMembers
+    .filter((m) => m.status === "active")
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      role: m.role,
+    }));
 
   const branchOptions = branchScope.visibleBranches.map((b) => ({
     id: b.id,
@@ -64,6 +89,8 @@ export default async function AdminInventoryPage() {
   return (
     <InventoryPageClient
       initialVehicles={authorizedVehicles}
+      initialLeads={authorizedLeads}
+      staffMembers={staffOptions}
       dealershipId={ctx.dealershipId}
       branchId={matchedBranch?.id || ctx.branchId}
       branches={branchOptions}

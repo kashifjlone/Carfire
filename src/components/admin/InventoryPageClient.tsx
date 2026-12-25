@@ -24,13 +24,19 @@ import {
   restoreVehicleAction,
   permanentlyDeleteVehicleAction,
 } from "@/lib/inventory/actions";
+import {
+  deleteLeadAction,
+  updateLeadStageAction,
+} from "@/lib/crm/actions";
 import type { Vehicle } from "@/lib/types/inventory";
+import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import {
   buildStockAgeingReport,
   type AgeingBucket,
   type StockAgeingItem,
 } from "@/lib/reports/ageing";
+import { groupLeadsByVehicle } from "@/lib/inventory/vehicle-leads";
 import { formatAud } from "@/lib/utils";
 
 export interface InventoryBranchTabOption {
@@ -42,6 +48,8 @@ export interface InventoryBranchTabOption {
 
 interface InventoryPageClientProps {
   initialVehicles: Vehicle[];
+  initialLeads?: LeadItem[];
+  staffMembers?: StaffOption[];
   dealershipId: string;
   branchId: string;
   branches?: InventoryBranchTabOption[];
@@ -58,6 +66,8 @@ interface InventoryPageClientProps {
 
 export function InventoryPageClient({
   initialVehicles,
+  initialLeads = [],
+  staffMembers = [],
   dealershipId,
   branchId,
   branches = [],
@@ -72,6 +82,7 @@ export function InventoryPageClient({
   canViewFinancials = true,
 }: InventoryPageClientProps) {
   const router = useRouter();
+  const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showTrashBox, setShowTrashBox] = useState(false);
   const [trashActionId, setTrashActionId] = useState<string | null>(null);
@@ -82,6 +93,10 @@ export function InventoryPageClient({
   const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "price_asc" | "price_desc" | "km_asc" | "year_desc">("newest");
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    setLeads(initialLeads);
+  }, [initialLeads]);
 
   useEffect(() => {
     if (!moreBranchesOpen) return;
@@ -207,6 +222,55 @@ export function InventoryPageClient({
       }
     });
   }, [activeVehicles, selectedBucket, selectedCondition, sortBy, searchQuery, ageingMap]);
+
+  const leadsByVehicle = useMemo(
+    () => groupLeadsByVehicle(filteredVehicles, leads),
+    [filteredVehicles, leads]
+  );
+
+  const handleLeadStageChange = async (leadId: string, nextStage: LeadItem["stage"]) => {
+    const previousLeads = leads;
+    setLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, stage: nextStage } : l))
+    );
+    const res = await updateLeadStageAction({
+      dealershipId,
+      leadId,
+      stage: nextStage,
+    });
+    if (!res.success) {
+      setLeads(previousLeads);
+      alert(res.error || "Failed to update lead stage.");
+      return;
+    }
+    if (res.reassignedUserId) {
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === leadId ? { ...l, assignedUserId: res.reassignedUserId } : l
+        )
+      );
+    }
+    router.refresh();
+  };
+
+  const handleLeadAssigneeChange = (leadId: string, userId: string | undefined) => {
+    setLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, assignedUserId: userId } : l))
+    );
+  };
+
+  const handleLeadDelete = async (lead: LeadItem) => {
+    if (!confirm(`Delete lead from ${lead.name}? This cannot be undone.`)) return;
+    const previousLeads = leads;
+    setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    const res = await deleteLeadAction({ dealershipId, leadId: lead.id });
+    if (!res.success) {
+      setLeads(previousLeads);
+      alert(res.error || "Failed to delete lead.");
+      return;
+    }
+    router.refresh();
+  };
 
   const handleRestoreFromTrash = async (vehicleId: string) => {
     setTrashActionId(vehicleId);
@@ -720,6 +784,11 @@ export function InventoryPageClient({
         dealerAddress={dealerAddress}
         ageingMap={ageingMap}
         canViewFinancials={canViewFinancials}
+        leadsByVehicle={leadsByVehicle}
+        staffMembers={staffMembers}
+        onLeadStageChange={handleLeadStageChange}
+        onLeadAssigneeChange={handleLeadAssigneeChange}
+        onLeadDelete={handleLeadDelete}
       />
         </>
       )}

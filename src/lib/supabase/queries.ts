@@ -59,7 +59,8 @@ export async function fetchTenantVehicles(dealershipId: string): Promise<{
  */
 export async function fetchTenantLeads(
   dealershipId: string,
-  branchId?: string | null
+  branchId?: string | null,
+  options?: { limit?: number }
 ): Promise<{
   leads: LeadItem[];
   source: "supabase" | "demo";
@@ -70,6 +71,8 @@ export async function fetchTenantLeads(
     return { leads: inMemoryLeads, source: "demo" };
   }
 
+  const queryLimit = Math.min(Math.max(options?.limit ?? 100, 1), 1000);
+
   try {
     const { data, error } = await admin
       .from("leads")
@@ -78,7 +81,7 @@ export async function fetchTenantLeads(
       )
       .eq("dealership_id", dealershipId)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(queryLimit);
 
     if (error || !data) {
       return { leads: inMemoryLeads, source: "demo" };
@@ -107,10 +110,24 @@ export async function fetchTenantLeads(
           new Date(String(a.created_at || 0)).getTime() -
           new Date(String(b.created_at || 0)).getTime()
       );
-      const firstNoteObj = sortedActs.find(
+      const noteActs = sortedActs.filter(
         (a) => typeof a.details?.note === "string" && String(a.details.note).trim().length > 0
       );
+      const firstNoteObj = noteActs[0];
       const rawNote = firstNoteObj ? String(firstNoteObj.details?.note || "") : "";
+
+      const meaningfulFollowUpNotes = noteActs
+        .slice(1)
+        .map((a) => String(a.details?.note || "").trim())
+        .filter(
+          (note) =>
+            note.length > 0 &&
+            !/^(Auto-assigned to|Stage handoff|Lead assigned to|Lead unassigned)/i.test(note)
+        );
+      const latestNote =
+        meaningfulFollowUpNotes.length > 0
+          ? meaningfulFollowUpNotes[meaningfulFollowUpNotes.length - 1]
+          : undefined;
 
       let derivedSource = "Website Enquiry";
       if (/BUYER OFFER:/i.test(rawNote)) {
@@ -147,6 +164,7 @@ export async function fetchTenantLeads(
         stage: (row.stage as LeadItem["stage"]) || "new",
         createdAt: String(row.created_at || new Date().toISOString()),
         message: cleanedMessage || undefined,
+        latestNote,
       };
     });
 
