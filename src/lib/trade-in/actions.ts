@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { addGlobalLead } from "@/lib/crm/leads-store";
+import { upsertTenantCustomerContact } from "@/lib/crm/contact-upsert";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { estimateTradeInValuation } from "./valuation";
 import { generateTradeInPhotoPresign, TRADE_IN_PHOTO_SLOTS, type TradeInPresignResult } from "./photo-upload";
@@ -91,27 +92,12 @@ export async function submitTradeInAction(rawInput: unknown): Promise<TradeInVal
   if (admin && process.env.NODE_ENV !== "test") {
     try {
       const normalizedEmail = data.email.toLowerCase().trim();
-      const { data: existingCustomer } = await admin
-        .from("customers")
-        .select("id")
-        .eq("dealership_id", data.dealershipId)
-        .eq("email", normalizedEmail)
-        .maybeSingle();
-
-      let customerId = existingCustomer?.id || null;
-      if (!customerId) {
-        const { data: newCustomer } = await admin
-          .from("customers")
-          .insert({
-            dealership_id: data.dealershipId,
-            name: data.name,
-            email: normalizedEmail,
-            phone: data.phone,
-          })
-          .select("id")
-          .single();
-        customerId = newCustomer?.id || null;
-      }
+      const { customerId } = await upsertTenantCustomerContact(admin, {
+        dealershipId: data.dealershipId,
+        name: data.name,
+        email: normalizedEmail,
+        phone: data.phone,
+      });
 
       if (customerId) {
         await admin.from("inquiries").insert({

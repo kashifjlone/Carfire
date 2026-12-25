@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { parseInboundEmailWebhookPayload } from "@/lib/crm/inbound-email";
 import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
 import { notifyOnNewLead } from "@/lib/crm/notifications";
+import { upsertTenantCustomerContact } from "@/lib/crm/contact-upsert";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -243,29 +244,13 @@ export async function POST(request: Request) {
         }
 
         if (fallbackDealerId && UUID_REGEX.test(fallbackDealerId)) {
-          // Reuse existing customer in that dealership if present, otherwise insert
-          const { data: existingCust } = await admin
-            .from("customers")
-            .select("id")
-            .eq("dealership_id", fallbackDealerId)
-            .ilike("email", email.fromEmail)
-            .maybeSingle();
-
-          let customerId: string | null = existingCust?.id ? String(existingCust.id) : null;
-
-          if (!customerId) {
-            const { data: newCust } = await admin
-              .from("customers")
-              .insert({
-                dealership_id: fallbackDealerId,
-                name: email.fromName,
-                email: email.fromEmail,
-                phone: "",
-              })
-              .select("id")
-              .single();
-            customerId = newCust?.id ? String(newCust.id) : null;
-          }
+          // Reuse existing contact in that dealership if present, otherwise auto-save to Contacts
+          const { customerId } = await upsertTenantCustomerContact(admin, {
+            dealershipId: fallbackDealerId,
+            name: email.fromName,
+            email: email.fromEmail,
+            phone: "",
+          });
 
           if (customerId) {
             const autoAssign = await resolveAutoAssigneeForLead({

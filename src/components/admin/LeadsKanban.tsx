@@ -25,6 +25,7 @@ import {
   UserCheck,
   AlertTriangle,
   Inbox,
+  BookUser,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
@@ -42,11 +43,17 @@ import {
   matchesOwnerFilter,
   type CrmOwnerFilter,
 } from "@/lib/crm/workflow";
+import {
+  buildContactsFromRecords,
+  filterContacts,
+  type RawCustomerRecord,
+} from "@/lib/crm/contacts";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
 import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
 import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRulesModal";
 import { InboundEmailSetupModal } from "@/components/admin/InboundEmailSetupModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
+import { ContactsDirectoryView } from "@/components/admin/ContactsDirectoryView";
 import type { SellableVehicleOption } from "@/lib/deals/actions";
 import type { StorefrontBranding } from "@/lib/branding/schema";
 import type { CrmTeam, LeadAssignmentRule } from "@/lib/crm/assignment-rules";
@@ -59,6 +66,7 @@ export interface TradeInPhotoAttachment {
 
 export interface LeadItem {
   id: string;
+  customerId?: string;
   name: string;
   email: string;
   phone: string;
@@ -149,6 +157,7 @@ function formatRelativeTime(isoDate: string): string {
 
 interface LeadsKanbanProps {
   initialLeads: LeadItem[];
+  initialCustomers?: RawCustomerRecord[];
   dealershipId: string;
   dealershipName?: string;
   dealershipSlug?: string;
@@ -166,6 +175,7 @@ interface LeadsKanbanProps {
 
 export function LeadsKanban({
   initialLeads,
+  initialCustomers = [],
   dealershipId,
   dealershipName,
   dealershipSlug,
@@ -191,7 +201,7 @@ export function LeadsKanban({
   const [crmTeams, setCrmTeams] = useState<CrmTeam[]>(initialTeams);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [isEmailSetupOpen, setIsEmailSetupOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<"list" | "board">("list");
+  const [viewMode, setViewMode] = useState<"list" | "board" | "contacts">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | "active" | LeadItem["stage"]>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
@@ -219,9 +229,26 @@ export function LeadsKanban({
   const [addEmail, setAddEmail] = useState("");
   const [addSource, setAddSource] = useState("Walk-In");
   const [addVehicleId, setAddVehicleId] = useState("");
+  const [addCustomVehicleTitle, setAddCustomVehicleTitle] = useState("");
   const [addMessage, setAddMessage] = useState("");
   const [addSaving, setAddSaving] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+
+  const leadsById = useMemo(() => {
+    const map = new Map<string, LeadItem>();
+    for (const l of leads) map.set(l.id, l);
+    return map;
+  }, [leads]);
+
+  const allContacts = useMemo(
+    () => buildContactsFromRecords({ customers: initialCustomers, leads }),
+    [initialCustomers, leads]
+  );
+
+  const filteredContacts = useMemo(
+    () => filterContacts(allContacts, searchQuery, sourceFilter),
+    [allContacts, searchQuery, sourceFilter]
+  );
 
   // Live KPI metrics synced automatically with `leads` state
   const kpis = useMemo(() => {
@@ -369,6 +396,10 @@ export function LeadsKanban({
     setAddError(null);
     setAddSaving(true);
     const pickedVehicle = vehicles.find((v) => v.id === addVehicleId);
+    const resolvedVehicleTitle = pickedVehicle
+      ? `${pickedVehicle.year} ${pickedVehicle.make} ${pickedVehicle.model}`
+      : addCustomVehicleTitle.trim() || undefined;
+
     const res = await createManualLeadAction({
       dealershipId,
       name: addName,
@@ -376,9 +407,7 @@ export function LeadsKanban({
       email: addEmail,
       source: addSource,
       vehicleId: pickedVehicle?.id,
-      vehicleTitle: pickedVehicle
-        ? `${pickedVehicle.year} ${pickedVehicle.make} ${pickedVehicle.model}`
-        : undefined,
+      vehicleTitle: resolvedVehicleTitle,
       message: addMessage,
     });
     setAddSaving(false);
@@ -386,11 +415,16 @@ export function LeadsKanban({
       setAddError(res.error || "Failed to add lead.");
       return;
     }
-    setLeads((prev) => [res.lead!, ...prev]);
+    const createdLead: LeadItem = {
+      ...res.lead,
+      vehicleStockNumber: pickedVehicle?.stockNumber || res.lead.vehicleStockNumber,
+    };
+    setLeads((prev) => [createdLead, ...prev]);
     setAddName("");
     setAddPhone("");
     setAddEmail("");
     setAddVehicleId("");
+    setAddCustomVehicleTitle("");
     setAddMessage("");
     setIsAddOpen(false);
   };
@@ -739,15 +773,15 @@ export function LeadsKanban({
           </div>
         </div>
 
-        {/* List / Board Switcher */}
-        <div className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full sm:w-auto shrink-0">
+        {/* List / Board / Contacts Switcher */}
+        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={() => setViewMode("list")}
             className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               viewMode === "list"
                 ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
-                : "text-slate-500 hover:text-slate-800"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <List className="w-3.5 h-3.5" />
@@ -759,18 +793,47 @@ export function LeadsKanban({
             className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               viewMode === "board"
                 ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
-                : "text-slate-500 hover:text-slate-800"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
             <span>Board</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("contacts")}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              viewMode === "contacts"
+                ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
+                : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <BookUser className="w-3.5 h-3.5" />
+            <span>Contacts</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                viewMode === "contacts"
+                  ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
+                  : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {allContacts.length}
+            </span>
+          </button>
         </div>
         </div>
       </div>
 
-      {/* Empty State */}
-      {filteredLeads.length === 0 ? (
+      {/* Contacts Directory View */}
+      {viewMode === "contacts" ? (
+        <ContactsDirectoryView
+          contacts={filteredContacts}
+          dealershipName={dealershipName}
+          leadsById={leadsById}
+          onOpenLead={(leadId) => setDetailLeadId(leadId)}
+          onOpenSms={(lead) => setSmsLead(lead)}
+        />
+      ) : filteredLeads.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
           <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
             {leads.length === 0 ? "No buyer leads yet" : "No matching leads found"}
@@ -1312,10 +1375,13 @@ export function LeadsKanban({
               <label className="block font-semibold mb-1">Vehicle of Interest (Live Yard Stock)</label>
               <select
                 value={addVehicleId}
-                onChange={(e) => setAddVehicleId(e.target.value)}
+                onChange={(e) => {
+                  setAddVehicleId(e.target.value);
+                  if (e.target.value) setAddCustomVehicleTitle("");
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               >
-                <option value="">General Enquiry (No specific vehicle)</option>
+                <option value="">General Enquiry / Other Car</option>
                 {vehicles.map((v) => (
                   <option key={v.id} value={v.id}>
                     #{v.stockNumber} — {v.year} {v.make} {v.model}
@@ -1323,6 +1389,21 @@ export function LeadsKanban({
                 ))}
               </select>
             </div>
+
+            {!addVehicleId && (
+              <div className="text-xs">
+                <label className="block font-semibold mb-1">
+                  Car of Interest (Optional — if not in yard stock)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 2022 Mazda CX-5 Touring AWD"
+                  value={addCustomVehicleTitle}
+                  onChange={(e) => setAddCustomVehicleTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+            )}
 
             <div className="text-xs">
               <label className="block font-semibold mb-1">Notes (Optional)</label>
@@ -1333,6 +1414,11 @@ export function LeadsKanban({
                 onChange={(e) => setAddMessage(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none"
               />
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/70 rounded-xl px-3 py-2">
+              <BookUser className="w-3.5 h-3.5 shrink-0" />
+              <span>Automatically saved to your CRM Contacts list with vehicle interest.</span>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

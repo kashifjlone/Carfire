@@ -15,6 +15,7 @@ import { checkFormRateLimit } from "@/lib/security/rate-limit";
 import { addGlobalLead, removeGlobalLead, updateGlobalLeadStage } from "@/lib/crm/leads-store";
 import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
 import { notifyOnManualLeadAssignment, notifyOnNewLead } from "@/lib/crm/notifications";
+import { upsertTenantCustomerContact } from "@/lib/crm/contact-upsert";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,31 +96,13 @@ export async function submitGeneralEnquiryAction(rawInput: unknown): Promise<For
     console.error("Enquiry insertion error:", inqError);
   }
 
-  // (b) Find or create customer (scoped to dealership)
-  let customerId: string | null = null;
-  const { data: existingCustomer } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("dealership_id", data.dealershipId)
-    .eq("email", data.email.toLowerCase().trim())
-    .maybeSingle();
-
-  if (existingCustomer) {
-    customerId = existingCustomer.id;
-  } else {
-    const { data: newCustomer } = await supabase
-      .from("customers")
-      .insert({
-        dealership_id: data.dealershipId,
-        name: data.name,
-        email: data.email.toLowerCase().trim(),
-        phone: data.phone,
-      })
-      .select("id")
-      .single();
-
-    customerId = newCustomer?.id || null;
-  }
+  // (b) Auto-save or update customer contact (scoped to dealership, deduplicated by email/phone)
+  const { customerId } = await upsertTenantCustomerContact(supabase, {
+    dealershipId: data.dealershipId,
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+  });
 
   // (c) Create actionable lead (with automatic CRM rule assignment)
   if (customerId) {
@@ -352,7 +335,7 @@ export async function createManualLeadAction(input: {
     const newLead: LeadItem = {
       id: `lead-${Date.now()}`,
       name,
-      email: email || "walkin@customer.local",
+      email: email || "",
       phone,
       vehicleId: validVehicleId,
       vehicleTitle,
@@ -365,32 +348,15 @@ export async function createManualLeadAction(input: {
     return { success: true, lead: newLead };
   }
 
-  let customerId: string | null = null;
-  if (email) {
-    const { data: existing } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("dealership_id", input.dealershipId)
-      .eq("email", email)
-      .maybeSingle();
-    customerId = existing?.id || null;
-  }
+  const { customerId, error: custErr } = await upsertTenantCustomerContact(supabase, {
+    dealershipId: input.dealershipId,
+    name,
+    email,
+    phone,
+  });
 
   if (!customerId) {
-    const { data: createdCust, error: custErr } = await supabase
-      .from("customers")
-      .insert({
-        dealership_id: input.dealershipId,
-        name,
-        email: email || `${phone.replace(/[^0-9]/g, "")}@walkin.local`,
-        phone,
-      })
-      .select("id")
-      .single();
-    if (custErr || !createdCust) {
-      return { success: false, error: custErr?.message || "Failed to save customer." };
-    }
-    customerId = createdCust.id;
+    return { success: false, error: custErr || "Failed to save customer contact." };
   }
 
   const autoAssign = await resolveAutoAssigneeForLead({
@@ -470,6 +436,7 @@ export async function createManualLeadAction(input: {
     success: true,
     lead: {
       id: String(leadRow.id),
+      customerId,
       name,
       email: email || "",
       phone,
@@ -615,31 +582,12 @@ async function ingestVerifiedPublicLead(params: {
     return;
   }
 
-  let customerId: string | null = null;
-  const normalizedEmail = params.email.toLowerCase().trim();
-
-  const { data: existingCustomer } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("dealership_id", params.dealershipId)
-    .eq("email", normalizedEmail)
-    .maybeSingle();
-
-  if (existingCustomer) {
-    customerId = existingCustomer.id;
-  } else {
-    const { data: newCustomer } = await supabase
-      .from("customers")
-      .insert({
-        dealership_id: params.dealershipId,
-        name: params.name,
-        email: normalizedEmail,
-        phone: params.phone,
-      })
-      .select("id")
-      .single();
-    customerId = newCustomer?.id || null;
-  }
+  const { customerId } = await upsertTenantCustomerContact(supabase, {
+    dealershipId: params.dealershipId,
+    name: params.name,
+    email: params.email,
+    phone: params.phone,
+  });
 
   if (customerId) {
     const autoAssign = await resolveAutoAssigneeForLead({

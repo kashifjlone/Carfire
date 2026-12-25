@@ -8,6 +8,7 @@ import { SAMPLE_DEALINGS_REGISTER } from "@/lib/compliance/dealings-data";
 import { getGlobalStaffMembers } from "@/lib/team/team-store";
 import type { Vehicle, PublicVehicleSummary, PublicVehicleDetail } from "@/lib/types/inventory";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
+import type { RawCustomerRecord } from "@/lib/crm/contacts";
 import type { VehicleSaleLedgerItem } from "@/lib/types/accounting";
 import type { DealingsRegisterEntry } from "@/lib/types/compliance";
 import type { StaffMember, StaffRole } from "@/lib/types/team";
@@ -77,7 +78,7 @@ export async function fetchTenantLeads(
     const { data, error } = await admin
       .from("leads")
       .select(
-        "id, stage, vehicle_id, assigned_user_id, created_at, customer:customers(name, email, phone), vehicle:vehicles(id, branch_id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
+        "id, stage, customer_id, vehicle_id, assigned_user_id, created_at, customer:customers(id, name, email, phone), vehicle:vehicles(id, branch_id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
       )
       .eq("dealership_id", dealershipId)
       .order("created_at", { ascending: false })
@@ -92,7 +93,7 @@ export async function fetchTenantLeads(
     }
 
     const dbLeads: LeadItem[] = data.map((row: Record<string, unknown>) => {
-      const cust = (row.customer as { name?: string; email?: string; phone?: string } | null) || {};
+      const cust = (row.customer as { id?: string; name?: string; email?: string; phone?: string } | null) || {};
       const veh = (row.vehicle as {
         id?: string;
         branch_id?: string | null;
@@ -146,12 +147,29 @@ export async function fetchTenantLeads(
         .replace(/"$/, "")
         .trim();
 
-      const vehTitle = veh.year
+      let vehTitle = veh.year
         ? `${veh.year} ${veh.make || ""} ${veh.model || ""}`.trim()
         : undefined;
 
+      if (!vehTitle) {
+        const noteVehicleMatch = rawNote.match(/Vehicle:\s*([^•]+)/i);
+        if (noteVehicleMatch?.[1]?.trim()) {
+          vehTitle = noteVehicleMatch[1].trim();
+        } else {
+          const tradeInMatch = rawNote.match(/Trade-in enquiry for\s+([^.]+)/i);
+          if (tradeInMatch?.[1]?.trim()) {
+            vehTitle = tradeInMatch[1].trim();
+          }
+        }
+      }
+
       return {
         id: String(row.id),
+        customerId: cust.id
+          ? String(cust.id)
+          : row.customer_id
+            ? String(row.customer_id)
+            : undefined,
         name: cust.name || "Website Buyer",
         email: cust.email || "",
         phone: cust.phone || "",
@@ -178,6 +196,44 @@ export async function fetchTenantLeads(
     return { leads: scopedLeads, source: "supabase" };
   } catch {
     return { leads: inMemoryLeads, source: "demo" };
+  }
+}
+
+/**
+ * Fetches persisted customer contacts scoped to `dealershipId` from `public.customers`.
+ * Returns an empty array in demo/test environments where Contacts are derived live from leads.
+ */
+export async function fetchTenantCustomers(
+  dealershipId: string,
+  options?: { limit?: number }
+): Promise<RawCustomerRecord[]> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") {
+    return [];
+  }
+
+  const queryLimit = Math.min(Math.max(options?.limit ?? 500, 1), 1000);
+
+  try {
+    const { data, error } = await admin
+      .from("customers")
+      .select("id, name, email, phone, created_at, updated_at")
+      .eq("dealership_id", dealershipId)
+      .order("updated_at", { ascending: false })
+      .limit(queryLimit);
+
+    if (error || !data) return [];
+
+    return data.map((row) => ({
+      id: String(row.id),
+      name: String(row.name || ""),
+      email: row.email ? String(row.email) : null,
+      phone: row.phone ? String(row.phone) : null,
+      createdAt: String(row.created_at || new Date().toISOString()),
+      updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    }));
+  } catch {
+    return [];
   }
 }
 

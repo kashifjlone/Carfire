@@ -3,6 +3,7 @@ import { LeadsKanban } from "@/components/admin/LeadsKanban";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import {
+  fetchTenantCustomers,
   fetchTenantLeads,
   fetchTenantTeamMembers,
   fetchTenantVehicles,
@@ -30,9 +31,10 @@ export default async function AdminLeadsPage() {
       ? branchScope.effectiveBranchId
       : null;
 
-  const [{ leads, source }, { vehicles }, teamMembers, branding, rulesRes, teamsRes] =
+  const [{ leads, source }, customers, { vehicles }, teamMembers, branding, rulesRes, teamsRes] =
     await Promise.all([
-      fetchTenantLeads(ctx.dealershipId, selectedBranchId),
+      fetchTenantLeads(ctx.dealershipId, selectedBranchId, { limit: 250 }),
+      fetchTenantCustomers(ctx.dealershipId, { limit: 500 }),
       fetchTenantVehicles(ctx.dealershipId),
       fetchTenantTeamMembers(ctx.dealershipId),
       getStorefrontBrandingAction(ctx.dealershipId),
@@ -68,9 +70,17 @@ export default async function AdminLeadsPage() {
       role: m.role,
     }));
 
+  const scopedCustomerIds = new Set(
+    leads.map((l) => l.customerId).filter((id): id is string => Boolean(id))
+  );
+  const authorizedCustomers = selectedBranchId
+    ? customers.filter((c) => scopedCustomerIds.has(c.id))
+    : customers;
+
   return (
     <LeadsKanban
       initialLeads={leads}
+      initialCustomers={authorizedCustomers}
       dealershipId={ctx.dealershipId}
       dealershipName={ctx.dealershipName}
       dealershipSlug={ctx.dealershipSlug}
