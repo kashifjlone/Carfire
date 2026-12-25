@@ -44,13 +44,11 @@ interface NavItem {
 const TOP_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard Home", icon: LayoutDashboard, iconColor: "text-cyan-600 dark:text-cyan-400" },
   { href: "/admin/inventory", label: "Inventory", icon: Car, iconColor: "text-blue-600 dark:text-blue-400" },
-  { href: "/admin/branches", label: "Branches & Yards", icon: Building2, iconColor: "text-sky-600 dark:text-cyan-400" },
 ];
 
 const MID_ITEMS: NavItem[] = [
   { href: "/admin/compliance", label: "Compliance & Register", icon: FileCheck, iconColor: "text-emerald-600 dark:text-emerald-400" },
   { href: "/admin/leads", label: "Leads & CRM", icon: Users, iconColor: "text-indigo-600 dark:text-indigo-400", badge: "leads" },
-  { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-600 dark:text-purple-400" },
 ];
 
 const FINANCE_SUB_ITEMS: NavItem[] = [
@@ -74,6 +72,8 @@ const WEBSITE_SUB_ITEMS: NavItem[] = [
 ];
 
 const ACCOUNT_MANAGEMENT_ITEMS: NavItem[] = [
+  { href: "/admin/branches", label: "Branches & Yards", icon: Building2, iconColor: "text-sky-600 dark:text-cyan-400" },
+  { href: "/admin/team", label: "Team & Staff", icon: UserCheck, iconColor: "text-purple-600 dark:text-purple-400" },
   { href: "/admin/settings", label: "Branding & Identity", icon: Palette, iconColor: "text-pink-600 dark:text-pink-400" },
   { href: "/admin/billing", label: "Billing & Subscriptions", icon: CreditCard, iconColor: "text-amber-600 dark:text-amber-400" },
   { href: "/admin/audit", label: "DMS Audit Logs", icon: Shield, iconColor: "text-slate-500 dark:text-slate-400" },
