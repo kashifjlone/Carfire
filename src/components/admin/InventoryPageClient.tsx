@@ -90,7 +90,7 @@ export function InventoryPageClient({
   const [moreBranchesOpen, setMoreBranchesOpen] = useState(false);
   const moreBranchesRef = useRef<HTMLDivElement | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<AgeingBucket | "all">("all");
-  const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used">("all");
+  const [selectedCondition, setSelectedCondition] = useState<"all" | "new" | "used" | "sold">("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "price_asc" | "price_desc" | "km_asc" | "year_desc">("newest");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -135,8 +135,13 @@ export function InventoryPageClient({
   const allActiveVehicles = useMemo(
     () =>
       initialVehicles.filter(
-        (v) => !v.deleted_at && v.publication_status !== "archived"
+        (v) => !v.deleted_at && v.availability !== "sold" && v.publication_status !== "archived"
       ),
+    [initialVehicles]
+  );
+
+  const allSoldVehicles = useMemo(
+    () => initialVehicles.filter((v) => !v.deleted_at && v.availability === "sold"),
     [initialVehicles]
   );
 
@@ -159,13 +164,23 @@ export function InventoryPageClient({
     return allActiveVehicles.filter((v) => v.branch_id === selectedBranchTab);
   }, [allActiveVehicles, selectedBranchTab]);
 
+  const soldVehicles = useMemo(() => {
+    if (!selectedBranchTab || selectedBranchTab === "all") {
+      return allSoldVehicles;
+    }
+    return allSoldVehicles.filter((v) => v.branch_id === selectedBranchTab);
+  }, [allSoldVehicles, selectedBranchTab]);
+
   const effectiveAddBranchId =
     selectedBranchTab && selectedBranchTab !== "all" ? selectedBranchTab : branchId;
 
+  // Trash Box holds ONLY deleted/archived-unsold vehicles — never sold vehicles
   const trashedVehicles = useMemo(
     () =>
       initialVehicles.filter(
-        (v) => Boolean(v.deleted_at) || v.publication_status === "archived"
+        (v) =>
+          Boolean(v.deleted_at) ||
+          (v.publication_status === "archived" && v.availability !== "sold")
       ),
     [initialVehicles]
   );
@@ -190,11 +205,16 @@ export function InventoryPageClient({
 
   const filteredVehicles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = activeVehicles.filter((v) => {
-      if (selectedCondition !== "all" && (v.condition || "used") !== selectedCondition) {
+    const basePool = selectedCondition === "sold" ? soldVehicles : activeVehicles;
+    const list = basePool.filter((v) => {
+      if (
+        selectedCondition !== "all" &&
+        selectedCondition !== "sold" &&
+        (v.condition || "used") !== selectedCondition
+      ) {
         return false;
       }
-      if (selectedBucket !== "all" && ageingMap[v.id]?.bucket !== selectedBucket) {
+      if (selectedCondition !== "sold" && selectedBucket !== "all" && ageingMap[v.id]?.bucket !== selectedBucket) {
         return false;
       }
       if (q) {
@@ -221,7 +241,7 @@ export function InventoryPageClient({
           return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
     });
-  }, [activeVehicles, selectedBucket, selectedCondition, sortBy, searchQuery, ageingMap]);
+  }, [activeVehicles, soldVehicles, selectedBucket, selectedCondition, sortBy, searchQuery, ageingMap]);
 
   const leadsByVehicle = useMemo(
     () => groupLeadsByVehicle(filteredVehicles, leads),
@@ -300,9 +320,9 @@ export function InventoryPageClient({
   const totalCount = activeVehicles.length;
   const publishedCount = activeVehicles.filter((v) => v.publication_status === "published").length;
   const draftCount = activeVehicles.filter((v) => v.publication_status === "draft").length;
-  const underOfferOrSoldCount = activeVehicles.filter(
-    (v) => v.availability === "under_offer" || v.availability === "sold"
-  ).length;
+  const underOfferCount = activeVehicles.filter((v) => v.availability === "under_offer").length;
+  const soldCount = soldVehicles.length;
+  const underOfferOrSoldCount = underOfferCount + soldCount;
 
   return (
     <div className="space-y-6">
@@ -537,11 +557,23 @@ export function InventoryPageClient({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedCondition((prev) => (prev === "sold" ? "all" : "sold"))
+            }
+            className={`text-left bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-sm flex flex-col justify-between transition ${
+              selectedCondition === "sold"
+                ? "border-emerald-500 ring-2 ring-emerald-500/20"
+                : "border-slate-200 dark:border-slate-800 hover:border-blue-300"
+            }`}
+          >
             <div className="text-xs text-slate-500 font-medium">Under Offer / Sold</div>
             <div className="text-2xl font-black mt-1 text-blue-600">{underOfferOrSoldCount}</div>
-            <div className="text-[11px] text-slate-400 mt-2">Pending settlement</div>
-          </div>
+            <div className="text-[11px] text-slate-400 mt-2">
+              {underOfferCount} Under Offer • {soldCount} Sold
+            </div>
+          </button>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
@@ -665,7 +697,7 @@ export function InventoryPageClient({
               <span className="font-bold text-slate-500 mr-1">Condition:</span>
               {(
                 [
-                  { id: "all", label: `All (${activeVehicles.length})` },
+                  { id: "all", label: `All Active (${activeVehicles.length})` },
                   {
                     id: "new",
                     label: `New (${activeVehicles.filter((v) => v.condition === "new").length})`,
@@ -673,6 +705,10 @@ export function InventoryPageClient({
                   {
                     id: "used",
                     label: `Used (${activeVehicles.filter((v) => (v.condition || "used") === "used").length})`,
+                  },
+                  {
+                    id: "sold",
+                    label: `Sold (${soldCount})`,
                   },
                 ] as const
               ).map((c) => (
@@ -682,7 +718,9 @@ export function InventoryPageClient({
                   onClick={() => setSelectedCondition(c.id)}
                   className={`px-3 py-1.5 rounded-xl font-bold border transition ${
                     selectedCondition === c.id
-                      ? "bg-blue-600 text-white border-blue-600"
+                      ? c.id === "sold"
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-blue-600 text-white border-blue-600"
                       : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
