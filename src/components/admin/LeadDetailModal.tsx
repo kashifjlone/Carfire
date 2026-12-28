@@ -56,7 +56,7 @@ const STAGE_DOT_COLOR: Record<LeadItem["stage"], string> = {
 
 interface LeadDetailModalProps {
   lead: LeadItem | null;
-  initialTab?: "overview" | "chat" | "tasks" | "notes";
+  initialTab?: "overview" | "chat";
   dealershipId: string;
   dealershipName?: string;
   staffMembers?: StaffOption[];
@@ -81,11 +81,9 @@ function getInitials(name: string): string {
 }
 
 /**
- * Clean 4-tab CRM Lead Detail Modal:
- * 1. Overview (Quick contact, stage, salesperson assignment, enquiry details)
- * 2. Chat (Unified Omnichannel Hub: SMS, WhatsApp, Email, Call logs in one timeline)
- * 3. Tasks (Follow-up reminders with due dates & completion toggle)
- * 4. Notes & History (Internal sales notes, call logs, timeline)
+ * Clean 2-tab CRM Lead Detail Modal:
+ * 1. Overview (Contact, vehicle, enquiry, quick actions, inline Follow-Up Tasks & Notes/Activity)
+ * 2. Messages (Unified Omnichannel Hub: Live Chat, SMS, WhatsApp, Email, Call logs in one timeline)
  */
 export function LeadDetailModal({
   lead,
@@ -100,8 +98,10 @@ export function LeadDetailModal({
   onDeleteLead,
   onCreateDeal,
 }: LeadDetailModalProps) {
-  const [activeTab, setActiveTab] = useState<"overview" | "chat" | "tasks" | "notes">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "chat">("overview");
   const [chatChannel, setChatChannel] = useState<ComposerChannel>("sms");
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
   const [tasks, setTasks] = useState<LeadTaskEntry[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
@@ -152,6 +152,8 @@ export function LeadDetailModal({
     setPendingStage(null);
     setNoteText("");
     setTaskTitle("");
+    setTasksOpen(false);
+    setNotesOpen(false);
     setLoadingExtras(true);
 
     Promise.all([
@@ -161,7 +163,12 @@ export function LeadDetailModal({
       .then(([actRes, taskRes]) => {
         setLoadingExtras(false);
         if (actRes.success) setActivities(actRes.activities);
-        if (taskRes.success) setTasks(taskRes.tasks);
+        if (taskRes.success) {
+          setTasks(taskRes.tasks);
+          if (taskRes.tasks.some((t) => !t.isCompleted)) {
+            setTasksOpen(true);
+          }
+        }
       })
       .catch(() => setLoadingExtras(false));
   }, [lead, dealershipId, initialTab]);
@@ -301,12 +308,12 @@ export function LeadDetailModal({
             </button>
           </div>
 
-          {/* 4-Tab Navigation */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10.5px] sm:text-xs font-bold">
+          {/* Clean 2-Tab Navigation: Overview & Messages */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] sm:text-xs font-bold">
             <button
               type="button"
               onClick={() => setActiveTab("overview")}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeTab === "overview"
                   ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
                   : "text-slate-500 hover:text-slate-800"
@@ -318,38 +325,14 @@ export function LeadDetailModal({
             <button
               type="button"
               onClick={() => setActiveTab("chat")}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
                 activeTab === "chat"
                   ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-              <span>Chat{chatCount > 0 ? ` (${chatCount})` : ""}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("tasks")}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
-                activeTab === "tasks"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <ListTodo className="w-3.5 h-3.5 shrink-0" />
-              <span>Tasks{openTasksCount > 0 ? ` (${openTasksCount})` : ""}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("notes")}
-              className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 rounded-lg transition whitespace-nowrap ${
-                activeTab === "notes"
-                  ? "bg-white dark:bg-slate-900 text-blue-600 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <History className="w-3.5 h-3.5 shrink-0" />
-              <span>Notes ({activities.length})</span>
+              <span>Messages{chatCount > 0 ? ` (${chatCount})` : ""}</span>
             </button>
           </div>
         </div>
@@ -623,6 +606,220 @@ export function LeadDetailModal({
                   </div>
                 </div>
               )}
+
+              {/* Inline Follow-Up Tasks Section (inside Overview) */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+                <button
+                  type="button"
+                  onClick={() => setTasksOpen((prev) => !prev)}
+                  aria-expanded={tasksOpen}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition text-left"
+                >
+                  <span className="inline-flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+                    <ListTodo className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>Follow-Up Tasks</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        openTasksCount > 0
+                          ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
+                          : "bg-slate-200/70 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
+                      }`}
+                    >
+                      {openTasksCount > 0 ? `${openTasksCount} open` : tasks.length}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
+                      tasksOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {tasksOpen && (
+                  <div className="p-3 sm:p-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <form onSubmit={handleAddTask} className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Add reminder (e.g. Call buyer to confirm Saturday test drive)"
+                          value={taskTitle}
+                          onChange={(e) => setTaskTitle(e.target.value)}
+                          className="sm:col-span-7 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <input
+                          type="date"
+                          value={taskDueDate}
+                          onChange={(e) => setTaskDueDate(e.target.value)}
+                          className="sm:col-span-3 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                        />
+                        <button
+                          type="submit"
+                          disabled={savingTask || !taskTitle.trim()}
+                          className="sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50 transition"
+                        >
+                          {savingTask ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )}
+                          <span>Add</span>
+                        </button>
+                      </div>
+                    </form>
+
+                    {loadingExtras ? (
+                      <div className="text-slate-400 flex items-center gap-2 py-2 justify-center">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Loading tasks...</span>
+                      </div>
+                    ) : tasks.length === 0 ? (
+                      <div className="text-center py-2 text-[11px] text-slate-400">
+                        No follow-up reminders yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {tasks.map((task) => (
+                          <button
+                            key={task.id}
+                            type="button"
+                            onClick={() => void handleToggleTask(task)}
+                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-left transition"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {task.isCompleted ? (
+                                <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                              ) : (
+                                <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                              )}
+                              <span
+                                className={`truncate font-semibold ${
+                                  task.isCompleted
+                                    ? "line-through text-slate-400"
+                                    : "text-slate-800 dark:text-slate-200"
+                                }`}
+                              >
+                                {task.title}
+                              </span>
+                            </div>
+                            <span className="text-[10.5px] text-slate-400 shrink-0">
+                              Due{" "}
+                              {new Date(task.dueDate).toLocaleDateString("en-AU", {
+                                day: "2-digit",
+                                month: "short",
+                              })}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Inline Notes & Activity History Section (inside Overview) */}
+              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+                <button
+                  type="button"
+                  onClick={() => setNotesOpen((prev) => !prev)}
+                  aria-expanded={notesOpen}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition text-left"
+                >
+                  <span className="inline-flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+                    <History className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <span>Notes &amp; Activity</span>
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                      {activities.length}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
+                      notesOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {notesOpen && (
+                  <div className="p-3 sm:p-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <div className="space-y-2">
+                      <textarea
+                        rows={2}
+                        placeholder="Write an internal sales note or summary of your call..."
+                        value={noteText}
+                        onChange={(e) => setNoteText(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={savingNote || !noteText.trim()}
+                          onClick={() => void handleSaveNote("call_logged")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-[11px] font-bold disabled:opacity-50 transition"
+                        >
+                          <PhoneCall className="w-3 h-3 text-emerald-600" />
+                          <span>Log Call</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingNote || !noteText.trim()}
+                          onClick={() => void handleSaveNote("note")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold disabled:opacity-50 transition"
+                        >
+                          {savingNote ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Send className="w-3 h-3" />
+                          )}
+                          <span>Save Note</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {loadingExtras ? (
+                      <div className="text-slate-400 flex items-center gap-2 py-2 justify-center">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Loading activity log...</span>
+                      </div>
+                    ) : activities.length === 0 ? (
+                      <div className="text-center py-2 text-[11px] text-slate-400">
+                        No activity logged yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+                        {activities.map((act) => {
+                          const summary =
+                            typeof act.details.note === "string"
+                              ? act.details.note
+                              : typeof act.details.body === "string"
+                              ? act.details.body
+                              : typeof act.details.stage === "string"
+                              ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
+                              : act.activityType.replace(/_/g, " ");
+                          return (
+                            <div
+                              key={act.id}
+                              className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[11px]"
+                            >
+                              <div className="min-w-0 break-words">
+                                <span className="font-bold uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 mr-1.5">
+                                  {act.activityType.replace(/_/g, " ")}
+                                </span>
+                                <span className="text-slate-700 dark:text-slate-200">{summary}</span>
+                              </div>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {new Date(act.createdAt).toLocaleDateString("en-AU", {
+                                  day: "2-digit",
+                                  month: "short",
+                                })}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </>
           )}
 
@@ -638,173 +835,6 @@ export function LeadDetailModal({
               }
               onActivitiesSynced={(fresh) => setActivities(fresh)}
             />
-          )}
-
-          {activeTab === "tasks" && (
-            <div className="space-y-4">
-              <form onSubmit={handleAddTask} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
-                <div className="font-bold text-slate-700 dark:text-slate-200">
-                  Schedule Follow-Up Reminder
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Call buyer to confirm Saturday test drive"
-                    value={taskTitle}
-                    onChange={(e) => setTaskTitle(e.target.value)}
-                    className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                  />
-                  <input
-                    type="date"
-                    value={taskDueDate}
-                    onChange={(e) => setTaskDueDate(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={savingTask || !taskTitle.trim()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold disabled:opacity-50"
-                  >
-                    {savingTask ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Plus className="w-3.5 h-3.5" />
-                    )}
-                    <span>Add Reminder</span>
-                  </button>
-                </div>
-              </form>
-
-              {loadingExtras ? (
-                <div className="text-slate-400 flex items-center gap-2 py-4 justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Loading tasks...</span>
-                </div>
-              ) : tasks.length === 0 ? (
-                <div className="text-center py-8 text-slate-400">
-                  No follow-up reminders yet. Schedule one above so this buyer is never forgotten.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {tasks.map((task) => (
-                    <button
-                      key={task.id}
-                      type="button"
-                      onClick={() => void handleToggleTask(task)}
-                      className="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-left transition"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {task.isCompleted ? (
-                          <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
-                        ) : (
-                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                        )}
-                        <span
-                          className={`truncate font-semibold ${
-                            task.isCompleted
-                              ? "line-through text-slate-400"
-                              : "text-slate-800 dark:text-slate-200"
-                          }`}
-                        >
-                          {task.title}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-slate-400 shrink-0">
-                        Due{" "}
-                        {new Date(task.dueDate).toLocaleDateString("en-AU", {
-                          day: "2-digit",
-                          month: "short",
-                        })}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === "notes" && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <textarea
-                  rows={2}
-                  placeholder="Write an internal sales note or summary of your call..."
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={savingNote || !noteText.trim()}
-                    onClick={() => void handleSaveNote("call_logged")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-[11px] font-bold disabled:opacity-50 transition"
-                  >
-                    <PhoneCall className="w-3 h-3 text-emerald-600" />
-                    <span>Log Call</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingNote || !noteText.trim()}
-                    onClick={() => void handleSaveNote("note")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold disabled:opacity-50 transition"
-                  >
-                    {savingNote ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <Send className="w-3 h-3" />
-                    )}
-                    <span>Save Note</span>
-                  </button>
-                </div>
-              </div>
-
-              {loadingExtras ? (
-                <div className="text-slate-400 flex items-center gap-2 py-4 justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Loading activity log...</span>
-                </div>
-              ) : activities.length === 0 ? (
-                <div className="text-center py-6 text-slate-400">
-                  No activity logged yet.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {activities.map((act) => {
-                    const summary =
-                      typeof act.details.note === "string"
-                        ? act.details.note
-                        : typeof act.details.body === "string"
-                        ? act.details.body
-                        : typeof act.details.stage === "string"
-                        ? `Stage updated to ${act.details.stage.replace(/_/g, " ")}`
-                        : act.activityType.replace(/_/g, " ");
-                    return (
-                      <div
-                        key={act.id}
-                        className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-[11px]"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-bold uppercase text-[9px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 mr-1.5">
-                            {act.activityType.replace(/_/g, " ")}
-                          </span>
-                          <span className="text-slate-700 dark:text-slate-200">{summary}</span>
-                        </div>
-                        <span className="text-[10px] text-slate-400 shrink-0">
-                          {new Date(act.createdAt).toLocaleDateString("en-AU", {
-                            day: "2-digit",
-                            month: "short",
-                          })}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           )}
         </div>
 
