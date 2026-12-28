@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   MessageSquare,
   CalendarCheck,
@@ -278,8 +278,22 @@ export function VehicleActionTabs({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
+  const messageManuallyEditedRef = useRef(false);
   const [honeypot, setHoneypot] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+
+  const defaultEnquiryMessage = `Hi, I'm interested in the ${vehicleTitle} (#${stockNumber}). Is it still available?`;
+
+  // Auto-populate the default enquiry message as real editable text once buyer enters Name, Email & Mobile
+  useEffect(() => {
+    if (messageManuallyEditedRef.current || message.trim().length > 0) return;
+    const hasName = name.trim().length >= 2;
+    const hasEmail = email.trim().includes("@") && email.trim().includes(".");
+    const hasPhone = phone.replace(/\D/g, "").length >= 6;
+    if (hasName && hasEmail && hasPhone) {
+      setMessage(defaultEnquiryMessage);
+    }
+  }, [name, email, phone, message, defaultEnquiryMessage]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const [preferredDate, setPreferredDate] = useState(todayIso);
@@ -306,6 +320,7 @@ export function VehicleActionTabs({
         setEmail("");
         setPhone("");
         setMessage("");
+        messageManuallyEditedRef.current = false;
         return;
       }
 
@@ -315,8 +330,7 @@ export function VehicleActionTabs({
         name,
         email,
         phone,
-        message:
-          message.trim() || `Enquiry for ${vehicleTitle} (Stock #${stockNumber})`,
+        message: message.trim() || defaultEnquiryMessage,
         honeypot,
         turnstileToken,
       });
@@ -340,6 +354,7 @@ export function VehicleActionTabs({
       setEmail("");
       setPhone("");
       setMessage("");
+      messageManuallyEditedRef.current = false;
       return;
     }
 
@@ -474,9 +489,12 @@ export function VehicleActionTabs({
       {activeTab === "enquire" ? (
         <textarea
           rows={3}
-          placeholder={`Hi, I'm interested in the ${vehicleTitle} (#${stockNumber}). Is it still available?`}
+          placeholder={defaultEnquiryMessage}
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => {
+            messageManuallyEditedRef.current = true;
+            setMessage(e.target.value);
+          }}
           className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none"
         />
       ) : (
