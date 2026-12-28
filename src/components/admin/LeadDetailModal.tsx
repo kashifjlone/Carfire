@@ -158,8 +158,12 @@ export function LeadDetailModal({
     Promise.all([
       getLeadActivitiesAction({ dealershipId, leadId: lead.id }),
       getLeadTasksAction({ dealershipId, leadId: lead.id }),
-      lead.vehicleId
-        ? getLeadVehiclePassportAction({ dealershipId, vehicleId: lead.vehicleId })
+      lead.vehicleId || lead.vehicleStockNumber
+        ? getLeadVehiclePassportAction({
+            dealershipId,
+            vehicleId: lead.vehicleId,
+            stockNumber: lead.vehicleStockNumber,
+          })
         : Promise.resolve({ success: true, passport: null }),
     ])
       .then(([actRes, taskRes, passportRes]) => {

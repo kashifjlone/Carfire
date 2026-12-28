@@ -1087,36 +1087,52 @@ export interface LeadVehiclePassportSummary {
  */
 export async function getLeadVehiclePassportAction(params: {
   dealershipId: string;
-  vehicleId: string;
+  vehicleId?: string;
+  stockNumber?: string;
 }): Promise<{ success: boolean; passport?: LeadVehiclePassportSummary | null; error?: string }> {
   const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
   if (!rbac.authorized) {
     return { success: false, error: rbac.error || "Forbidden" };
   }
 
-  if (!UUID_REGEX.test(params.vehicleId)) {
+  const hasValidUuid = Boolean(params.vehicleId && UUID_REGEX.test(params.vehicleId));
+  const cleanStock = params.stockNumber?.trim() || "";
+  if (!hasValidUuid && !cleanStock) {
     return { success: true, passport: null };
   }
 
   const supabase = createServiceRoleClient();
   if (!supabase) return { success: true, passport: null };
 
-  const { data: v, error } = await supabase
+  const selectCols =
+    "id, slug, branch_id, stock_number, vin, year, make, model, variant, condition, body_type, transmission, fuel_type, odometer_km, total_price_cents, egc_price_cents, availability, publication_status, ppsr_status, public_description";
+
+  let query = supabase
     .from("vehicles")
-    .select(
-      "id, slug, stock_number, vin, year, make, model, variant, condition, body_type, transmission, fuel_type, odometer_km, total_price_cents, egc_price_cents, availability, publication_status, ppsr_status, description, branch:branches(name, state)"
-    )
-    .eq("id", params.vehicleId)
-    .eq("dealership_id", params.dealershipId)
-    .maybeSingle();
+    .select(selectCols)
+    .eq("dealership_id", params.dealershipId);
+
+  if (hasValidUuid) {
+    query = query.eq("id", params.vehicleId!);
+  } else {
+    query = query.eq("stock_number", cleanStock);
+  }
+
+  const { data: v, error } = await query.maybeSingle();
 
   if (error || !v) {
     return { success: true, passport: null };
   }
 
-  const branchObj = (
-    Array.isArray(v.branch) ? v.branch[0] : v.branch
-  ) as { name?: string; state?: string } | null | undefined;
+  const { data: branchObj } = v.branch_id
+    ? await supabase
+        .from("branches")
+        .select("name, state")
+        .eq("id", v.branch_id)
+        .eq("dealership_id", params.dealershipId)
+        .maybeSingle()
+    : { data: null };
+
   const branchState = (branchObj?.state as AustralianState) || "NSW";
 
   const warranty = calculateStatutoryWarranty({
@@ -1149,12 +1165,12 @@ export async function getLeadVehiclePassportAction(params: {
       egcCents: v.egc_price_cents != null ? Number(v.egc_price_cents) : null,
       availability: String(v.availability || "available"),
       publicationStatus: String(v.publication_status || "draft"),
-      ppsrStatus: String(v.ppsr_status || "unchecked"),
+      ppsrStatus: String(v.ppsr_status || "not_checked"),
       branchName: branchObj?.name ? String(branchObj.name) : "Main Yard",
       branchState,
       warrantyClass: warranty.warrantyClass,
       warrantySummary: warranty.summaryText,
-      description: v.description ? String(v.description) : null,
+      description: v.public_description ? String(v.public_description) : null,
     },
   };
 }
