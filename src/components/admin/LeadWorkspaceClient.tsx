@@ -869,41 +869,36 @@ export function LeadWorkspaceClient({
                       </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div
-                        className={`px-2.5 py-2 rounded-xl border flex items-start gap-2 ${
+                        className={`px-2.5 py-2 rounded-xl border flex items-center gap-2 ${
                           vehiclePassport.ppsrStatus === "clear"
                             ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
                             : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900"
                         }`}
                       >
                         {vehiclePassport.ppsrStatus === "clear" ? (
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                         ) : (
-                          <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
                         )}
-                        <div className="text-[10.5px] leading-snug">
-                          <div className="font-bold text-slate-900 dark:text-slate-100">
-                            {vehiclePassport.ppsrStatus === "clear"
-                              ? "PPSR: Clear Title Recorded"
-                              : "PPSR Check Pending"}
-                          </div>
-                          <p className="text-slate-600 dark:text-slate-300">
-                            {vehiclePassport.ppsrStatus === "clear"
-                              ? "PPSR search completed prior to listing. AFSA PPSR & NEVDIS certificate available."
-                              : "Confirm latest AFSA PPSR & NEVDIS certificate prior to contract."}
-                          </p>
+                        <div className="text-[10.5px] font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                          {vehiclePassport.ppsrStatus === "clear"
+                            ? "PPSR: Clear Title Recorded"
+                            : "PPSR Check Pending"}
                         </div>
                       </div>
 
                       <div className="px-2.5 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                        <div className="text-[10.5px] leading-snug">
+                        <div className="text-[10px] leading-snug">
                           <div className="font-bold text-slate-900 dark:text-slate-100">
                             {vehiclePassport.warrantyClass}
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300">
-                            {vehiclePassport.warrantySummary}
+                          <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                            {vehiclePassport.warrantySummary
+                              .replace(/\s+under\s+.*$/i, "")
+                              .trim()}
                           </p>
                         </div>
                       </div>
