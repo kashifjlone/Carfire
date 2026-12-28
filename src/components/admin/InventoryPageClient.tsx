@@ -773,7 +773,6 @@ export function InventoryPageClient({
 
       {/* Inventory Table */}
       <InventoryTable
-        key={`${selectedBranchTab}-${filteredVehicles.map((v) => v.id).join(",")}`}
         initialVehicles={filteredVehicles}
         dealershipId={dealershipId}
         branchId={effectiveAddBranchId}

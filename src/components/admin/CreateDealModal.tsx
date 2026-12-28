@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -75,9 +75,20 @@ export function CreateDealModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdInvoice, setCreatedInvoice] = useState<VehicleSaleLedgerItem | null>(null);
+  const wasOpenRef = useRef(false);
+  const needsRefreshOnCloseRef = useRef(false);
 
+  // Only initialise/reset form state when the modal transitions from closed -> open.
+  // Never wipe an open TaxInvoiceModal if parent props re-render with fresh object identities.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+    needsRefreshOnCloseRef.current = false;
+
     setError(null);
     setCreatedInvoice(null);
     setDiscountDollars(0);
@@ -129,6 +140,7 @@ export function CreateDealModal({
   if (!isOpen && !createdInvoice) return null;
 
   // After creating the deal, immediately show the printable/shareable Tax Invoice / Quote!
+  // Defer router.refresh() until the user closes the invoice so server re-renders never unmount it.
   if (createdInvoice) {
     return (
       <TaxInvoiceModal
@@ -137,6 +149,10 @@ export function CreateDealModal({
         onClose={() => {
           setCreatedInvoice(null);
           onClose();
+          if (needsRefreshOnCloseRef.current) {
+            needsRefreshOnCloseRef.current = false;
+            router.refresh();
+          }
         }}
         branding={branding}
         dealershipName={dealershipName}
@@ -177,7 +193,7 @@ export function CreateDealModal({
       return;
     }
 
-    router.refresh();
+    needsRefreshOnCloseRef.current = true;
     setCreatedInvoice(res.deal);
   };
 
