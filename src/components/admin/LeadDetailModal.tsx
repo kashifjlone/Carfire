@@ -24,6 +24,7 @@ import {
   ListTodo,
   User,
   ChevronDown,
+  ExternalLink,
 } from "lucide-react";
 import { UnifiedLeadChatPanel } from "@/components/admin/UnifiedLeadChatPanel";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
@@ -170,6 +171,11 @@ export function LeadDetailModal({
   const activeStage = stages.find((s) => s.key === lead.stage);
   const openTasksCount = tasks.filter((t) => !t.isCompleted).length;
   const chatCount = mapActivitiesToUnifiedTimeline(activities).length;
+  const vehicleHref = lead.vehicleSlug
+    ? `/vehicles/${lead.vehicleSlug}`
+    : `/admin/inventory?q=${encodeURIComponent(
+        lead.vehicleStockNumber || lead.vehicleTitle || ""
+      )}`;
 
   const handleSaveNote = async (activityType: "note" | "call_logged") => {
     if (!noteText.trim()) return;
@@ -241,13 +247,15 @@ export function LeadDetailModal({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-2.5 sm:space-y-3 shrink-0">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-sm">
-                {getInitials(lead.name)}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-start gap-2.5 sm:gap-3">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+              {getInitials(lead.name)}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              {/* Row 1: Name + Stage + Date (left) | Source Badge + Close (right) */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <h3
                     id="lead-detail-title"
                     className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 truncate max-w-[180px] sm:max-w-none"
@@ -277,8 +285,24 @@ export function LeadDetailModal({
                   </span>
                 </div>
 
-                {/* Compact Phone & Email Row directly under Buyer Name */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                    {lead.source}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close lead details"
+                    className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2: Phone & Email (left) | Clickable Vehicle Hyperlink (right, below Source) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
                   {lead.phone && (
                     <a
                       href={`tel:${lead.phone}`}
@@ -291,25 +315,30 @@ export function LeadDetailModal({
                   {lead.email && (
                     <span className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400 min-w-0">
                       <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                      <span className="truncate max-w-[200px] sm:max-w-[260px]">{lead.email}</span>
+                      <span className="truncate max-w-[190px] sm:max-w-[230px]">
+                        {lead.email}
+                      </span>
                     </span>
                   )}
                 </div>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                {lead.source}
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close lead details"
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                {lead.vehicleTitle && (
+                  <a
+                    href={vehicleHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Open ${lead.vehicleTitle} in new tab`}
+                    className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline min-w-0 transition ml-auto"
+                  >
+                    <Car className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate max-w-[210px] sm:max-w-[260px]">
+                      {lead.vehicleTitle}
+                      {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
+                    </span>
+                    <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
 
@@ -346,44 +375,29 @@ export function LeadDetailModal({
         <div className="p-3.5 sm:p-5 overflow-y-auto space-y-3.5 sm:space-y-4 text-xs flex-1 min-h-0">
           {activeTab === "overview" && (
             <>
-              {/* Vehicle & Salesperson Info Rows */}
-              {(lead.vehicleTitle || staffMembers.length > 1) && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                  {lead.vehicleTitle && (
-                    <div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 min-w-0">
-                      <span className="text-slate-400 font-medium shrink-0">Vehicle</span>
-                      <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400 min-w-0">
-                        <Car className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          {lead.vehicleTitle}
-                          {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
-                        </span>
-                      </span>
-                    </div>
-                  )}
-
-                  {staffMembers.length > 1 && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3 sm:px-3.5 py-2.5">
-                      <span className="text-slate-400 font-medium inline-flex items-center gap-1.5 shrink-0">
-                        <UserCheck className="w-3.5 h-3.5" />
-                        <span>Assigned Salesperson</span>
-                      </span>
-                      <select
-                        aria-label="Assign salesperson"
-                        disabled={assigning}
-                        value={lead.assignedUserId || ""}
-                        onChange={(e) => void handleAssignStaff(e.target.value)}
-                        className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
-                      >
-                        <option value="">Unassigned</option>
-                        {staffMembers.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name} ({m.role})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+              {/* Assigned Salesperson Row (Multi-Staff only) */}
+              {staffMembers.length > 1 && (
+                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3 sm:px-3.5 py-2.5">
+                    <span className="text-slate-400 font-medium inline-flex items-center gap-1.5 shrink-0">
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Assigned Salesperson</span>
+                    </span>
+                    <select
+                      aria-label="Assign salesperson"
+                      disabled={assigning}
+                      value={lead.assignedUserId || ""}
+                      onChange={(e) => void handleAssignStaff(e.target.value)}
+                      className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
+                    >
+                      <option value="">Unassigned</option>
+                      {staffMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
 

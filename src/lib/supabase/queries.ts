@@ -78,7 +78,7 @@ export async function fetchTenantLeads(
     const { data, error } = await admin
       .from("leads")
       .select(
-        "id, stage, customer_id, vehicle_id, assigned_user_id, created_at, customer:customers(id, name, email, phone), vehicle:vehicles(id, branch_id, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
+        "id, stage, customer_id, vehicle_id, assigned_user_id, created_at, customer:customers(id, name, email, phone), vehicle:vehicles(id, branch_id, slug, stock_number, year, make, model, total_price_cents), activities:lead_activities(activity_type, details, created_at)"
       )
       .eq("dealership_id", dealershipId)
       .order("created_at", { ascending: false })
@@ -97,6 +97,7 @@ export async function fetchTenantLeads(
       const veh = (row.vehicle as {
         id?: string;
         branch_id?: string | null;
+        slug?: string | null;
         stock_number?: string;
         year?: number;
         make?: string;
@@ -179,6 +180,7 @@ export async function fetchTenantLeads(
         phone: cust.phone || "",
         vehicleId: veh.id ? String(veh.id) : row.vehicle_id ? String(row.vehicle_id) : undefined,
         vehicleBranchId: veh.branch_id ? String(veh.branch_id) : undefined,
+        vehicleSlug: veh.slug ? String(veh.slug) : undefined,
         vehicleStockNumber: veh.stock_number ? String(veh.stock_number) : undefined,
         vehicleTitle: vehTitle,
         assignedUserId: row.assigned_user_id ? String(row.assigned_user_id) : undefined,

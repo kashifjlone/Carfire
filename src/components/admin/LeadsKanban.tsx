@@ -68,6 +68,7 @@ export interface LeadItem {
   phone: string;
   vehicleId?: string;
   vehicleBranchId?: string;
+  vehicleSlug?: string;
   vehicleStockNumber?: string;
   vehicleTitle?: string;
   assignedUserId?: string;
