@@ -36,7 +36,6 @@ import {
   CALL_OUTCOME_LABELS,
   mapActivitiesToUnifiedTimeline,
   type CallOutcome,
-  type ChatChannel,
   type ComposerChannel,
   type UnifiedChatMessage,
 } from "@/lib/crm/omnichannel";
@@ -98,7 +97,6 @@ export function UnifiedLeadChatPanel({
   const [composerChannel, setComposerChannel] = useState<ComposerChannel>(() =>
     resolveDefaultChannel(initialChannel)
   );
-  const [filterChannel, setFilterChannel] = useState<"all" | ChatChannel>("all");
   const [smsThread, setSmsThread] = useState<SmsMessage[]>([]);
   const [smsOptedOut, setSmsOptedOut] = useState(false);
 
@@ -195,14 +193,9 @@ export function UnifiedLeadChatPanel({
     return counts;
   }, [timeline]);
 
-  const visibleMessages = useMemo(() => {
-    if (filterChannel === "all") return timeline;
-    return timeline.filter((m) => m.channel === filterChannel);
-  }, [timeline, filterChannel]);
-
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [visibleMessages.length, filterChannel]);
+  }, [timeline.length]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -592,36 +585,133 @@ export function UnifiedLeadChatPanel({
         className || "h-[56vh] sm:h-[430px]"
       }`}
     >
-      {/* Top Filter & Quick Call Strip */}
+      {/* Top Unified Channel Switcher & Quick Utility Strip */}
       <div className="px-2.5 sm:px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
-          {(
-            [
-              { key: "all", label: "All", count: channelCounts.all },
-              { key: "web_chat", label: "Live Chat", count: channelCounts.web_chat },
-              { key: "sms", label: "SMS", count: channelCounts.sms },
-              { key: "whatsapp", label: "WhatsApp", count: channelCounts.whatsapp },
-              { key: "email", label: "Email", count: channelCounts.email },
-              { key: "call", label: "Calls", count: channelCounts.call },
-            ] as const
-          ).map((tab) => {
-            const active = filterChannel === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setFilterChannel(tab.key)}
-                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition shrink-0 ${
-                  active
-                    ? "bg-slate-900 dark:bg-blue-600 text-white shadow-2xs"
-                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+        {/* Sleek Channel Switcher Pill (Live | SMS | WhatsApp | Email) */}
+        <div
+          role="radiogroup"
+          aria-label="Active chat channel"
+          className="grid grid-cols-4 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex-1 min-w-0"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={composerChannel === "web_chat"}
+            onClick={() => {
+              setComposerChannel("web_chat");
+              setError(null);
+            }}
+            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap ${
+              composerChannel === "web_chat"
+                ? "bg-cyan-600 text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+            }`}
+          >
+            <MessagesSquare className="w-3 h-3 shrink-0" />
+            <span>Live</span>
+            {channelCounts.web_chat > 0 && (
+              <span
+                className={`px-1 rounded text-[9.5px] leading-4 ${
+                  composerChannel === "web_chat"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 }`}
               >
-                {tab.label}
-                {tab.count > 0 ? ` (${tab.count})` : ""}
-              </button>
-            );
-          })}
+                {channelCounts.web_chat}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={composerChannel === "sms"}
+            disabled={!phoneReady}
+            onClick={() => {
+              setComposerChannel("sms");
+              setError(null);
+            }}
+            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap disabled:opacity-40 ${
+              composerChannel === "sms"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+            }`}
+          >
+            <MessageSquare className="w-3 h-3 shrink-0" />
+            <span>SMS</span>
+            {channelCounts.sms > 0 && (
+              <span
+                className={`px-1 rounded text-[9.5px] leading-4 ${
+                  composerChannel === "sms"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {channelCounts.sms}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={composerChannel === "whatsapp"}
+            disabled={!phoneReady}
+            onClick={() => {
+              setComposerChannel("whatsapp");
+              setError(null);
+            }}
+            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap disabled:opacity-40 ${
+              composerChannel === "whatsapp"
+                ? "bg-[#25D366] text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+            }`}
+          >
+            <WhatsAppIcon className="w-3 h-3 shrink-0" />
+            <span className="hidden xs:inline sm:inline">WhatsApp</span>
+            <span className="xs:hidden sm:hidden">WA</span>
+            {channelCounts.whatsapp > 0 && (
+              <span
+                className={`px-1 rounded text-[9.5px] leading-4 ${
+                  composerChannel === "whatsapp"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {channelCounts.whatsapp}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={composerChannel === "email"}
+            disabled={!emailReady}
+            onClick={() => {
+              setComposerChannel("email");
+              setError(null);
+            }}
+            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap disabled:opacity-40 ${
+              composerChannel === "email"
+                ? "bg-violet-600 text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+            }`}
+          >
+            <Mail className="w-3 h-3 shrink-0" />
+            <span>Email</span>
+            {channelCounts.email > 0 && (
+              <span
+                className={`px-1 rounded text-[9.5px] leading-4 ${
+                  composerChannel === "email"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {channelCounts.email}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -634,7 +724,7 @@ export function UnifiedLeadChatPanel({
               aria-label="Refresh incoming messages"
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 transition disabled:opacity-50"
             >
-              <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
             </button>
           )}
           {phoneReady && (
@@ -642,72 +732,14 @@ export function UnifiedLeadChatPanel({
               href={`tel:${lead.phone}`}
               title={`Dial ${lead.phone}`}
               aria-label={`Dial ${lead.phone}`}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold transition"
             >
               <Phone className="w-3 h-3" />
               <span className="hidden sm:inline">Dial</span>
             </a>
           )}
-          <button
-            type="button"
-            onClick={() => setCallDrawerOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-bold transition ${
-              callDrawerOpen
-                ? "border-blue-500 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300"
-                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
-            }`}
-          >
-            <PhoneCall className="w-3 h-3 text-emerald-600" />
-            <span>Log Call</span>
-          </button>
         </div>
       </div>
-
-      {/* Inline 1-Click Call Outcome Bar */}
-      {callDrawerOpen && (
-        <form
-          onSubmit={handleLogCall}
-          className="px-3 py-2.5 bg-slate-100/90 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0"
-        >
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CALL_OUTCOMES.map((outcome) => (
-              <button
-                key={outcome}
-                type="button"
-                onClick={() => setCallOutcome(outcome)}
-                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition ${
-                  callOutcome === outcome
-                    ? "bg-slate-900 dark:bg-blue-600 text-white border-transparent"
-                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                {CALL_OUTCOME_LABELS[outcome]}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={callNote}
-              onChange={(e) => setCallNote(e.target.value)}
-              placeholder="Optional call summary (e.g. booked Saturday 11am)..."
-              className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            />
-            <button
-              type="submit"
-              disabled={loggingCall}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 shrink-0"
-            >
-              {loggingCall ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Check className="w-3 h-3" />
-              )}
-              <span>Save</span>
-            </button>
-          </div>
-        </form>
-      )}
 
       {/* Unified Chronological Chat Timeline */}
       <div
@@ -779,19 +811,63 @@ export function UnifiedLeadChatPanel({
           </div>
         )}
 
-        {visibleMessages.length === 0 ? (
+        {timeline.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <div className="px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 shadow-2xs max-w-xs">
-              {filterChannel === "all"
-                ? "No messages yet. Pick SMS, WhatsApp, or Email below — every reply stays synced in one timeline."
-                : `No ${filterChannel.toUpperCase()} activity recorded yet.`}
+              No messages yet. Pick Live, SMS, WhatsApp, or Email above — every reply stays synced in one timeline.
             </div>
           </div>
         ) : (
-          visibleMessages.map(renderMessageBubble)
+          timeline.map(renderMessageBubble)
         )}
         <div ref={endRef} />
       </div>
+
+      {/* Inline 1-Click Call Outcome Bar (opens right above composer when Log Call clicked) */}
+      {callDrawerOpen && (
+        <form
+          onSubmit={handleLogCall}
+          className="px-3 py-2.5 bg-slate-100/95 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 space-y-2 shrink-0"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CALL_OUTCOMES.map((outcome) => (
+              <button
+                key={outcome}
+                type="button"
+                onClick={() => setCallOutcome(outcome)}
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition ${
+                  callOutcome === outcome
+                    ? "bg-slate-900 dark:bg-blue-600 text-white border-transparent"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                {CALL_OUTCOME_LABELS[outcome]}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={callNote}
+              onChange={(e) => setCallNote(e.target.value)}
+              placeholder="Optional call summary (e.g. booked Saturday 11am)..."
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+            <button
+              type="submit"
+              disabled={loggingCall}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 shrink-0"
+            >
+              {loggingCall ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Check className="w-3 h-3" />
+              )}
+              <span>Save</span>
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Status / Error Feedback Strip */}
       {error && (
@@ -810,91 +886,8 @@ export function UnifiedLeadChatPanel({
         onSubmit={handleSend}
         className="px-2.5 sm:px-3 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 space-y-2 shrink-0"
       >
-        {/* Mode Switcher + Quick Templates Row */}
-        <div className="flex flex-col gap-1.5">
-          {/* Channel Switcher Pill */}
-          <div
-            role="radiogroup"
-            aria-label="Reply channel"
-            className="inline-grid grid-cols-4 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={composerChannel === "web_chat"}
-              onClick={() => {
-                setComposerChannel("web_chat");
-                setError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold transition ${
-                composerChannel === "web_chat"
-                  ? "bg-cyan-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              <MessagesSquare className="w-3 h-3 shrink-0" />
-              <span>Live</span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={composerChannel === "sms"}
-              disabled={!phoneReady}
-              onClick={() => {
-                setComposerChannel("sms");
-                setError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
-                composerChannel === "sms"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              <MessageSquare className="w-3 h-3 shrink-0" />
-              <span>SMS</span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={composerChannel === "whatsapp"}
-              disabled={!phoneReady}
-              onClick={() => {
-                setComposerChannel("whatsapp");
-                setError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
-                composerChannel === "whatsapp"
-                  ? "bg-[#25D366] text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              <WhatsAppIcon className="w-3 h-3 shrink-0" />
-              <span>WhatsApp</span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={composerChannel === "email"}
-              disabled={!emailReady}
-              onClick={() => {
-                setComposerChannel("email");
-                setError(null);
-              }}
-              className={`inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition disabled:opacity-40 ${
-                composerChannel === "email"
-                  ? "bg-violet-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-              }`}
-            >
-              <Mail className="w-3 h-3 shrink-0" />
-              <span>Email</span>
-            </button>
-          </div>
-
-          {/* Quick-Reply Templates (clean wrapping pills, zero scrollbar) */}
+        {/* Quick Templates (left) + Log Call Button (right) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1">
             <Sparkles className="w-3 h-3 text-slate-400 shrink-0" />
             {templates.map((tpl) => (
@@ -913,6 +906,24 @@ export function UnifiedLeadChatPanel({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setCallDrawerOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[10.5px] font-bold transition shrink-0 ml-auto ${
+              callDrawerOpen
+                ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200"
+            }`}
+          >
+            <PhoneCall className="w-3 h-3 text-emerald-600" />
+            <span>Log Call</span>
+            {channelCounts.call > 0 && (
+              <span className="px-1 rounded bg-slate-100 dark:bg-slate-700 text-[9.5px] text-slate-600 dark:text-slate-300">
+                {channelCounts.call}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Email Subject Line (Email mode only) */}
