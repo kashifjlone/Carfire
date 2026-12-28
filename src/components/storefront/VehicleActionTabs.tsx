@@ -11,9 +11,9 @@ import {
   X,
 } from "lucide-react";
 import { formatAud } from "@/lib/utils";
-import { VehicleEnquiryForm } from "@/components/storefront/VehicleEnquiryForm";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import {
+  submitGeneralEnquiryAction,
   submitTestDriveBookingAction,
   submitVehicleOfferAction,
 } from "@/lib/crm/actions";
@@ -262,9 +262,9 @@ export function MakeOfferButton({
 }
 
 /**
- * 2-Tab VDP Conversion Panel:
- * 1. Send Online Enquiry
- * 2. Book Test Drive (Date + Time Slot -> CRM `test_drive_booked`)
+ * Unified VDP Conversion Form:
+ * Shared buyer contact fields at top -> [Enquire | Book Test Drive] toggle below mobile ->
+ * Enquiry message box OR Preferred Date & Time Slot (no extra notes box) -> single Turnstile + Submit.
  */
 export function VehicleActionTabs({
   dealershipId,
@@ -277,7 +277,7 @@ export function VehicleActionTabs({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState("");
+  const [message, setMessage] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
 
@@ -288,12 +288,62 @@ export function VehicleActionTabs({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const handleTestDriveSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setResult(null);
     setSubmitting(true);
 
     const hasValidDealership = Boolean(dealershipId && UUID_REGEX.test(dealershipId));
+
+    if (activeTab === "enquire") {
+      if (!hasValidDealership) {
+        setSubmitting(false);
+        setResult({
+          type: "ok",
+          text: `Thank you ${name}! Your enquiry for ${vehicleTitle} (#${stockNumber}) has been received.`,
+        });
+        setName("");
+        setEmail("");
+        setPhone("");
+        setMessage("");
+        return;
+      }
+
+      const res = await submitGeneralEnquiryAction({
+        dealershipId,
+        vehicleId: UUID_REGEX.test(vehicleId) ? vehicleId : undefined,
+        name,
+        email,
+        phone,
+        message:
+          message.trim() || `Enquiry for ${vehicleTitle} (Stock #${stockNumber})`,
+        honeypot,
+        turnstileToken,
+      });
+
+      setSubmitting(false);
+      if (!res.success) {
+        setResult({
+          type: "err",
+          text: res.error || "Unable to submit your enquiry. Please try again.",
+        });
+        return;
+      }
+
+      setResult({
+        type: "ok",
+        text:
+          res.message ||
+          "Thank you! Your enquiry has been received. Our team will contact you shortly.",
+      });
+      setName("");
+      setEmail("");
+      setPhone("");
+      setMessage("");
+      return;
+    }
+
+    // Book Test Drive submission
     if (!hasValidDealership) {
       setSubmitting(false);
       setResult({
@@ -313,7 +363,7 @@ export function VehicleActionTabs({
       name,
       email,
       phone,
-      notes,
+      notes: "",
       honeypot,
       turnstileToken,
     });
@@ -328,12 +378,64 @@ export function VehicleActionTabs({
       type: "ok",
       text: res.message || "Test drive booked! Our team will confirm your time shortly.",
     });
-    setNotes("");
+    setName("");
+    setEmail("");
+    setPhone("");
   };
 
   return (
-    <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
-      {/* 2-Way Tab Switcher */}
+    <form
+      onSubmit={handleSubmit}
+      className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3"
+    >
+      <h3 className="font-bold text-sm">
+        {activeTab === "enquire" ? "Send Online Enquiry" : "Book a Test Drive"}
+      </h3>
+
+      {result && (
+        <div
+          className={`p-3 rounded-xl text-xs flex items-start gap-2 border ${
+            result.type === "ok"
+              ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+              : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+          }`}
+        >
+          {result.type === "ok" ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          )}
+          <span>{result.text}</span>
+        </div>
+      )}
+
+      {/* Shared Buyer Details */}
+      <input
+        type="text"
+        placeholder="Your Full Name"
+        required
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+      />
+      <input
+        type="email"
+        placeholder="Email Address"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+      />
+      <input
+        type="tel"
+        placeholder="Australian Mobile Number"
+        required
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+      />
+
+      {/* 2-Way Toggle placed below Mobile Number */}
       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
         <button
           type="button"
@@ -368,135 +470,89 @@ export function VehicleActionTabs({
         </button>
       </div>
 
-      {/* Tab 1: General Enquiry */}
-      {activeTab === "enquire" && (
-        <div>
-          <h3 className="font-bold text-sm mb-3">Send Online Enquiry</h3>
-          <VehicleEnquiryForm
-            dealershipId={dealershipId}
-            vehicleId={vehicleId}
-            vehicleTitle={vehicleTitle}
-            stockNumber={stockNumber}
-          />
+      {/* Mode-Specific Fields */}
+      {activeTab === "enquire" ? (
+        <textarea
+          rows={3}
+          placeholder={`Hi, I'm interested in the ${vehicleTitle} (#${stockNumber}). Is it still available?`}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 resize-none"
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Preferred Date *
+            </label>
+            <input
+              type="date"
+              required
+              min={todayIso}
+              value={preferredDate}
+              onChange={(e) => setPreferredDate(e.target.value)}
+              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Time Slot *
+            </label>
+            <select
+              value={preferredTime}
+              onChange={(e) => setPreferredTime(e.target.value)}
+              className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            >
+              {TIME_SLOTS.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       )}
 
-      {/* Tab 2: Book Test Drive */}
-      {activeTab === "test_drive" && (
-        <form onSubmit={handleTestDriveSubmit} className="space-y-3">
-          <h3 className="font-bold text-sm">Book a Test Drive</h3>
+      {/* Honeypot hidden input */}
+      <input
+        type="text"
+        name="honeypot"
+        value={honeypot}
+        onChange={(e) => setHoneypot(e.target.value)}
+        className="hidden"
+        tabIndex={-1}
+        autoComplete="off"
+      />
 
-          {result && (
-            <div
-              className={`p-3 rounded-xl text-xs flex items-start gap-2 border ${
-                result.type === "ok"
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
-                  : "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
-              }`}
-            >
-              {result.type === "ok" ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              )}
-              <span>{result.text}</span>
-            </div>
-          )}
+      <TurnstileWidget
+        onToken={setTurnstileToken}
+        onExpire={() => setTurnstileToken("")}
+      />
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                Preferred Date *
-              </label>
-              <input
-                type="date"
-                required
-                min={todayIso}
-                value={preferredDate}
-                onChange={(e) => setPreferredDate(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                Time Slot *
-              </label>
-              <select
-                value={preferredTime}
-                onChange={(e) => setPreferredTime(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-              >
-                {TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+      <button
+        type="submit"
+        disabled={submitting}
+        className={`w-full disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2 ${
+          activeTab === "enquire"
+            ? "bg-blue-600 hover:bg-blue-700"
+            : "bg-indigo-600 hover:bg-indigo-700"
+        }`}
+      >
+        {submitting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>{activeTab === "enquire" ? "Sending..." : "Booking..."}</span>
+          </>
+        ) : (
+          <span>
+            {activeTab === "enquire" ? "Submit Enquiry" : "Confirm Test Drive Request"}
+          </span>
+        )}
+      </button>
 
-          <input
-            type="text"
-            placeholder="Your Full Name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-          />
-          <input
-            type="email"
-            placeholder="Email Address"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-          />
-          <input
-            type="tel"
-            placeholder="Australian Mobile Number"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-          />
-          <input
-            type="text"
-            placeholder="Any notes (e.g. bringing a trade-in)"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-          />
-          <input
-            type="text"
-            name="honeypot"
-            value={honeypot}
-            onChange={(e) => setHoneypot(e.target.value)}
-            className="hidden"
-            tabIndex={-1}
-            autoComplete="off"
-          />
-
-          <TurnstileWidget
-            onToken={setTurnstileToken}
-            onExpire={() => setTurnstileToken("")}
-          />
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Booking...</span>
-              </>
-            ) : (
-              <span>Confirm Test Drive Request</span>
-            )}
-          </button>
-        </form>
-      )}
-    </div>
+      <div className="text-[10px] text-slate-400 text-center">
+        Protected by Turnstile and Australian Privacy Principles.
+      </div>
+    </form>
   );
 }
