@@ -719,15 +719,17 @@ export function LeadDetailModal({
                         <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
                           {vehiclePassport.branchState} Notice
                         </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <h4 className="text-sm font-black text-slate-900 dark:text-slate-100 leading-tight">
+                          {vehiclePassport.title}
+                        </h4>
                         {vehiclePassport.condition && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
                             {vehiclePassport.condition}
                           </span>
                         )}
                       </div>
-                      <h4 className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1 leading-tight">
-                        {vehiclePassport.title}
-                      </h4>
                       <div className="text-[10.5px] text-slate-500 mt-0.5">
                         Stock #{vehiclePassport.stockNumber} • {formatKm(vehiclePassport.odometerKm)}
                       </div>
