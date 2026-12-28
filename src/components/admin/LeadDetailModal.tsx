@@ -27,7 +27,6 @@ import {
   ExternalLink,
   ShieldCheck,
   ShieldAlert,
-  FileText,
 } from "lucide-react";
 import { UnifiedLeadChatPanel } from "@/components/admin/UnifiedLeadChatPanel";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
@@ -857,19 +856,9 @@ export function LeadDetailModal({
                     </div>
                   )}
 
-                  {/* Quick Links to Open Passport or Full Listing */}
+                  {/* Quick Link to Full Vehicle Listing */}
                   {vehiclePassport.slug && (
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <a
-                        href={`/passport/${vehiclePassport.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold transition"
-                      >
-                        <FileText className="w-3 h-3 text-indigo-600" />
-                        <span>Open Passport</span>
-                        <ExternalLink className="w-2.5 h-2.5 opacity-70" />
-                      </a>
+                    <div className="flex items-center justify-end">
                       <a
                         href={`/vehicles/${vehiclePassport.slug}`}
                         target="_blank"
