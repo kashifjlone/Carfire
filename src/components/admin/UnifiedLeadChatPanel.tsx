@@ -16,6 +16,7 @@ import {
   Check,
   Inbox,
   RefreshCw,
+  MessagesSquare,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
@@ -43,6 +44,7 @@ import {
   logLeadCallOutcomeAction,
   logLeadWhatsAppMessageAction,
   sendLeadEmailReplyAction,
+  sendLeadLiveChatReplyAction,
   simulateInboundEmailReplyAction,
 } from "@/lib/crm/omnichannel-actions";
 
@@ -75,13 +77,20 @@ export function UnifiedLeadChatPanel({
   const phoneReady = hasLeadPhone(lead.phone);
   const emailReady = Boolean(lead.email && lead.email.includes("@"));
 
+  const hasWebChatActivity = useMemo(
+    () => activities.some((a) => a.details?.channel === "web_chat") || lead.source === "Live Chat",
+    [activities, lead.source]
+  );
+
   const resolveDefaultChannel = (preferred?: ComposerChannel): ComposerChannel => {
+    if (preferred === "web_chat") return "web_chat";
     if (preferred === "email" && emailReady) return "email";
     if (preferred === "whatsapp" && phoneReady) return "whatsapp";
     if (preferred === "sms" && phoneReady) return "sms";
+    if (hasWebChatActivity) return "web_chat";
     if (phoneReady) return "sms";
     if (emailReady) return "email";
-    return "sms";
+    return "web_chat";
   };
 
   const [composerChannel, setComposerChannel] = useState<ComposerChannel>(() =>
@@ -142,7 +151,8 @@ export function UnifiedLeadChatPanel({
     });
   }, [lead.id, lead.phone, lead.vehicleTitle]);
 
-  // Quietly poll for new inbound client emails / SMS replies every 12s while Chat tab is open
+  // Quietly poll for new inbound Live Chat / Email / SMS replies while Chat tab is open
+  // Uses faster 4s interval for active Live Chat threads, 12s for other channels
   useEffect(() => {
     if (!onActivitiesSynced) return;
     const syncLatest = async () => {
@@ -152,11 +162,12 @@ export function UnifiedLeadChatPanel({
         onActivitiesSynced(res.activities);
       }
     };
+    const intervalMs = composerChannel === "web_chat" || hasWebChatActivity ? 4_000 : 12_000;
     const timer = setInterval(() => {
       void syncLatest();
-    }, 12_000);
+    }, intervalMs);
     return () => clearInterval(timer);
-  }, [dealershipId, lead.id, onActivitiesSynced]);
+  }, [dealershipId, lead.id, onActivitiesSynced, composerChannel, hasWebChatActivity]);
 
   const handleManualRefresh = async () => {
     if (refreshing || !onActivitiesSynced) return;
@@ -175,7 +186,7 @@ export function UnifiedLeadChatPanel({
   );
 
   const channelCounts = useMemo(() => {
-    const counts = { all: timeline.length, sms: 0, whatsapp: 0, email: 0, call: 0 };
+    const counts = { all: timeline.length, web_chat: 0, sms: 0, whatsapp: 0, email: 0, call: 0 };
     for (const m of timeline) {
       counts[m.channel] += 1;
     }
@@ -200,6 +211,29 @@ export function UnifiedLeadChatPanel({
     e?.preventDefault();
     if (sending) return;
     setError(null);
+
+    if (composerChannel === "web_chat") {
+      if (!draft.trim()) return;
+      setSending(true);
+      const res = await sendLeadLiveChatReplyAction({
+        dealershipId,
+        leadId: lead.id,
+        body: draft.trim(),
+      });
+      setSending(false);
+
+      if (!res.success) {
+        setError(res.error || "Failed to send Live Chat reply.");
+        return;
+      }
+
+      if (res.activity) {
+        onActivityAdded(res.activity);
+      }
+      setDraft("");
+      showNotice("Live Chat reply delivered to buyer's browser.");
+      return;
+    }
 
     if (composerChannel === "sms") {
       if (!phoneReady) {
@@ -430,7 +464,18 @@ export function UnifiedLeadChatPanel({
     const isOutbound = msg.direction === "outbound";
 
     const channelBadge =
-      msg.channel === "whatsapp" ? (
+      msg.channel === "web_chat" ? (
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-cyan-100 dark:bg-cyan-950/70 text-cyan-800 dark:text-cyan-300"
+          }`}
+        >
+          <MessagesSquare className="w-2.5 h-2.5 shrink-0" />
+          <span>{isOutbound ? "Live Chat" : `Live Chat • ${msg.senderName || "Buyer"}`}</span>
+        </span>
+      ) : msg.channel === "whatsapp" ? (
         <span
           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
             isOutbound
@@ -467,6 +512,8 @@ export function UnifiedLeadChatPanel({
 
     const bubbleClass = !isOutbound
       ? "bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-2xl rounded-tl-xs"
+      : msg.channel === "web_chat"
+      ? "bg-gradient-to-br from-cyan-600 to-blue-600 text-white rounded-2xl rounded-tr-xs"
       : msg.channel === "whatsapp"
       ? "bg-gradient-to-br from-emerald-600 to-teal-600 text-white rounded-2xl rounded-tr-xs"
       : msg.channel === "email"
@@ -475,6 +522,8 @@ export function UnifiedLeadChatPanel({
 
     const metaTextClass = !isOutbound
       ? "text-slate-400"
+      : msg.channel === "web_chat"
+      ? "text-cyan-100/85"
       : msg.channel === "whatsapp"
       ? "text-emerald-100/85"
       : msg.channel === "email"
@@ -530,7 +579,8 @@ export function UnifiedLeadChatPanel({
   const canSendCurrent =
     !sending &&
     Boolean(draft.trim()) &&
-    ((composerChannel === "sms" && phoneReady && !smsOptedOut) ||
+    (composerChannel === "web_chat" ||
+      (composerChannel === "sms" && phoneReady && !smsOptedOut) ||
       (composerChannel === "whatsapp" && phoneReady) ||
       (composerChannel === "email" && emailReady && Boolean(emailSubject.trim())));
 
@@ -542,6 +592,7 @@ export function UnifiedLeadChatPanel({
           {(
             [
               { key: "all", label: "All", count: channelCounts.all },
+              { key: "web_chat", label: "Live Chat", count: channelCounts.web_chat },
               { key: "sms", label: "SMS", count: channelCounts.sms },
               { key: "whatsapp", label: "WhatsApp", count: channelCounts.whatsapp },
               { key: "email", label: "Email", count: channelCounts.email },
@@ -661,6 +712,18 @@ export function UnifiedLeadChatPanel({
           backgroundSize: "18px 18px",
         }}
       >
+        {/* Storefront Live Chat status pill */}
+        {composerChannel === "web_chat" && (
+          <div className="flex justify-center">
+            <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-cyan-50/95 dark:bg-slate-900 border border-cyan-200/80 dark:border-cyan-800/70 text-slate-700 dark:text-slate-200 text-[10px] inline-flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span>
+                Storefront Live Chat — replies appear in the buyer&apos;s website chat window in real time
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Two-Way Email Inbound Notice when Email mode is active */}
         {composerChannel === "email" && (
           <div className="flex justify-center">
@@ -747,8 +810,26 @@ export function UnifiedLeadChatPanel({
           <div
             role="radiogroup"
             aria-label="Reply channel"
-            className="inline-grid grid-cols-3 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
+            className="inline-grid grid-cols-4 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0"
           >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "web_chat"}
+              onClick={() => {
+                setComposerChannel("web_chat");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold transition ${
+                composerChannel === "web_chat"
+                  ? "bg-cyan-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <MessagesSquare className="w-3 h-3 shrink-0" />
+              <span>Live</span>
+            </button>
+
             <button
               type="button"
               role="radio"
@@ -857,7 +938,9 @@ export function UnifiedLeadChatPanel({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              composerChannel === "sms"
+              composerChannel === "web_chat"
+                ? `Reply to ${lead.name} in Storefront Live Chat... (Enter to send)`
+                : composerChannel === "sms"
                 ? smsOptedOut
                   ? "SMS disabled (buyer replied STOP)"
                   : phoneReady
@@ -878,21 +961,27 @@ export function UnifiedLeadChatPanel({
             type="submit"
             disabled={!canSendCurrent}
             title={
-              composerChannel === "whatsapp"
+              composerChannel === "web_chat"
+                ? "Send Live Chat Reply"
+                : composerChannel === "whatsapp"
                 ? "Log & Open WhatsApp"
                 : composerChannel === "email"
                 ? "Send Email"
                 : "Send SMS"
             }
             aria-label={
-              composerChannel === "whatsapp"
+              composerChannel === "web_chat"
+                ? "Send live chat reply"
+                : composerChannel === "whatsapp"
                 ? "Log and open WhatsApp"
                 : composerChannel === "email"
                 ? "Send email"
                 : "Send SMS"
             }
             className={`h-10 px-3 sm:px-3.5 rounded-2xl text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 ${
-              composerChannel === "whatsapp"
+              composerChannel === "web_chat"
+                ? "bg-gradient-to-br from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700"
+                : composerChannel === "whatsapp"
                 ? "bg-[#25D366] hover:bg-[#1ebe5d]"
                 : composerChannel === "email"
                 ? "bg-violet-600 hover:bg-violet-700"
@@ -911,7 +1000,11 @@ export function UnifiedLeadChatPanel({
               <>
                 <Send className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">
-                  {composerChannel === "email" ? "Email" : "SMS"}
+                  {composerChannel === "web_chat"
+                    ? "Send"
+                    : composerChannel === "email"
+                    ? "Email"
+                    : "SMS"}
                 </span>
               </>
             )}

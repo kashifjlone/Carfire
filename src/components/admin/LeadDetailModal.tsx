@@ -420,7 +420,16 @@ export function LeadDetailModal({
               <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => openChatWithChannel(phoneReady ? "sms" : "email")}
+                  onClick={() =>
+                    openChatWithChannel(
+                      lead.source === "Live Chat" ||
+                        activities.some((a) => a.details?.channel === "web_chat")
+                        ? "web_chat"
+                        : phoneReady
+                        ? "sms"
+                        : "email"
+                    )
+                  }
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition"
                 >
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -482,6 +491,25 @@ export function LeadDetailModal({
                               </div>
                             </div>
                           )}
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => openChatWithChannel("web_chat")}
+                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-cyan-50 dark:hover:bg-cyan-950/40 transition"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-cyan-600 text-white flex items-center justify-center shrink-0">
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-slate-100">
+                                Website Live Chat
+                              </div>
+                              <div className="text-[10.5px] text-slate-400">
+                                Reply directly to storefront chat
+                              </div>
+                            </div>
+                          </button>
 
                           <button
                             type="button"

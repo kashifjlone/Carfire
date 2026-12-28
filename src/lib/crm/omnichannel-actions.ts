@@ -38,6 +38,13 @@ const SimulateInboundEmailSchema = z.object({
   body: z.string().trim().min(1, "Reply body cannot be empty.").max(4000),
 });
 
+const SendLiveChatReplySchema = z.object({
+  dealershipId: z.string().min(1),
+  leadId: z.string().min(1),
+  body: z.string().trim().min(1, "Reply cannot be empty.").max(1500),
+  senderName: z.string().trim().max(100).optional(),
+});
+
 const LogWhatsAppSchema = z.object({
   dealershipId: z.string().min(1),
   leadId: z.string().min(1),
@@ -443,6 +450,97 @@ export async function simulateInboundEmailReplyAction(
       fromEmail: data.fromEmail.toLowerCase(),
       body: data.body,
       status: "received",
+      createdAt: persistedAt,
+      timestampLabel: formatChatTimestamp(persistedAt),
+    },
+    activity: {
+      id: persistedId,
+      activityType: "note",
+      details,
+      createdAt: persistedAt,
+    },
+  };
+}
+
+/**
+ * Server Action: Send a CRM staff reply directly to a buyer's Storefront Live Chat thread.
+ * Enforces RBAC (`owner | admin | manager | sales`) and multi-tenant `dealership_id` scoping.
+ */
+export async function sendLeadLiveChatReplyAction(
+  rawInput: unknown
+): Promise<OmnichannelActionResult> {
+  const parsed = SendLiveChatReplySchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Invalid live chat reply.",
+    };
+  }
+
+  const data = parsed.data;
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const senderName =
+    data.senderName?.trim() ||
+    rbac.context?.userName?.trim() ||
+    rbac.context?.dealershipName?.trim() ||
+    "Dealership Team";
+
+  const nowIso = new Date().toISOString();
+  const details: Record<string, unknown> = {
+    channel: "web_chat",
+    direction: "outbound",
+    senderName,
+    body: data.body,
+    note: `Live Chat reply (${senderName}): ${data.body}`,
+  };
+
+  let persistedId = `webchat-${Date.now()}`;
+  let persistedAt = nowIso;
+
+  if (UUID_REGEX.test(data.leadId) && process.env.NODE_ENV !== "test") {
+    const admin = createServiceRoleClient();
+    if (admin) {
+      const { data: inserted } = await admin
+        .from("lead_activities")
+        .insert({
+          dealership_id: data.dealershipId,
+          lead_id: data.leadId,
+          user_id:
+            rbac.context?.userId && UUID_REGEX.test(rbac.context.userId)
+              ? rbac.context.userId
+              : null,
+          activity_type: "note",
+          details,
+        })
+        .select("id, created_at")
+        .single();
+
+      if (inserted?.id) {
+        persistedId = String(inserted.id);
+        persistedAt = String(inserted.created_at || nowIso);
+      }
+
+      await admin
+        .from("leads")
+        .update({ updated_at: nowIso })
+        .eq("id", data.leadId)
+        .eq("dealership_id", data.dealershipId);
+    }
+  }
+
+  return {
+    success: true,
+    message: {
+      id: persistedId,
+      channel: "web_chat",
+      direction: "outbound",
+      senderName,
+      body: data.body,
+      status: "sent",
       createdAt: persistedAt,
       timestampLabel: formatChatTimestamp(persistedAt),
     },

@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Clock, Phone, ShieldCheck } from "lucide-react";
 import { PoweredByCarfire } from "@/components/marketing/PoweredByCarfire";
+import { StorefrontLiveChatWidget } from "@/components/storefront/StorefrontLiveChatWidget";
 
 interface StorefrontFooterProps {
   dealershipName: string;
@@ -80,6 +81,11 @@ export function StorefrontFooter({
           <PoweredByCarfire />
         </div>
       </div>
+
+      <StorefrontLiveChatWidget
+        dealershipName={dealershipName}
+        dealerPhone={phone}
+      />
     </footer>
   );
 }

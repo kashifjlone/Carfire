@@ -1,8 +1,8 @@
 import type { LeadActivityEntry } from "@/lib/crm/actions";
 import type { SmsMessage } from "@/lib/crm/sms";
 
-export type ChatChannel = "sms" | "whatsapp" | "email" | "call";
-export type ComposerChannel = "sms" | "whatsapp" | "email";
+export type ChatChannel = "web_chat" | "sms" | "whatsapp" | "email" | "call";
+export type ComposerChannel = "web_chat" | "sms" | "whatsapp" | "email";
 export type CallOutcome = "answered" | "no_answer" | "voicemail" | "callback_requested";
 
 export interface UnifiedChatMessage {
@@ -12,6 +12,7 @@ export interface UnifiedChatMessage {
   body: string;
   subject?: string;
   fromEmail?: string;
+  senderName?: string;
   outcome?: CallOutcome;
   status?: string;
   createdAt: string;
@@ -130,6 +131,27 @@ export function mapActivitiesToUnifiedTimeline(
   for (const act of activities) {
     const details = act.details || {};
     const channelHint = typeof details.channel === "string" ? details.channel : undefined;
+
+    if (channelHint === "web_chat") {
+      const body = String(details.body || "").trim();
+      if (!body) continue;
+      const direction = details.direction === "outbound" ? "outbound" : "inbound";
+      const senderName =
+        typeof details.senderName === "string" && details.senderName.trim()
+          ? details.senderName.trim()
+          : undefined;
+      items.push({
+        id: act.id,
+        channel: "web_chat",
+        direction,
+        senderName,
+        body,
+        status: direction === "inbound" ? "received" : "sent",
+        createdAt: act.createdAt,
+        timestampLabel: formatChatTimestamp(act.createdAt),
+      });
+      continue;
+    }
 
     if (channelHint === "sms") {
       const body = String(details.body || "").trim();

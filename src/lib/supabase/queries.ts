@@ -131,7 +131,11 @@ export async function fetchTenantLeads(
           : undefined;
 
       let derivedSource = "Website Enquiry";
-      if (/BUYER OFFER:/i.test(rawNote)) {
+      if (/^Live Chat from/i.test(rawNote)) {
+        derivedSource = "Live Chat";
+      } else if (/^Inbound email from/i.test(rawNote)) {
+        derivedSource = "Inbound Email";
+      } else if (/BUYER OFFER:/i.test(rawNote)) {
         derivedSource = "Online Offer";
       } else if (/Test Drive Requested/i.test(rawNote)) {
         derivedSource = "Test Drive Booking";

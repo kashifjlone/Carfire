@@ -11,6 +11,7 @@ import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { MakeOfferButton, VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
 import { VehicleEnquiryPopup } from "@/components/storefront/VehicleEnquiryPopup";
+import { StorefrontLiveChatWidget } from "@/components/storefront/StorefrontLiveChatWidget";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
 import { Shield, CheckCircle2, AlertCircle, Phone } from "lucide-react";
@@ -366,6 +367,14 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
         vehicleTitle={title}
         stockNumber={vehicle.stock_number}
         totalPriceCents={vehicle.price.total_drive_away_cents}
+      />
+
+      {/* Storefront Live Chat with Dealer (Vehicle-Context Aware) */}
+      <StorefrontLiveChatWidget
+        dealershipName={config.name}
+        dealerPhone={config.phone}
+        vehicleId={vehicle.id}
+        vehicleTitle={title}
       />
     </div>
   );

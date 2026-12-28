@@ -55,7 +55,7 @@ export function PwaRegistrar() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 print:hidden flex items-center gap-2 bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 text-xs font-semibold">
+    <div className="fixed bottom-4 left-16 z-40 print:hidden flex items-center gap-2 bg-slate-900 dark:bg-slate-800 text-white px-3.5 py-2.5 rounded-2xl shadow-xl border border-slate-700 text-xs font-semibold">
       <button
         type="button"
         onClick={handleInstall}
