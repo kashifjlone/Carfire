@@ -263,8 +263,8 @@ export function LeadDetailModal({
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
-              {/* Row 1: Name + Stage + Date (left) | Source Badge + Close (right) */}
-              <div className="flex items-start justify-between gap-2">
+              {/* Row 1: Name + Stage (left) | Source Badge + Close (right) */}
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <h3
                     id="lead-detail-title"
@@ -279,20 +279,6 @@ export function LeadDetailModal({
                       {activeStage.label}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-[10.5px] text-slate-400 font-medium whitespace-nowrap">
-                    <Calendar className="w-3 h-3 shrink-0" />
-                    <span>
-                      {Number.isNaN(new Date(lead.createdAt).getTime())
-                        ? lead.createdAt
-                        : new Date(lead.createdAt).toLocaleString("en-AU", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                    </span>
-                  </span>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -310,7 +296,7 @@ export function LeadDetailModal({
                 </div>
               </div>
 
-              {/* Row 2: Phone & Email (left) | Clickable Vehicle Hyperlink (right, below Source) */}
+              {/* Row 2: Phone, Email & Vehicle Link (left) | Date/Time (right, under Source) */}
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 min-w-0">
                   {lead.phone && (
@@ -325,29 +311,43 @@ export function LeadDetailModal({
                   {lead.email && (
                     <span className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400 min-w-0">
                       <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                      <span className="truncate max-w-[190px] sm:max-w-[230px]">
+                      <span className="truncate max-w-[180px] sm:max-w-[200px]">
                         {lead.email}
                       </span>
                     </span>
                   )}
+                  {lead.vehicleTitle && (
+                    <a
+                      href={vehicleHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Open ${lead.vehicleTitle} in new tab`}
+                      className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline min-w-0 transition"
+                    >
+                      <Car className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate max-w-[180px] sm:max-w-[210px]">
+                        {lead.vehicleTitle}
+                        {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
+                      </span>
+                      <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                    </a>
+                  )}
                 </div>
 
-                {lead.vehicleTitle && (
-                  <a
-                    href={vehicleHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={`Open ${lead.vehicleTitle} in new tab`}
-                    className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline min-w-0 transition ml-auto"
-                  >
-                    <Car className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate max-w-[210px] sm:max-w-[260px]">
-                      {lead.vehicleTitle}
-                      {lead.vehicleStockNumber ? ` (#${lead.vehicleStockNumber})` : ""}
-                    </span>
-                    <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
-                  </a>
-                )}
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-slate-400 font-medium whitespace-nowrap ml-auto">
+                  <Calendar className="w-3 h-3 shrink-0" />
+                  <span>
+                    {Number.isNaN(new Date(lead.createdAt).getTime())
+                      ? lead.createdAt
+                      : new Date(lead.createdAt).toLocaleString("en-AU", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                  </span>
+                </span>
               </div>
             </div>
           </div>
