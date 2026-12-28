@@ -253,7 +253,7 @@ export function AdminNotificationBell({ initialUnreadCount }: AdminNotificationB
                     {newLeads.slice(0, 5).map((lead) => (
                       <Link
                         key={lead.id}
-                        href="/admin/leads"
+                        href={`/admin/leads/${lead.id}`}
                         onClick={() => setIsOpen(false)}
                         className="block p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/70 transition border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
                       >
@@ -350,7 +350,7 @@ export function AdminNotificationBell({ initialUnreadCount }: AdminNotificationB
                   {toast.subtitle}
                 </p>
                 <Link
-                  href="/admin/leads"
+                  href={`/admin/leads/${toast.id}`}
                   onClick={() =>
                     setToasts((prev) => prev.filter((item) => item.id !== toast.id))
                   }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Phone,
   Mail,
@@ -30,7 +31,6 @@ import {
 import {
   assignLeadStaffAction,
   createManualLeadAction,
-  deleteLeadAction,
   updateLeadStageAction,
 } from "@/lib/crm/actions";
 import {
@@ -45,7 +45,6 @@ import {
   type RawCustomerRecord,
 } from "@/lib/crm/contacts";
 import { LeadSmsModal } from "@/components/admin/LeadSmsModal";
-import { LeadDetailModal } from "@/components/admin/LeadDetailModal";
 import { LeadAssignmentRulesModal } from "@/components/admin/LeadAssignmentRulesModal";
 import { InboundEmailSetupModal } from "@/components/admin/InboundEmailSetupModal";
 import { CreateDealModal } from "@/components/admin/CreateDealModal";
@@ -192,6 +191,7 @@ export function LeadsKanban({
     currentUserRole,
   });
 
+  const router = useRouter();
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
   const [assignmentRules, setAssignmentRules] =
     useState<LeadAssignmentRule[]>(initialAssignmentRules);
@@ -205,13 +205,11 @@ export function LeadsKanban({
   const [ownerFilter, setOwnerFilter] = useState<CrmOwnerFilter>(defaultOwnerFilter);
   const [claimingLeadId, setClaimingLeadId] = useState<string | null>(null);
   const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
-  const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
-  const [detailInitialTab, setDetailInitialTab] = useState<"overview" | "chat">("overview");
   const [dealLead, setDealLead] = useState<LeadItem | null>(null);
 
-  const openLeadDetail = (leadId: string, tab: "overview" | "chat" = "overview") => {
-    setDetailInitialTab(tab);
-    setDetailLeadId(leadId);
+  const openLeadPage = (leadId: string, tab: "overview" | "chat" = "overview") => {
+    const suffix = tab === "chat" ? "?tab=messages" : "";
+    router.push(`/admin/leads/${leadId}${suffix}`);
   };
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
   const [expandedStage, setExpandedStage] = useState<LeadItem["stage"] | null>(() => {
@@ -350,8 +348,6 @@ export function LeadsKanban({
     }
   };
 
-  const detailLead = detailLeadId ? leads.find((l) => l.id === detailLeadId) ?? null : null;
-
   const matchedDealVehicle = useMemo(() => {
     if (!dealLead?.vehicleId) return null;
     return vehicles.find((v) => v.id === dealLead.vehicleId) || null;
@@ -381,17 +377,6 @@ export function LeadsKanban({
         )
       );
     }
-  };
-
-  const handleDeleteLead = async (lead: LeadItem) => {
-    if (!confirm(`Delete lead for ${lead.name}? This cannot be undone.`)) return;
-    const res = await deleteLeadAction({ dealershipId, leadId: lead.id });
-    if (!res.success) {
-      alert(res.error || "Failed to delete lead.");
-      return;
-    }
-    setLeads((prev) => prev.filter((l) => l.id !== lead.id));
-    setDetailLeadId(null);
   };
 
   const handleCreateManualLead = async (e: React.FormEvent) => {
@@ -439,7 +424,7 @@ export function LeadsKanban({
         draggable={false}
         onClick={(e) => {
           e.stopPropagation();
-          openLeadDetail(lead.id, "chat");
+          openLeadPage(lead.id, "chat");
         }}
         title={`Open messages with ${lead.name}`}
         aria-label={`Messages with ${lead.name}`}
@@ -772,7 +757,7 @@ export function LeadsKanban({
           contacts={filteredContacts}
           dealershipName={dealershipName}
           leadsById={leadsById}
-          onOpenLead={(leadId) => setDetailLeadId(leadId)}
+          onOpenLead={(leadId) => openLeadPage(leadId, "overview")}
           onOpenSms={(lead) => setSmsLead(lead)}
         />
       ) : filteredLeads.length === 0 ? (
@@ -925,7 +910,7 @@ export function LeadsKanban({
                                 {renderQuickReplyButtons(lead)}
                                 <button
                                   type="button"
-                                  onClick={() => setDetailLeadId(lead.id)}
+                                  onClick={() => openLeadPage(lead.id, "overview")}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition"
                                 >
                                   <Eye className="w-3 h-3" />
@@ -972,7 +957,7 @@ export function LeadsKanban({
                                     <div>
                                       <button
                                         type="button"
-                                        onClick={() => setDetailLeadId(lead.id)}
+                                        onClick={() => openLeadPage(lead.id, "overview")}
                                         className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 text-left"
                                       >
                                         {lead.name}
@@ -1064,7 +1049,7 @@ export function LeadsKanban({
                                     {renderQuickReplyButtons(lead)}
                                     <button
                                       type="button"
-                                      onClick={() => setDetailLeadId(lead.id)}
+                                      onClick={() => openLeadPage(lead.id, "overview")}
                                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 dark:hover:bg-slate-800 text-[11px] font-semibold transition"
                                     >
                                       <Eye className="w-3 h-3 text-blue-500" />
@@ -1125,7 +1110,7 @@ export function LeadsKanban({
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={() => setDetailLeadId(lead.id)}
+                            onClick={() => openLeadPage(lead.id, "overview")}
                             className="font-bold text-xs text-slate-900 dark:text-slate-100 hover:text-blue-600 truncate block text-left"
                           >
                             {lead.name}
@@ -1161,7 +1146,7 @@ export function LeadsKanban({
                         <div className="flex items-center justify-between gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setDetailLeadId(lead.id)}
+                            onClick={() => openLeadPage(lead.id, "overview")}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 text-[11px] font-semibold transition"
                           >
                             <Eye className="w-3 h-3 text-blue-500" />
@@ -1191,29 +1176,6 @@ export function LeadsKanban({
           })}
         </div>
       )}
-
-      {/* Clean 4-Tab Lead Detail Modal */}
-      <LeadDetailModal
-        lead={detailLead}
-        initialTab={detailInitialTab}
-        dealershipId={dealershipId}
-        dealershipName={dealershipName}
-        staffMembers={staffMembers}
-        stages={STAGES}
-        onClose={() => {
-          setDetailLeadId(null);
-          setDetailInitialTab("overview");
-        }}
-        onStageChange={(id, stage) => void handleStageChange(id, stage)}
-        onAssigneeChange={(id, userId) =>
-          setLeads((prev) =>
-            prev.map((l) => (l.id === id ? { ...l, assignedUserId: userId } : l))
-          )
-        }
-        onDeleteLead={(lead) => void handleDeleteLead(lead)}
-        onOpenSms={(lead) => setSmsLead(lead)}
-        onCreateDeal={(lead) => setDealLead(lead)}
-      />
 
       {/* Quote / Deposit / Tax Invoice Modal */}
       <CreateDealModal
