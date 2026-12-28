@@ -260,7 +260,7 @@ export function LeadDetailModal({
     >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-2.5 sm:space-y-3 shrink-0">
+        <div className="px-3.5 sm:px-5 pt-3 sm:pt-3.5 pb-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2 shrink-0">
           <div className="flex items-start gap-2.5 sm:gap-3">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center shrink-0 shadow-sm mt-0.5">
               {getInitials(lead.name)}
@@ -404,7 +404,7 @@ export function LeadDetailModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-3.5 sm:p-5 overflow-y-auto space-y-3.5 sm:space-y-4 text-xs flex-1 min-h-0">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 overflow-y-auto space-y-2.5 text-xs flex-1 min-h-0">
           {activeTab === "overview" && (
             <>
               {/* Assigned Salesperson Row (Multi-Staff only) */}
@@ -483,7 +483,7 @@ export function LeadDetailModal({
                     role="tab"
                     aria-selected={overviewSubTab === "tasks"}
                     onClick={() => setOverviewSubTab("tasks")}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
                       overviewSubTab === "tasks"
                         ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900"
                         : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -507,7 +507,7 @@ export function LeadDetailModal({
                     role="tab"
                     aria-selected={overviewSubTab === "notes"}
                     onClick={() => setOverviewSubTab("notes")}
-                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
                       overviewSubTab === "notes"
                         ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900"
                         : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -522,9 +522,9 @@ export function LeadDetailModal({
                 </div>
 
                 {overviewSubTab === "tasks" && (
-                  <div className="p-3 sm:p-4 space-y-3">
-                    <form onSubmit={handleAddTask} className="space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <div className="p-2.5 sm:p-3 space-y-2">
+                    <form onSubmit={handleAddTask}>
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
                         <input
                           type="text"
                           required
@@ -555,22 +555,22 @@ export function LeadDetailModal({
                     </form>
 
                     {loadingExtras ? (
-                      <div className="text-slate-400 flex items-center gap-2 py-3 justify-center">
+                      <div className="text-slate-400 flex items-center gap-2 py-2 justify-center">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         <span>Loading tasks...</span>
                       </div>
                     ) : tasks.length === 0 ? (
-                      <div className="text-center py-4 text-[11px] text-slate-400">
+                      <div className="text-center py-2.5 text-[11px] text-slate-400">
                         No follow-up reminders yet. Schedule one above so this buyer is never forgotten.
                       </div>
                     ) : (
-                      <div className="space-y-1.5">
+                      <div className="space-y-1">
                         {tasks.map((task) => (
                           <button
                             key={task.id}
                             type="button"
                             onClick={() => void handleToggleTask(task)}
-                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-left transition"
+                            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-left transition"
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               {task.isCompleted ? (
@@ -603,8 +603,8 @@ export function LeadDetailModal({
                 )}
 
                 {overviewSubTab === "notes" && (
-                  <div className="p-3 sm:p-4 space-y-3">
-                    <div className="space-y-2">
+                  <div className="p-2.5 sm:p-3 space-y-2">
+                    <div className="space-y-1.5">
                       <textarea
                         rows={2}
                         placeholder="Write an internal sales note or summary of your call..."
@@ -931,7 +931,7 @@ export function LeadDetailModal({
         )}
 
         {/* Responsive Footer (2-Row Mobile Grid / Single Row Desktop) */}
-        <div className="px-3.5 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 sm:px-5 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {/* Sleek Change Stage Dropdown Button (before Create Quote / Invoice) */}
             <div className="relative" ref={stageMenuRef}>
