@@ -301,7 +301,7 @@ export function LeadWorkspaceClient({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="-m-3 md:-m-5 space-y-2">
       {/* Top Bar: Back Link + Quick Pipeline Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
@@ -425,7 +425,7 @@ export function LeadWorkspaceClient({
       )}
 
       {/* Sleek Buyer Header Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-sm">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm mt-0.5">
             {getInitials(lead.name)}
@@ -532,10 +532,10 @@ export function LeadWorkspaceClient({
       </div>
 
       {/* Pro 2-Column Workspace Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* LEFT COLUMN (lg:col-span-5): Salesperson + Follow-Up / Notes / Vehicle Passport */}
         <div
-          className={`lg:col-span-5 space-y-3 text-xs ${
+          className={`lg:col-span-5 space-y-2.5 text-xs ${
             mobileSection === "messages" ? "hidden lg:block" : "block"
           }`}
         >
@@ -904,13 +904,22 @@ export function LeadWorkspaceClient({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 text-[10.5px]">
-                      <div className="col-span-2">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 text-[10.5px]">
+                      <div>
                         <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                           VIN
                         </div>
                         <div className="font-mono font-bold text-slate-800 dark:text-slate-100 break-all">
                           {vehiclePassport.vin || "—"}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
+                          Availability
+                        </div>
+                        <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
+                          {vehiclePassport.availability.replace(/_/g, " ")} •{" "}
+                          {vehiclePassport.publicationStatus}
                         </div>
                       </div>
                       <div>
@@ -943,15 +952,6 @@ export function LeadWorkspaceClient({
                         </div>
                         <div className="font-semibold text-slate-800 dark:text-slate-100">
                           {vehiclePassport.branchName} ({vehiclePassport.branchState})
-                        </div>
-                      </div>
-                      <div className="col-span-2">
-                        <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
-                          Availability
-                        </div>
-                        <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
-                          {vehiclePassport.availability.replace(/_/g, " ")} •{" "}
-                          {vehiclePassport.publicationStatus}
                         </div>
                       </div>
                     </div>
@@ -1008,7 +1008,7 @@ export function LeadWorkspaceClient({
               setActivities((prev) => [newActivity, ...prev])
             }
             onActivitiesSynced={(fresh) => setActivities(fresh)}
-            className="h-[68dvh] lg:h-[calc(100vh-230px)] lg:min-h-[500px] lg:max-h-[700px] shadow-sm"
+            className="h-[68dvh] lg:h-[calc(100vh-190px)] lg:min-h-[500px] lg:max-h-[760px] shadow-sm"
           />
         </div>
       </div>
