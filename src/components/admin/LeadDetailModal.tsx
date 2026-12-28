@@ -104,9 +104,8 @@ export function LeadDetailModal({
   onCreateDeal,
 }: LeadDetailModalProps) {
   const [activeTab, setActiveTab] = useState<"overview" | "chat" | "vehicle">("overview");
+  const [overviewSubTab, setOverviewSubTab] = useState<"tasks" | "notes">("tasks");
   const [chatChannel, setChatChannel] = useState<ComposerChannel>("sms");
-  const [tasksOpen, setTasksOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
   const [activities, setActivities] = useState<LeadActivityEntry[]>([]);
   const [tasks, setTasks] = useState<LeadTaskEntry[]>([]);
   const [vehiclePassport, setVehiclePassport] = useState<LeadVehiclePassportSummary | null>(null);
@@ -152,8 +151,7 @@ export function LeadDetailModal({
     setPendingStage(null);
     setNoteText("");
     setTaskTitle("");
-    setTasksOpen(false);
-    setNotesOpen(false);
+    setOverviewSubTab("tasks");
     setVehiclePassport(null);
     setLoadingExtras(true);
 
@@ -169,9 +167,6 @@ export function LeadDetailModal({
         if (actRes.success) setActivities(actRes.activities);
         if (taskRes.success) {
           setTasks(taskRes.tasks);
-          if (taskRes.tasks.some((t) => !t.isCompleted)) {
-            setTasksOpen(true);
-          }
         }
         if (passportRes.success) {
           setVehiclePassport(passportRes.passport ?? null);
@@ -472,36 +467,58 @@ export function LeadDetailModal({
                 </div>
               )}
 
-              {/* Inline Follow-Up Tasks Section (inside Overview) */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
-                <button
-                  type="button"
-                  onClick={() => setTasksOpen((prev) => !prev)}
-                  aria-expanded={tasksOpen}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition text-left"
+              {/* Inner 2-Tab Card inside Overview: Follow-Up Tasks & Notes */}
+              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+                <div
+                  role="tablist"
+                  aria-label="Overview sections"
+                  className="grid grid-cols-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40"
                 >
-                  <span className="inline-flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-                    <ListTodo className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Follow-Up Tasks</span>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={overviewSubTab === "tasks"}
+                    onClick={() => setOverviewSubTab("tasks")}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
+                      overviewSubTab === "tasks"
+                        ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <ListTodo className="w-3.5 h-3.5 shrink-0" />
+                    <span>Follow-Up</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
                         openTasksCount > 0
                           ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
                           : "bg-slate-200/70 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
                       }`}
                     >
-                      {openTasksCount > 0 ? `${openTasksCount} open` : tasks.length}
+                      {openTasksCount > 0 ? openTasksCount : tasks.length}
                     </span>
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
-                      tasksOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+                  </button>
 
-                {tasksOpen && (
-                  <div className="p-3 sm:p-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={overviewSubTab === "notes"}
+                    onClick={() => setOverviewSubTab("notes")}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 px-3 text-[11px] sm:text-xs font-bold border-b-2 transition whitespace-nowrap ${
+                      overviewSubTab === "notes"
+                        ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <History className="w-3.5 h-3.5 shrink-0" />
+                    <span>Notes</span>
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                      {activities.length}
+                    </span>
+                  </button>
+                </div>
+
+                {overviewSubTab === "tasks" && (
+                  <div className="p-3 sm:p-4 space-y-3">
                     <form onSubmit={handleAddTask} className="space-y-2">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                         <input
@@ -534,13 +551,13 @@ export function LeadDetailModal({
                     </form>
 
                     {loadingExtras ? (
-                      <div className="text-slate-400 flex items-center gap-2 py-2 justify-center">
+                      <div className="text-slate-400 flex items-center gap-2 py-3 justify-center">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         <span>Loading tasks...</span>
                       </div>
                     ) : tasks.length === 0 ? (
-                      <div className="text-center py-2 text-[11px] text-slate-400">
-                        No follow-up reminders yet.
+                      <div className="text-center py-4 text-[11px] text-slate-400">
+                        No follow-up reminders yet. Schedule one above so this buyer is never forgotten.
                       </div>
                     ) : (
                       <div className="space-y-1.5">
@@ -580,32 +597,9 @@ export function LeadDetailModal({
                     )}
                   </div>
                 )}
-              </div>
 
-              {/* Inline Notes & Activity History Section (inside Overview) */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
-                <button
-                  type="button"
-                  onClick={() => setNotesOpen((prev) => !prev)}
-                  aria-expanded={notesOpen}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 transition text-left"
-                >
-                  <span className="inline-flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-                    <History className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span>Notes &amp; Activity</span>
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                      {activities.length}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${
-                      notesOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {notesOpen && (
-                  <div className="p-3 sm:p-3.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                {overviewSubTab === "notes" && (
+                  <div className="p-3 sm:p-4 space-y-3">
                     <div className="space-y-2">
                       <textarea
                         rows={2}
@@ -641,16 +635,16 @@ export function LeadDetailModal({
                     </div>
 
                     {loadingExtras ? (
-                      <div className="text-slate-400 flex items-center gap-2 py-2 justify-center">
+                      <div className="text-slate-400 flex items-center gap-2 py-3 justify-center">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         <span>Loading activity log...</span>
                       </div>
                     ) : activities.length === 0 ? (
-                      <div className="text-center py-2 text-[11px] text-slate-400">
+                      <div className="text-center py-4 text-[11px] text-slate-400">
                         No activity logged yet.
                       </div>
                     ) : (
-                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+                      <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                         {activities.map((act) => {
                           const summary =
                             typeof act.details.note === "string"
