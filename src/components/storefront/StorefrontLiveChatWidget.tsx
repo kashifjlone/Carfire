@@ -74,18 +74,23 @@ export function StorefrontLiveChatWidget({
         "Do you accept trade-ins?",
       ];
 
-  // Restore saved chat session from localStorage on mount
+  // Restore saved chat session from localStorage on mount & listen for external open triggers
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(getStorageKey());
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as StoredLiveChatSession;
-      if (parsed?.token && parsed?.leadId) {
-        setSession(parsed);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredLiveChatSession;
+        if (parsed?.token && parsed?.leadId) {
+          setSession(parsed);
+        }
       }
     } catch {
       // Ignore storage errors
     }
+
+    const handleExternalOpen = () => setIsOpen(true);
+    window.addEventListener("carfire:open-live-chat", handleExternalOpen);
+    return () => window.removeEventListener("carfire:open-live-chat", handleExternalOpen);
   }, []);
 
   const fetchMessages = useCallback(
@@ -555,5 +560,28 @@ export function StorefrontLiveChatWidget({
         )}
       </button>
     </div>
+  );
+}
+
+/**
+ * Inline CTA button (for Vehicle Detail Page sidebar) that opens the Storefront Live Chat drawer.
+ */
+export function OpenLiveChatButton({ className = "" }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("carfire:open-live-chat"));
+        }
+      }}
+      className={`inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-semibold py-3 px-3 rounded-xl transition shadow-sm text-sm whitespace-nowrap ${className}`}
+    >
+      <span className="relative flex items-center justify-center shrink-0">
+        <MessagesSquare className="w-4 h-4" />
+        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-300 ring-1 ring-blue-600" />
+      </span>
+      <span>Live Chat</span>
+    </button>
   );
 }

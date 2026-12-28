@@ -11,6 +11,7 @@ interface WhatsAppButtonProps {
   vehicleTitle: string;
   stockNumber: string;
   totalPriceCents: number;
+  label?: string;
   className?: string;
 }
 
@@ -19,6 +20,7 @@ export function WhatsAppButton({
   vehicleTitle,
   stockNumber,
   totalPriceCents,
+  label = "Chat on WhatsApp",
   className = "",
 }: WhatsAppButtonProps) {
   if (!whatsappNumber) return null;
@@ -38,10 +40,10 @@ export function WhatsAppButton({
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => trackWhatsAppClick(`vdp_${stockNumber}`)}
-      className={`inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-6 rounded-xl transition shadow-sm ${className}`}
+      className={`inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl transition shadow-sm whitespace-nowrap ${className}`}
     >
-      <WhatsAppIcon className="w-5 h-5" />
-      <span>Chat on WhatsApp</span>
+      <WhatsAppIcon className="w-4 h-4 shrink-0" />
+      <span>{label}</span>
     </a>
   );
 }

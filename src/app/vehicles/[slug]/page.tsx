@@ -10,7 +10,10 @@ import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { VehicleGallery } from "@/components/storefront/VehicleGallery";
 import { WhatsAppButton } from "@/components/storefront/WhatsAppButton";
 import { MakeOfferButton, VehicleActionTabs } from "@/components/storefront/VehicleActionTabs";
-import { StorefrontLiveChatWidget } from "@/components/storefront/StorefrontLiveChatWidget";
+import {
+  OpenLiveChatButton,
+  StorefrontLiveChatWidget,
+} from "@/components/storefront/StorefrontLiveChatWidget";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { PublicVehicleDetail } from "@/lib/types/inventory";
 import { Shield, CheckCircle2, AlertCircle, Phone } from "lucide-react";
@@ -320,7 +323,7 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
               </div>
 
               {/* Conversion Buttons */}
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <MakeOfferButton
                   dealershipId={dealershipId}
                   vehicleId={vehicle.id}
@@ -329,21 +332,30 @@ export default async function VehicleDetailPage({ params }: VdpPageProps) {
                   totalPriceCents={vehicle.price.total_drive_away_cents}
                 />
 
-                <WhatsAppButton
-                  whatsappNumber={config.whatsapp_number}
-                  vehicleTitle={title}
-                  stockNumber={vehicle.stock_number}
-                  totalPriceCents={vehicle.price.total_drive_away_cents}
-                  className="w-full"
-                />
-
                 <a
                   href={`tel:${config.phone}`}
-                  className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-semibold py-3 px-6 rounded-xl transition"
+                  className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white font-semibold py-3 px-6 rounded-xl transition shadow-sm"
                 >
                   <Phone className="w-4 h-4" />
                   <span>Call {config.phone}</span>
                 </a>
+
+                <div
+                  className={`grid ${
+                    config.whatsapp_number ? "grid-cols-2" : "grid-cols-1"
+                  } gap-2.5`}
+                >
+                  <OpenLiveChatButton className="w-full" />
+
+                  <WhatsAppButton
+                    whatsappNumber={config.whatsapp_number}
+                    vehicleTitle={title}
+                    stockNumber={vehicle.stock_number}
+                    totalPriceCents={vehicle.price.total_drive_away_cents}
+                    label="WhatsApp"
+                    className="w-full text-sm px-3"
+                  />
+                </div>
               </div>
 
               {/* Tabbed Conversion Form: Enquire | Book Test Drive | Make Offer */}
