@@ -3,8 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
-  Phone,
-  Mail,
   MessageSquare,
   Car,
   Calendar,
@@ -23,10 +21,8 @@ import {
   UserCheck,
   ListTodo,
   User,
-  Reply,
   ChevronDown,
 } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { UnifiedLeadChatPanel } from "@/components/admin/UnifiedLeadChatPanel";
 import type { LeadItem, StaffOption } from "@/components/admin/LeadsKanban";
 import { hasLeadPhone } from "@/lib/crm/workflow";
@@ -115,25 +111,20 @@ export function LeadDetailModal({
   );
   const [savingTask, setSavingTask] = useState(false);
   const [assigning, setAssigning] = useState(false);
-  const [replyMenuOpen, setReplyMenuOpen] = useState(false);
   const [stageMenuOpen, setStageMenuOpen] = useState(false);
   const [pendingStage, setPendingStage] = useState<LeadItem["stage"] | null>(null);
-  const replyMenuRef = useRef<HTMLDivElement | null>(null);
   const stageMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!replyMenuOpen && !stageMenuOpen) return;
+    if (!stageMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (replyMenuRef.current && !replyMenuRef.current.contains(e.target as Node)) {
-        setReplyMenuOpen(false);
-      }
       if (stageMenuRef.current && !stageMenuRef.current.contains(e.target as Node)) {
         setStageMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
-  }, [replyMenuOpen, stageMenuOpen]);
+  }, [stageMenuOpen]);
 
   useEffect(() => {
     if (!lead) return;
@@ -147,7 +138,6 @@ export function LeadDetailModal({
         ? "email"
         : "web_chat"
     );
-    setReplyMenuOpen(false);
     setStageMenuOpen(false);
     setPendingStage(null);
     setNoteText("");
@@ -176,16 +166,8 @@ export function LeadDetailModal({
   if (!lead) return null;
 
   const activeStage = stages.find((s) => s.key === lead.stage);
-  const phoneReady = hasLeadPhone(lead.phone);
-  const emailReady = Boolean(lead.email && lead.email.includes("@"));
   const openTasksCount = tasks.filter((t) => !t.isCompleted).length;
   const chatCount = mapActivitiesToUnifiedTimeline(activities).length;
-
-  const openChatWithChannel = (channel: ComposerChannel) => {
-    setReplyMenuOpen(false);
-    setChatChannel(channel);
-    setActiveTab("chat");
-  };
 
   const handleSaveNote = async (activityType: "note" | "call_logged") => {
     if (!noteText.trim()) return;
@@ -396,177 +378,6 @@ export function LeadDetailModal({
                     </select>
                   </div>
                 )}
-              </div>
-
-              {/* Enquiry Message */}
-              {lead.message && (
-                <div className="p-3 sm:p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
-                  <div className="text-[10px] text-blue-700 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">
-                    Enquiry / Offer Details
-                  </div>
-                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line break-words">
-                    {lead.message}
-                  </p>
-                </div>
-              )}
-
-              {/* Quick Actions: Open Unified Chat & Reply Channel Shortcuts */}
-              <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    openChatWithChannel(
-                      lead.source === "Live Chat" ||
-                        activities.some((a) => a.details?.channel === "web_chat")
-                        ? "web_chat"
-                        : phoneReady
-                        ? "sms"
-                        : "email"
-                    )
-                  }
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-bold transition"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                  <span>View Chat{chatCount > 0 ? ` (${chatCount})` : ""}</span>
-                </button>
-
-                <div className="relative" ref={replyMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReplyMenuOpen((prev) => !prev);
-                      setStageMenuOpen(false);
-                    }}
-                    aria-expanded={replyMenuOpen}
-                    aria-haspopup="menu"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold shadow-sm transition"
-                  >
-                    <Reply className="w-3.5 h-3.5 shrink-0" />
-                    <span>Reply</span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform shrink-0 ${
-                        replyMenuOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  {replyMenuOpen && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 bottom-full mb-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs"
-                    >
-                          {phoneReady ? (
-                            <a
-                              href={`tel:${lead.phone}`}
-                              role="menuitem"
-                              onClick={() => setReplyMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                            >
-                              <span className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center shrink-0">
-                                <Phone className="w-3.5 h-3.5" />
-                              </span>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-900 dark:text-slate-100">
-                                  Call Buyer
-                                </div>
-                                <div className="text-[10.5px] text-slate-400 font-mono truncate">
-                                  {lead.phone}
-                                </div>
-                              </div>
-                            </a>
-                          ) : (
-                            <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl opacity-45 cursor-not-allowed">
-                              <span className="w-7 h-7 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0">
-                                <Phone className="w-3.5 h-3.5" />
-                              </span>
-                              <div>
-                                <div className="font-bold text-slate-500">Call Buyer</div>
-                                <div className="text-[10px] text-slate-400">No phone number</div>
-                              </div>
-                            </div>
-                          )}
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => openChatWithChannel("web_chat")}
-                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-cyan-50 dark:hover:bg-cyan-950/40 transition"
-                          >
-                            <span className="w-7 h-7 rounded-lg bg-cyan-600 text-white flex items-center justify-center shrink-0">
-                              <MessageSquare className="w-3.5 h-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-slate-100">
-                                Website Live Chat
-                              </div>
-                              <div className="text-[10.5px] text-slate-400">
-                                Reply directly to storefront chat
-                              </div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            disabled={!phoneReady}
-                            onClick={() => openChatWithChannel("whatsapp")}
-                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <span className="w-7 h-7 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
-                              <WhatsAppIcon className="w-4 h-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-slate-100">
-                                WhatsApp
-                              </div>
-                              <div className="text-[10.5px] text-slate-400">
-                                {phoneReady ? "Compose, log & open WhatsApp" : "No phone number"}
-                              </div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            disabled={!phoneReady}
-                            onClick={() => openChatWithChannel("sms")}
-                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
-                              <MessageSquare className="w-3.5 h-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-slate-100">
-                                Two-Way SMS
-                              </div>
-                              <div className="text-[10.5px] text-slate-400">
-                                {phoneReady ? "Send in-app SMS reply" : "No phone number"}
-                              </div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            disabled={!emailReady}
-                            onClick={() => openChatWithChannel("email")}
-                            className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-violet-50 dark:hover:bg-violet-950/40 transition disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
-                              <Mail className="w-3.5 h-3.5" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-slate-100">
-                                Send Email
-                              </div>
-                              <div className="text-[10.5px] text-slate-400 truncate">
-                                {emailReady ? lead.email : "No email address"}
-                              </div>
-                            </div>
-                          </button>
-                        </div>
-                      )}
-                    </div>
               </div>
 
               {/* Trade-In Photos (if present) */}
@@ -879,10 +690,7 @@ export function LeadDetailModal({
             <div className="relative" ref={stageMenuRef}>
               <button
                 type="button"
-                onClick={() => {
-                  setStageMenuOpen((prev) => !prev);
-                  setReplyMenuOpen(false);
-                }}
+                onClick={() => setStageMenuOpen((prev) => !prev)}
                 aria-expanded={stageMenuOpen}
                 aria-haspopup="menu"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400 dark:hover:border-blue-500 text-slate-800 dark:text-slate-100 text-[11.5px] sm:text-xs font-bold shadow-xs transition whitespace-nowrap"
