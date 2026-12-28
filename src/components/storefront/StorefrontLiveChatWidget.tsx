@@ -285,7 +285,7 @@ export function StorefrontLiveChatWidget({
         <div
           role="dialog"
           aria-label={`Live Chat with ${dealershipName}`}
-          className="mb-3 w-[calc(100vw-2rem)] sm:w-[375px] max-h-[80dvh] flex flex-col rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900"
+          className="w-[calc(100vw-2rem)] sm:w-[375px] max-h-[82dvh] flex flex-col rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900"
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -541,24 +541,26 @@ export function StorefrontLiveChatWidget({
         </div>
       )}
 
-      {/* Floating Launcher Pill */}
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={isOpen ? "Close live chat" : `Chat live with ${dealershipName}`}
-        className="relative inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-xl hover:shadow-2xl transition active:scale-95"
-      >
-        <span className="relative flex items-center justify-center">
-          <MessagesSquare className="w-4 h-4 sm:w-5 sm:h-5" />
-          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-blue-600" />
-        </span>
-        <span>{isOpen ? "Close Chat" : "Live Chat"}</span>
-        {!isOpen && unreadCount > 0 && (
-          <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none shadow-xs">
-            {unreadCount}
+      {/* Floating Launcher Pill (only shown when chat window is minimized) */}
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label={`Chat live with ${dealershipName}`}
+          className="relative inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-xl hover:shadow-2xl transition active:scale-95"
+        >
+          <span className="relative flex items-center justify-center">
+            <MessagesSquare className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-blue-600" />
           </span>
-        )}
-      </button>
+          <span>Live Chat</span>
+          {unreadCount > 0 && (
+            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none shadow-xs">
+              {unreadCount}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 }
