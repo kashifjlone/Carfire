@@ -701,142 +701,142 @@ export function LeadDetailModal({
           )}
 
           {activeTab === "vehicle" && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {loadingExtras && !vehiclePassport ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-slate-400">
+                <div className="py-8 flex items-center justify-center gap-2 text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Loading vehicle passport details...</span>
                 </div>
               ) : vehiclePassport ? (
                 <>
-                  {/* Passport Top Banner (Text-Only, No Photos) */}
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {/* Compact Passport Top Banner (Text-Only, No Photos) */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
-                          Verified Vehicle Passport
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                          Verified Passport
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                          {vehiclePassport.branchState} Statutory Notice
+                        <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                          {vehiclePassport.branchState} Notice
                         </span>
                         {vehiclePassport.condition && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
                             {vehiclePassport.condition}
                           </span>
                         )}
                       </div>
-                      <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 mt-1.5">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1 leading-tight">
                         {vehiclePassport.title}
                       </h4>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="text-[10.5px] text-slate-500 mt-0.5">
                         Stock #{vehiclePassport.stockNumber} • {formatKm(vehiclePassport.odometerKm)}
                       </div>
                     </div>
 
                     {/* ACL s 48 Primary Drive-Away Price */}
-                    <div className="sm:text-right shrink-0 p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                      <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                        Total Drive-Away (ACL s 48)
+                    <div className="sm:text-right shrink-0 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                      <div className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400">
+                        Drive-Away (ACL s 48)
                       </div>
-                      <div className="text-xl sm:text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums leading-tight mt-0.5">
+                      <div className="text-lg font-black text-blue-600 dark:text-blue-400 tabular-nums leading-tight">
                         {formatAud(vehiclePassport.totalDriveAwayCents)}
                       </div>
                       {vehiclePassport.egcCents != null && vehiclePassport.egcCents > 0 && (
-                        <div className="text-[10.5px] text-slate-400 mt-0.5 tabular-nums">
-                          Excl. Govt Charges: {formatAud(vehiclePassport.egcCents)}
+                        <div className="text-[9.5px] text-slate-400 tabular-nums">
+                          Excl. Govt: {formatAud(vehiclePassport.egcCents)}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* PPSR Title Status & Statutory Warranty */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* Compact PPSR Title Status & Statutory Warranty */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div
-                      className={`p-3 rounded-xl border flex items-start gap-2.5 ${
+                      className={`px-2.5 py-2 rounded-xl border flex items-start gap-2 ${
                         vehiclePassport.ppsrStatus === "clear"
                           ? "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
                           : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900"
                       }`}
                     >
                       {vehiclePassport.ppsrStatus === "clear" ? (
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                       ) : (
-                        <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                       )}
-                      <div className="text-[11px] space-y-0.5">
+                      <div className="text-[10px] space-y-0.5 leading-snug">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
                           {vehiclePassport.ppsrStatus === "clear"
-                            ? "PPSR Title Check: Clear Title Recorded"
+                            ? "PPSR: Clear Title Recorded"
                             : "PPSR Check Pending"}
                         </div>
-                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="text-slate-600 dark:text-slate-300">
                           {vehiclePassport.ppsrStatus === "clear"
-                            ? "PPSR search completed prior to sale listing. Full AFSA PPSR & NEVDIS certificate available."
+                            ? "PPSR search completed prior to listing. AFSA PPSR & NEVDIS certificate available."
                             : "Confirm latest AFSA PPSR & NEVDIS certificate prior to contract."}
                         </p>
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                      <div className="text-[11px] space-y-0.5">
+                    <div className="px-2.5 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                      <div className="text-[10px] space-y-0.5 leading-snug">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
                           {vehiclePassport.warrantyClass}
                         </div>
-                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="text-slate-600 dark:text-slate-300">
                           {vehiclePassport.warrantySummary}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Vehicle Particulars Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-[11px]">
+                  {/* Compact Vehicle Particulars Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-[10.5px]">
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         VIN
                       </div>
-                      <div className="font-mono font-bold text-slate-800 dark:text-slate-100 break-all mt-0.5">
+                      <div className="font-mono font-bold text-slate-800 dark:text-slate-100 break-all">
                         {vehiclePassport.vin || "—"}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         Transmission
                       </div>
-                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100 mt-0.5">
+                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
                         {vehiclePassport.transmission || "—"}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         Fuel Type
                       </div>
-                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100 mt-0.5">
+                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
                         {vehiclePassport.fuelType || "—"}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         Body Type
                       </div>
-                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100 mt-0.5">
+                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
                         {vehiclePassport.bodyType || "—"}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         Branch / Yard
                       </div>
-                      <div className="font-semibold text-slate-800 dark:text-slate-100 mt-0.5">
+                      <div className="font-semibold text-slate-800 dark:text-slate-100">
                         {vehiclePassport.branchName} ({vehiclePassport.branchState})
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <div className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">
                         Availability
                       </div>
-                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100 mt-0.5">
+                      <div className="font-semibold capitalize text-slate-800 dark:text-slate-100">
                         {vehiclePassport.availability.replace(/_/g, " ")} •{" "}
                         {vehiclePassport.publicationStatus}
                       </div>
@@ -845,11 +845,11 @@ export function LeadDetailModal({
 
                   {/* Optional Dealer Comments */}
                   {vehiclePassport.description && (
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-[11px]">
-                      <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-1">
+                    <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-[10.5px]">
+                      <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400 mb-0.5">
                         Dealer Comments
                       </div>
-                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                      <p className="text-slate-700 dark:text-slate-200 leading-snug whitespace-pre-line">
                         {vehiclePassport.description}
                       </p>
                     </div>
@@ -857,26 +857,26 @@ export function LeadDetailModal({
 
                   {/* Quick Links to Open Passport or Full Listing */}
                   {vehiclePassport.slug && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <a
                         href={`/passport/${vehiclePassport.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-[10.5px] font-bold transition"
                       >
-                        <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                        <FileText className="w-3 h-3 text-indigo-600" />
                         <span>Open Passport</span>
-                        <ExternalLink className="w-3 h-3 opacity-70" />
+                        <ExternalLink className="w-2.5 h-2.5 opacity-70" />
                       </a>
                       <a
                         href={`/vehicles/${vehiclePassport.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold transition"
                       >
-                        <Car className="w-3.5 h-3.5" />
+                        <Car className="w-3 h-3" />
                         <span>Open Vehicle Page</span>
-                        <ExternalLink className="w-3 h-3 opacity-85" />
+                        <ExternalLink className="w-2.5 h-2.5 opacity-85" />
                       </a>
                     </div>
                   )}
