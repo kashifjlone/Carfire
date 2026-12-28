@@ -625,29 +625,29 @@ export function UnifiedLeadChatPanel({
           <button
             type="button"
             role="radio"
-            aria-checked={composerChannel === "sms"}
-            disabled={!phoneReady}
+            aria-checked={composerChannel === "email"}
+            disabled={!emailReady}
             onClick={() => {
-              setComposerChannel("sms");
+              setComposerChannel("email");
               setError(null);
             }}
             className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap disabled:opacity-40 ${
-              composerChannel === "sms"
-                ? "bg-blue-600 text-white shadow-xs"
+              composerChannel === "email"
+                ? "bg-violet-600 text-white shadow-xs"
                 : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
             }`}
           >
-            <MessageSquare className="w-3 h-3 shrink-0" />
-            <span>SMS</span>
-            {channelCounts.sms > 0 && (
+            <Mail className="w-3 h-3 shrink-0" />
+            <span>Email</span>
+            {channelCounts.email > 0 && (
               <span
                 className={`px-1 rounded text-[9.5px] leading-4 ${
-                  composerChannel === "sms"
+                  composerChannel === "email"
                     ? "bg-white/20 text-white"
                     : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 }`}
               >
-                {channelCounts.sms}
+                {channelCounts.email}
               </span>
             )}
           </button>
@@ -686,29 +686,29 @@ export function UnifiedLeadChatPanel({
           <button
             type="button"
             role="radio"
-            aria-checked={composerChannel === "email"}
-            disabled={!emailReady}
+            aria-checked={composerChannel === "sms"}
+            disabled={!phoneReady}
             onClick={() => {
-              setComposerChannel("email");
+              setComposerChannel("sms");
               setError(null);
             }}
             className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap disabled:opacity-40 ${
-              composerChannel === "email"
-                ? "bg-violet-600 text-white shadow-xs"
+              composerChannel === "sms"
+                ? "bg-blue-600 text-white shadow-xs"
                 : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
             }`}
           >
-            <Mail className="w-3 h-3 shrink-0" />
-            <span>Email</span>
-            {channelCounts.email > 0 && (
+            <MessageSquare className="w-3 h-3 shrink-0" />
+            <span>SMS</span>
+            {channelCounts.sms > 0 && (
               <span
                 className={`px-1 rounded text-[9.5px] leading-4 ${
-                  composerChannel === "email"
+                  composerChannel === "sms"
                     ? "bg-white/20 text-white"
                     : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                 }`}
               >
-                {channelCounts.email}
+                {channelCounts.sms}
               </span>
             )}
           </button>
