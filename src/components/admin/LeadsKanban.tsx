@@ -27,7 +27,6 @@ import {
   Inbox,
   BookUser,
 } from "lucide-react";
-import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
   assignLeadStaffAction,
   createManualLeadAction,
@@ -35,11 +34,8 @@ import {
   updateLeadStageAction,
 } from "@/lib/crm/actions";
 import {
-  buildLeadEmailReplyHref,
-  buildLeadWhatsAppReplyUrl,
   getCrmTeamMode,
   getLeadSlaBadge,
-  hasLeadPhone,
   matchesOwnerFilter,
   type CrmOwnerFilter,
 } from "@/lib/crm/workflow";
@@ -209,7 +205,13 @@ export function LeadsKanban({
   const [claimingLeadId, setClaimingLeadId] = useState<string | null>(null);
   const [smsLead, setSmsLead] = useState<LeadItem | null>(null);
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
+  const [detailInitialTab, setDetailInitialTab] = useState<"overview" | "chat">("overview");
   const [dealLead, setDealLead] = useState<LeadItem | null>(null);
+
+  const openLeadDetail = (leadId: string, tab: "overview" | "chat" = "overview") => {
+    setDetailInitialTab(tab);
+    setDetailLeadId(leadId);
+  };
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
   const [expandedStage, setExpandedStage] = useState<LeadItem["stage"] | null>(() => {
     const firstNonEmpty = STAGES.find((s) =>
@@ -430,84 +432,23 @@ export function LeadsKanban({
   };
 
   const renderQuickReplyButtons = (lead: LeadItem, compact = false) => {
-    const phoneReady = hasLeadPhone(lead.phone);
-    const whatsAppHref = buildLeadWhatsAppReplyUrl({
-      name: lead.name,
-      phone: lead.phone,
-      vehicleTitle: lead.vehicleTitle,
-      dealershipName,
-    });
-    const emailHref = buildLeadEmailReplyHref({
-      name: lead.name,
-      email: lead.email,
-      vehicleTitle: lead.vehicleTitle,
-      dealershipName,
-    });
-
-    const sizeClass = compact ? "w-7 h-7" : "w-7 h-7";
-    const iconClass = "w-3.5 h-3.5 shrink-0";
-
     return (
-      <>
-        <button
-          type="button"
-          draggable={false}
-          disabled={!phoneReady}
-          onClick={(e) => {
-            e.stopPropagation();
-            setSmsLead(lead);
-          }}
-          title={phoneReady ? `SMS ${lead.name}` : "No phone number"}
-          aria-label={`SMS ${lead.name}`}
-          className={`inline-flex items-center justify-center rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/80 dark:bg-sky-950/40 text-sky-600 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition disabled:opacity-35 disabled:cursor-not-allowed ${sizeClass}`}
-        >
-          <MessageSquare className={iconClass} />
-        </button>
-
-        {whatsAppHref ? (
-          <a
-            href={whatsAppHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-            title={`WhatsApp ${lead.name}`}
-            aria-label={`WhatsApp ${lead.name}`}
-            className={`inline-flex items-center justify-center rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/80 dark:bg-emerald-950/40 text-[#25D366] dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition ${sizeClass}`}
-          >
-            <WhatsAppIcon className="w-4 h-4 shrink-0" />
-          </a>
-        ) : (
-          <span
-            aria-disabled="true"
-            title="No phone number"
-            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 opacity-35 cursor-not-allowed ${sizeClass}`}
-          >
-            <WhatsAppIcon className="w-4 h-4 shrink-0" />
-          </span>
-        )}
-
-        {emailHref ? (
-          <a
-            href={emailHref}
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-            title={`Email ${lead.name}`}
-            aria-label={`Email ${lead.name}`}
-            className={`inline-flex items-center justify-center rounded-lg border border-violet-200 dark:border-violet-800/80 bg-violet-50/80 dark:bg-violet-950/40 text-violet-600 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 transition ${sizeClass}`}
-          >
-            <Mail className={iconClass} />
-          </a>
-        ) : (
-          <span
-            aria-disabled="true"
-            title="No email address"
-            className={`inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-400 opacity-35 cursor-not-allowed ${sizeClass}`}
-          >
-            <Mail className={iconClass} />
-          </span>
-        )}
-      </>
+      <button
+        type="button"
+        draggable={false}
+        onClick={(e) => {
+          e.stopPropagation();
+          openLeadDetail(lead.id, "chat");
+        }}
+        title={`Open messages with ${lead.name}`}
+        aria-label={`Messages with ${lead.name}`}
+        className={`inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-800/80 bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-semibold transition whitespace-nowrap ${
+          compact ? "px-2 py-1 text-[11px]" : "px-2.5 py-1 text-[11px]"
+        }`}
+      >
+        <MessageSquare className="w-3 h-3 shrink-0" />
+        <span>Messages</span>
+      </button>
     );
   };
 
@@ -1250,14 +1191,18 @@ export function LeadsKanban({
         </div>
       )}
 
-      {/* Clean 3-Tab Lead Detail Modal */}
+      {/* Clean 4-Tab Lead Detail Modal */}
       <LeadDetailModal
         lead={detailLead}
+        initialTab={detailInitialTab}
         dealershipId={dealershipId}
         dealershipName={dealershipName}
         staffMembers={staffMembers}
         stages={STAGES}
-        onClose={() => setDetailLeadId(null)}
+        onClose={() => {
+          setDetailLeadId(null);
+          setDetailInitialTab("overview");
+        }}
         onStageChange={(id, stage) => void handleStageChange(id, stage)}
         onAssigneeChange={(id, userId) =>
           setLeads((prev) =>

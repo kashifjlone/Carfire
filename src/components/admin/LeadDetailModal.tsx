@@ -56,6 +56,7 @@ const STAGE_DOT_COLOR: Record<LeadItem["stage"], string> = {
 
 interface LeadDetailModalProps {
   lead: LeadItem | null;
+  initialTab?: "overview" | "chat" | "tasks" | "notes";
   dealershipId: string;
   dealershipName?: string;
   staffMembers?: StaffOption[];
@@ -88,6 +89,7 @@ function getInitials(name: string): string {
  */
 export function LeadDetailModal({
   lead,
+  initialTab = "overview",
   dealershipId,
   dealershipName,
   staffMembers = [],
@@ -135,7 +137,16 @@ export function LeadDetailModal({
 
   useEffect(() => {
     if (!lead) return;
-    setActiveTab("overview");
+    setActiveTab(initialTab);
+    setChatChannel(
+      lead.source === "Live Chat"
+        ? "web_chat"
+        : hasLeadPhone(lead.phone)
+        ? "sms"
+        : lead.email && lead.email.includes("@")
+        ? "email"
+        : "web_chat"
+    );
     setReplyMenuOpen(false);
     setStageMenuOpen(false);
     setPendingStage(null);
@@ -153,7 +164,7 @@ export function LeadDetailModal({
         if (taskRes.success) setTasks(taskRes.tasks);
       })
       .catch(() => setLoadingExtras(false));
-  }, [lead, dealershipId]);
+  }, [lead, dealershipId, initialTab]);
 
   if (!lead) return null;
 
