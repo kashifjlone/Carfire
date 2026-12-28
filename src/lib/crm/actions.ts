@@ -16,6 +16,8 @@ import { addGlobalLead, removeGlobalLead, updateGlobalLeadStage } from "@/lib/cr
 import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
 import { notifyOnManualLeadAssignment, notifyOnNewLead } from "@/lib/crm/notifications";
 import { upsertTenantCustomerContact } from "@/lib/crm/contact-upsert";
+import { calculateStatutoryWarranty } from "@/lib/compliance/warranty-calculator";
+import type { AustralianState } from "@/lib/types/compliance";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1050,4 +1052,109 @@ export async function toggleLeadTaskAction(params: {
   }
 
   return { success: true };
+}
+
+export interface LeadVehiclePassportSummary {
+  id: string;
+  slug: string;
+  title: string;
+  stockNumber: string;
+  vin: string;
+  year: number;
+  make: string;
+  model: string;
+  variant?: string;
+  condition?: string;
+  bodyType: string;
+  transmission: string;
+  fuelType: string;
+  odometerKm: number;
+  totalDriveAwayCents: number;
+  egcCents?: number | null;
+  availability: string;
+  publicationStatus: string;
+  ppsrStatus: string;
+  branchName: string;
+  branchState: AustralianState;
+  warrantyClass: string;
+  warrantySummary: string;
+  description?: string | null;
+}
+
+/**
+ * Server Action: Fetch text-only Digital Vehicle Passport details for a lead's interested vehicle.
+ * Strictly tenant-scoped and excludes `vehicle_private` cost/margin columns (AGENTS.md Rule 2).
+ */
+export async function getLeadVehiclePassportAction(params: {
+  dealershipId: string;
+  vehicleId: string;
+}): Promise<{ success: boolean; passport?: LeadVehiclePassportSummary | null; error?: string }> {
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], params.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  if (!UUID_REGEX.test(params.vehicleId)) {
+    return { success: true, passport: null };
+  }
+
+  const supabase = createServiceRoleClient();
+  if (!supabase) return { success: true, passport: null };
+
+  const { data: v, error } = await supabase
+    .from("vehicles")
+    .select(
+      "id, slug, stock_number, vin, year, make, model, variant, condition, body_type, transmission, fuel_type, odometer_km, total_price_cents, egc_price_cents, availability, publication_status, ppsr_status, description, branch:branches(name, state)"
+    )
+    .eq("id", params.vehicleId)
+    .eq("dealership_id", params.dealershipId)
+    .maybeSingle();
+
+  if (error || !v) {
+    return { success: true, passport: null };
+  }
+
+  const branchObj = (
+    Array.isArray(v.branch) ? v.branch[0] : v.branch
+  ) as { name?: string; state?: string } | null | undefined;
+  const branchState = (branchObj?.state as AustralianState) || "NSW";
+
+  const warranty = calculateStatutoryWarranty({
+    state: branchState,
+    year: Number(v.year),
+    odometerKm: Number(v.odometer_km || 0),
+    bodyType: String(v.body_type || "sedan"),
+  });
+
+  const title = `${v.year} ${v.make} ${v.model}${v.variant ? ` ${v.variant}` : ""}`.trim();
+
+  return {
+    success: true,
+    passport: {
+      id: String(v.id),
+      slug: String(v.slug || ""),
+      title,
+      stockNumber: String(v.stock_number || ""),
+      vin: String(v.vin || ""),
+      year: Number(v.year),
+      make: String(v.make || ""),
+      model: String(v.model || ""),
+      variant: v.variant ? String(v.variant) : undefined,
+      condition: v.condition ? String(v.condition) : undefined,
+      bodyType: String(v.body_type || ""),
+      transmission: String(v.transmission || ""),
+      fuelType: String(v.fuel_type || ""),
+      odometerKm: Number(v.odometer_km || 0),
+      totalDriveAwayCents: Number(v.total_price_cents || 0),
+      egcCents: v.egc_price_cents != null ? Number(v.egc_price_cents) : null,
+      availability: String(v.availability || "available"),
+      publicationStatus: String(v.publication_status || "draft"),
+      ppsrStatus: String(v.ppsr_status || "unchecked"),
+      branchName: branchObj?.name ? String(branchObj.name) : "Main Yard",
+      branchState,
+      warrantyClass: warranty.warrantyClass,
+      warrantySummary: warranty.summaryText,
+      description: v.description ? String(v.description) : null,
+    },
+  };
 }
