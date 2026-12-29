@@ -10,6 +10,13 @@ import {
   VoiceSignalRequestSchema,
 } from "@/lib/crm/live-voice";
 
+import {
+  classifyMicrophoneError,
+  detectMobilePlatform,
+  isInAppBrowser,
+} from "@/lib/crm/webrtc-client";
+import nextConfig from "../../../next.config";
+
 describe("CRM In-App Live Voice Call Helpers (WebRTC)", () => {
   it("formats call durations into MM:SS cleanly", () => {
     expect(formatVoiceDuration(0)).toBe("00:00");
@@ -154,5 +161,51 @@ describe("CRM In-App Live Voice Call Helpers (WebRTC)", () => {
     expect(snap?.callId).toBe("row-2");
     expect(snap?.voiceState).toBe("ringing");
     expect(snap?.callerCandidates).toHaveLength(1);
+  });
+
+  it("classifies mobile microphone permission failures with actionable Android/iOS guidance", () => {
+    expect(detectMobilePlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)")).toBe("android");
+    expect(detectMobilePlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)")).toBe("ios");
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14; wv) Instagram")).toBe(true);
+    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) Chrome/124.0.0.0 Mobile Safari/537.36")).toBe(false);
+
+    const androidOsBlocked = classifyMicrophoneError({
+      errorName: "NotAllowedError",
+      platform: "android",
+      inAppBrowser: false,
+      permissionState: "prompt",
+      isSecureContext: true,
+    });
+    expect(androidOsBlocked.code).toBe("os_permission_blocked");
+    expect(androidOsBlocked.hint).toContain("Apps → Chrome → Permissions → Microphone");
+    expect(androidOsBlocked.canRetryPrompt).toBe(true);
+
+    const iosDenied = classifyMicrophoneError({
+      errorName: "NotAllowedError",
+      platform: "ios",
+      inAppBrowser: false,
+      permissionState: "denied",
+      isSecureContext: true,
+    });
+    expect(iosDenied.code).toBe("permission_denied");
+    expect(iosDenied.hint).toContain("Settings → Safari → Microphone");
+
+    const webViewBlocked = classifyMicrophoneError({
+      errorName: "NotAllowedError",
+      platform: "android",
+      inAppBrowser: true,
+      permissionState: "prompt",
+      isSecureContext: true,
+    });
+    expect(webViewBlocked.code).toBe("in_app_browser");
+    expect(webViewBlocked.canRetryPrompt).toBe(false);
+  });
+
+  it("explicitly allows self-origin microphone via Permissions-Policy in next.config.ts", async () => {
+    const headerRules = (await nextConfig.headers?.()) || [];
+    const policyHeader = headerRules
+      .flatMap((rule) => rule.headers)
+      .find((h) => h.key.toLowerCase() === "permissions-policy");
+    expect(policyHeader?.value).toContain("microphone=(self)");
   });
 });

@@ -2,6 +2,45 @@
 
 import type { SerializedIceCandidate } from "@/lib/crm/live-voice";
 
+export type MobilePlatform = "android" | "ios" | "desktop";
+
+export type MicrophonePermissionState =
+  | "granted"
+  | "prompt"
+  | "denied"
+  | "unsupported";
+
+export type MicrophoneErrorCode =
+  | "insecure_context"
+  | "in_app_browser"
+  | "permission_denied"
+  | "os_permission_blocked"
+  | "not_found"
+  | "device_busy"
+  | "unsupported"
+  | "unknown";
+
+export interface ClassifiedMicrophoneError {
+  code: MicrophoneErrorCode;
+  message: string;
+  hint: string;
+  canRetryPrompt: boolean;
+}
+
+export class MicrophoneAccessError extends Error {
+  code: MicrophoneErrorCode;
+  hint: string;
+  canRetryPrompt: boolean;
+
+  constructor(info: ClassifiedMicrophoneError) {
+    super(info.message);
+    this.name = "MicrophoneAccessError";
+    this.code = info.code;
+    this.hint = info.hint;
+    this.canRetryPrompt = info.canRetryPrompt;
+  }
+}
+
 /**
  * Returns WebRTC ICE server configuration using free public STUN servers,
  * plus optional TURN relay credentials when configured in env vars.
@@ -29,6 +68,22 @@ export function buildRtcConfiguration(): RTCConfiguration {
   };
 }
 
+export function detectMobilePlatform(userAgent?: string): MobilePlatform {
+  const ua =
+    userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent || "" : "");
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  return "desktop";
+}
+
+export function isInAppBrowser(userAgent?: string): boolean {
+  const ua =
+    userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent || "" : "");
+  return /FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|TikTok|BytedanceWebview|wv\)/i.test(
+    ua
+  );
+}
+
 export function isWebRtcAudioSupported(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -37,14 +92,173 @@ export function isWebRtcAudioSupported(): boolean {
   );
 }
 
+export async function queryMicrophonePermissionState(): Promise<MicrophonePermissionState> {
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) {
+    return "unsupported";
+  }
+  try {
+    const status = await navigator.permissions.query({
+      name: "microphone" as PermissionName,
+    });
+    if (
+      status.state === "granted" ||
+      status.state === "prompt" ||
+      status.state === "denied"
+    ) {
+      return status.state;
+    }
+    return "unsupported";
+  } catch {
+    return "unsupported";
+  }
+}
+
 /**
- * Acquires clean voice-optimized microphone audio.
+ * Pure helper that maps raw browser getUserMedia failures into accurate,
+ * mobile-aware recovery instructions (distinguishing silent OS blocks,
+ * previously denied Chrome/Safari site permissions, and in-app WebViews).
+ */
+export function classifyMicrophoneError(params: {
+  errorName: string;
+  errorMessage?: string;
+  platform: MobilePlatform;
+  inAppBrowser: boolean;
+  permissionState: MicrophonePermissionState;
+  isSecureContext: boolean;
+}): ClassifiedMicrophoneError {
+  const { errorName, platform, inAppBrowser, permissionState, isSecureContext } = params;
+
+  if (!isSecureContext) {
+    return {
+      code: "insecure_context",
+      message: "Live voice calls require a secure HTTPS connection.",
+      hint: "Open the site via https:// to enable microphone access.",
+      canRetryPrompt: false,
+    };
+  }
+
+  if (inAppBrowser && (errorName === "NotAllowedError" || errorName === "PermissionDeniedError" || errorName === "SecurityError")) {
+    return {
+      code: "in_app_browser",
+      message: "In-app browsers block microphone popups.",
+      hint:
+        platform === "ios"
+          ? "Tap the Safari / Compass icon to open this page in Safari, then tap Call."
+          : "Tap the menu (⋮) and choose 'Open in Chrome', then tap Call.",
+      canRetryPrompt: false,
+    };
+  }
+
+  if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
+    if (permissionState === "denied") {
+      return {
+        code: "permission_denied",
+        message: "Microphone is blocked for this site.",
+        hint:
+          platform === "android"
+            ? "Android: Open Chrome → ⋮ → Settings → Site settings → Microphone → Allow this site (and Phone Settings → Apps → Chrome → Permissions → Microphone → Allow)."
+            : platform === "ios"
+            ? "iPhone: Open iPhone Settings → Safari → Microphone → Allow, then reopen the app."
+            : "Click the lock/tune icon next to the address bar → Microphone → Allow, then reload.",
+        canRetryPrompt: true,
+      };
+    }
+
+    // Browser did NOT show a prompt even though site permission wasn't explicitly denied
+    // (common on Android when Chrome's own OS-level Microphone permission is off, or user dismissed it).
+    return {
+      code: "os_permission_blocked",
+      message: "Browser could not open the microphone prompt.",
+      hint:
+        platform === "android"
+          ? "Web apps share Chrome's permission: open Phone Settings → Apps → Chrome → Permissions → Microphone → Allow, then tap 'Allow Microphone' below."
+          : platform === "ios"
+          ? "Web apps share Safari's permission: open iPhone Settings → Safari → Microphone → Allow, then tap 'Allow Microphone' below."
+          : "Check your browser or OS privacy settings to allow microphone access, then tap 'Allow Microphone' below.",
+      canRetryPrompt: true,
+    };
+  }
+
+  if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
+    return {
+      code: "not_found",
+      message: "No microphone was detected on this device.",
+      hint: "Check that a microphone or headset is connected and try again.",
+      canRetryPrompt: true,
+    };
+  }
+
+  if (errorName === "NotReadableError" || errorName === "TrackStartError") {
+    return {
+      code: "device_busy",
+      message: "Microphone is busy in another app.",
+      hint: "Close any other call or voice recorder app and tap Retry.",
+      canRetryPrompt: true,
+    };
+  }
+
+  return {
+    code: "unknown",
+    message: "Could not access microphone for live voice call.",
+    hint:
+      platform === "android"
+        ? "Check Phone Settings → Apps → Chrome → Permissions → Microphone → Allow."
+        : platform === "ios"
+        ? "Check iPhone Settings → Safari → Microphone → Allow."
+        : "Allow microphone access in your browser settings and try again.",
+    canRetryPrompt: true,
+  };
+}
+
+/**
+ * Unlocks/primes the hidden remote `<audio>` element synchronously inside a user
+ * tap so mobile Safari & Chrome do not block incoming WebRTC voice playback later.
+ */
+export function primeRemoteAudioElement(el: HTMLAudioElement | null): void {
+  if (!el) return;
+  try {
+    el.muted = false;
+    el.volume = 1;
+    // Calling load() inside a user gesture marks the element as user-activated on iOS/Android
+    if (!el.srcObject) {
+      el.load();
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
+ * Acquires clean voice-optimized microphone audio directly inside the active user
+ * gesture (never awaiting permissions.query beforehand, which can expire iOS Safari activation).
  */
 export async function requestMicrophoneStream(): Promise<MediaStream> {
-  if (!isWebRtcAudioSupported()) {
-    throw new Error(
-      "Your browser does not support live voice calling (HTTPS + microphone required)."
+  const platform = detectMobilePlatform();
+  const inApp = isInAppBrowser();
+  const secure = typeof window !== "undefined" ? Boolean(window.isSecureContext) : true;
+
+  if (!secure) {
+    throw new MicrophoneAccessError(
+      classifyMicrophoneError({
+        errorName: "SecurityError",
+        platform,
+        inAppBrowser: inApp,
+        permissionState: "unsupported",
+        isSecureContext: false,
+      })
     );
+  }
+
+  if (!isWebRtcAudioSupported()) {
+    throw new MicrophoneAccessError({
+      code: "unsupported",
+      message: "This browser does not support in-app live voice calls.",
+      hint:
+        platform === "ios"
+          ? "Open this site in Safari (iOS 14.3+) to place live voice calls."
+          : "Open this site in Google Chrome or Edge to place live voice calls.",
+      canRetryPrompt: false,
+    });
   }
 
   try {
@@ -56,18 +270,62 @@ export async function requestMicrophoneStream(): Promise<MediaStream> {
       },
       video: false,
     });
-  } catch (err) {
-    const name = err instanceof Error ? err.name : "";
-    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-      throw new Error(
-        "Microphone permission was denied. Please allow mic access in your browser and try again."
-      );
+  } catch (primaryErr) {
+    const primaryName = primaryErr instanceof Error ? primaryErr.name : "";
+
+    // Some Android/iOS WebViews reject audio constraint objects; retry with plain { audio: true }
+    if (
+      primaryName === "OverconstrainedError" ||
+      primaryName === "ConstraintNotSatisfiedError" ||
+      primaryName === "TypeError"
+    ) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: false,
+        });
+      } catch (fallbackErr) {
+        const permState = await queryMicrophonePermissionState();
+        throw new MicrophoneAccessError(
+          classifyMicrophoneError({
+            errorName: fallbackErr instanceof Error ? fallbackErr.name : "UnknownError",
+            errorMessage: fallbackErr instanceof Error ? fallbackErr.message : undefined,
+            platform,
+            inAppBrowser: inApp,
+            permissionState: permState,
+            isSecureContext: secure,
+          })
+        );
+      }
     }
-    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-      throw new Error("No microphone was detected on this device.");
-    }
-    throw new Error("Could not access microphone for live voice call.");
+
+    const permState = await queryMicrophonePermissionState();
+    throw new MicrophoneAccessError(
+      classifyMicrophoneError({
+        errorName: primaryName || "UnknownError",
+        errorMessage: primaryErr instanceof Error ? primaryErr.message : undefined,
+        platform,
+        inAppBrowser: inApp,
+        permissionState: permState,
+        isSecureContext: secure,
+      })
+    );
   }
+}
+
+/**
+ * Directly requests microphone permission on a user button tap and immediately
+ * stops the test tracks once granted, allowing users to unlock mic access cleanly.
+ */
+export async function testAndRequestMicrophonePermission(): Promise<void> {
+  const stream = await requestMicrophoneStream();
+  stream.getTracks().forEach((track) => {
+    try {
+      track.stop();
+    } catch {
+      // Ignore cleanup errors
+    }
+  });
 }
 
 /**

@@ -554,21 +554,49 @@ export function StorefrontLiveChatWidget({
           {/* Transient Voice Status or Mic Error */}
           {(voice.voiceError || voice.statusMessage) && (
             <div
-              className={`px-3.5 py-1.5 text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0 border-b ${
+              className={`px-3.5 py-2 text-[11px] shrink-0 border-b space-y-1.5 ${
                 voice.voiceError
-                  ? "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300"
+                  ? "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200"
                   : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300"
               }`}
             >
-              <span className="truncate">{voice.voiceError || voice.statusMessage}</span>
-              {voice.voiceError && (
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-0.5 min-w-0 leading-snug">
+                  <div className="font-bold">
+                    {voice.voiceError || voice.statusMessage}
+                  </div>
+                  {voice.voiceError && voice.voiceErrorHint && (
+                    <div className="text-[10.5px] font-medium text-rose-700/90 dark:text-rose-300/90 leading-relaxed">
+                      {voice.voiceErrorHint}
+                    </div>
+                  )}
+                </div>
+                {voice.voiceError && (
+                  <button
+                    type="button"
+                    onClick={voice.clearVoiceError}
+                    className="text-rose-500 hover:text-rose-700 shrink-0 p-0.5"
+                    aria-label="Dismiss voice error"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {voice.voiceError && voice.canRetryMicPrompt && (
                 <button
                   type="button"
-                  onClick={voice.clearVoiceError}
-                  className="text-rose-500 hover:text-rose-700 shrink-0"
-                  aria-label="Dismiss voice error"
+                  disabled={voice.requestingMic}
+                  onClick={() => void voice.requestMicPermission()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-bold shadow-2xs disabled:opacity-60 transition"
                 >
-                  <X className="w-3 h-3" />
+                  {voice.requestingMic ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Mic className="w-3 h-3" />
+                  )}
+                  <span>
+                    {voice.requestingMic ? "Requesting Microphone..." : "Allow Microphone"}
+                  </span>
                 </button>
               )}
             </div>

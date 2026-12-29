@@ -26,8 +26,12 @@ describe("Dynamic Per-Tenant PWA Manifest Builder", () => {
     expect(manifest.display).toBe("standalone");
     expect(manifest.icons[0].src).toBe("/app-icon?tenant=yarra-hybrid&size=192");
     expect(manifest.icons[0].type).toBe("image/png");
+    expect(manifest.icons[1].src).toBe("/app-icon?tenant=yarra-hybrid&size=192&maskable=1");
+    expect(manifest.icons[1].purpose).toBe("maskable");
     expect(manifest.icons[2].src).toBe("/app-icon?tenant=yarra-hybrid&size=512");
     expect(manifest.icons[2].sizes).toBe("512x512");
+    expect(manifest.icons[3].src).toBe("/app-icon?tenant=yarra-hybrid&size=512&maskable=1");
+    expect(manifest.icons[3].purpose).toBe("maskable");
   });
 
   it("falls back to tenant query param and PNG /app-icon on shared root host", () => {

@@ -2,32 +2,37 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
+import {
+  getDeferredInstallPrompt,
+  setDeferredInstallPrompt,
+  subscribeInstallPrompt,
+  type BeforeInstallPromptEvent,
+} from "@/lib/pwa/install-prompt";
 
 export function PwaRegistrar() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => getDeferredInstallPrompt()
+  );
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
         // Non-fatal in dev or restricted browsers
       });
     }
 
+    const unsubscribe = subscribeInstallPrompt(setDeferredPrompt);
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
-      setDeferredPrompt(null);
+      setDeferredInstallPrompt(null);
       setDismissed(true);
     };
 
@@ -35,6 +40,7 @@ export function PwaRegistrar() {
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
+      unsubscribe();
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
@@ -47,7 +53,7 @@ export function PwaRegistrar() {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === "accepted") {
-        setDeferredPrompt(null);
+        setDeferredInstallPrompt(null);
       }
     } catch {
       setDismissed(true);

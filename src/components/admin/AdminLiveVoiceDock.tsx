@@ -57,6 +57,8 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
     },
   });
 
+  const startVoiceCall = voice.startCall;
+
   // Listen for CRM lead workspace "Live Voice Call" button triggers
   useEffect(() => {
     if (isSupportView) return;
@@ -65,7 +67,7 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
       const detail = custom.detail;
       if (!detail?.leadId) return;
       setOutgoingMeta(detail);
-      void voice.startCall({
+      void startVoiceCall({
         leadId: detail.leadId,
         vehicleTitle: detail.vehicleTitle,
       });
@@ -73,7 +75,7 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
 
     window.addEventListener("carfire:crm-start-voice-call", onStartVoice);
     return () => window.removeEventListener("carfire:crm-start-voice-call", onStartVoice);
-  }, [isSupportView, voice]);
+  }, [isSupportView, startVoiceCall]);
 
   if (isSupportView) return null;
 
@@ -228,21 +230,49 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
           {/* Transient Voice Status or Error Banner */}
           {(voice.voiceError || voice.statusMessage) && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-lg border flex items-center justify-between gap-2 ${
+              className={`rounded-2xl px-3.5 py-2.5 text-xs shadow-lg border space-y-2 ${
                 voice.voiceError
                   ? "bg-rose-600 text-white border-rose-500"
                   : "bg-slate-900 text-emerald-300 border-slate-700"
               }`}
             >
-              <span className="truncate">{voice.voiceError || voice.statusMessage}</span>
-              {voice.voiceError && (
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1 min-w-0 leading-snug">
+                  <div className="font-bold">
+                    {voice.voiceError || voice.statusMessage}
+                  </div>
+                  {voice.voiceError && voice.voiceErrorHint && (
+                    <div className="text-[11px] text-rose-100 font-medium leading-relaxed">
+                      {voice.voiceErrorHint}
+                    </div>
+                  )}
+                </div>
+                {voice.voiceError && (
+                  <button
+                    type="button"
+                    onClick={voice.clearVoiceError}
+                    aria-label="Dismiss error"
+                    className="p-0.5 rounded hover:bg-white/15 shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {voice.voiceError && voice.canRetryMicPrompt && (
                 <button
                   type="button"
-                  onClick={voice.clearVoiceError}
-                  aria-label="Dismiss error"
-                  className="p-0.5 rounded hover:bg-white/15 shrink-0"
+                  disabled={voice.requestingMic}
+                  onClick={() => void voice.requestMicPermission()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-[11px] font-extrabold shadow-xs disabled:opacity-60 transition"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {voice.requestingMic ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {voice.requestingMic ? "Requesting Microphone..." : "Allow Microphone"}
+                  </span>
                 </button>
               )}
             </div>

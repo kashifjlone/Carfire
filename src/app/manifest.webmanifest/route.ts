@@ -8,9 +8,12 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_DEALERSHIP_ID = "11111111-1111-1111-1111-111111111111";
 
-const ANTI_CACHE_HEADERS = {
+const MANIFEST_HEADERS = {
   "Content-Type": "application/manifest+json; charset=utf-8",
-  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+  // Cacheable per host so Android Chrome's WebAPK minting service can reliably
+  // fetch the manifest and install a real standalone app (not a bare shortcut).
+  "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+  Vary: "Host, X-Forwarded-Host",
 };
 
 export async function GET(request: Request) {
@@ -88,5 +91,5 @@ export async function GET(request: Request) {
     isCustomOrSubdomainHost,
   });
 
-  return NextResponse.json(manifest, { headers: ANTI_CACHE_HEADERS });
+  return NextResponse.json(manifest, { headers: MANIFEST_HEADERS });
 }

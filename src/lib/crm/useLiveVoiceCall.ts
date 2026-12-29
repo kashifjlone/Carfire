@@ -7,10 +7,14 @@ import type {
 } from "@/lib/crm/live-voice";
 import {
   buildRtcConfiguration,
+  MicrophoneAccessError,
+  primeRemoteAudioElement,
   requestMicrophoneStream,
   serializeIceCandidate,
   startVoiceRingtone,
+  testAndRequestMicrophonePermission,
   waitForIceGathering,
+  type MicrophoneErrorCode,
 } from "@/lib/crm/webrtc-client";
 
 export type VoiceCallPhase = "idle" | "calling" | "incoming" | "connecting" | "connected";
@@ -37,6 +41,10 @@ export function useLiveVoiceCall({
   const [isMuted, setIsMuted] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceErrorHint, setVoiceErrorHint] = useState<string | null>(null);
+  const [voiceErrorCode, setVoiceErrorCode] = useState<MicrophoneErrorCode | null>(null);
+  const [canRetryMicPrompt, setCanRetryMicPrompt] = useState(false);
+  const [requestingMic, setRequestingMic] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -208,6 +216,41 @@ export function useLiveVoiceCall({
     [cleanupMediaAndPeer, updatePhase, showTempStatus]
   );
 
+  const clearVoiceError = useCallback(() => {
+    setVoiceError(null);
+    setVoiceErrorHint(null);
+    setVoiceErrorCode(null);
+    setCanRetryMicPrompt(false);
+  }, []);
+
+  const applyVoiceFailure = useCallback((err: unknown, fallbackMessage: string) => {
+    if (err instanceof MicrophoneAccessError) {
+      setVoiceError(err.message);
+      setVoiceErrorHint(err.hint);
+      setVoiceErrorCode(err.code);
+      setCanRetryMicPrompt(err.canRetryPrompt);
+    } else {
+      setVoiceError(err instanceof Error ? err.message : fallbackMessage);
+      setVoiceErrorHint(null);
+      setVoiceErrorCode(null);
+      setCanRetryMicPrompt(false);
+    }
+  }, []);
+
+  const requestMicPermission = useCallback(async () => {
+    if (requestingMic) return;
+    setRequestingMic(true);
+    clearVoiceError();
+    try {
+      await testAndRequestMicrophonePermission();
+      showTempStatus("Microphone enabled! Tap Call to connect.");
+    } catch (err) {
+      applyVoiceFailure(err, "Could not enable microphone.");
+    } finally {
+      setRequestingMic(false);
+    }
+  }, [requestingMic, clearVoiceError, showTempStatus, applyVoiceFailure]);
+
   const startCall = useCallback(
     async (params?: { leadId?: string; vehicleTitle?: string }) => {
       if (phaseRef.current !== "idle") return;
@@ -216,8 +259,9 @@ export function useLiveVoiceCall({
         return;
       }
 
-      setVoiceError(null);
+      clearVoiceError();
       setStatusMessage(null);
+      primeRemoteAudioElement(remoteAudioRef.current);
       updatePhase("calling");
 
       try {
@@ -285,7 +329,7 @@ export function useLiveVoiceCall({
         cleanupMediaAndPeer();
         setActiveCall(null);
         updatePhase("idle");
-        setVoiceError(err instanceof Error ? err.message : "Could not start voice call.");
+        applyVoiceFailure(err, "Could not start voice call.");
       }
     },
     [
@@ -297,6 +341,8 @@ export function useLiveVoiceCall({
       cleanupMediaAndPeer,
       updatePhase,
       finishLocally,
+      clearVoiceError,
+      applyVoiceFailure,
     ]
   );
 
@@ -305,7 +351,8 @@ export function useLiveVoiceCall({
     if (!target || !target.sdpOffer) return;
 
     stopRingtone();
-    setVoiceError(null);
+    clearVoiceError();
+    primeRemoteAudioElement(remoteAudioRef.current);
     updatePhase("connecting");
 
     try {
@@ -360,7 +407,7 @@ export function useLiveVoiceCall({
       setIncomingCall(null);
       setActiveCall(null);
       updatePhase("idle");
-      setVoiceError(err instanceof Error ? err.message : "Failed to answer call.");
+      applyVoiceFailure(err, "Failed to answer call.");
     }
   }, [
     incomingCall,
@@ -371,6 +418,8 @@ export function useLiveVoiceCall({
     endpoint,
     buildHeaders,
     cleanupMediaAndPeer,
+    clearVoiceError,
+    applyVoiceFailure,
   ]);
 
   const declineIncomingCall = useCallback(async () => {
@@ -610,6 +659,10 @@ export function useLiveVoiceCall({
     isMuted,
     elapsedSeconds,
     voiceError,
+    voiceErrorHint,
+    voiceErrorCode,
+    canRetryMicPrompt,
+    requestingMic,
     statusMessage,
     remoteAudioRef,
     startCall,
@@ -617,6 +670,7 @@ export function useLiveVoiceCall({
     declineIncomingCall,
     hangUp,
     toggleMute,
-    clearVoiceError: () => setVoiceError(null),
+    requestMicPermission,
+    clearVoiceError,
   };
 }

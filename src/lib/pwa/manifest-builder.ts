@@ -40,7 +40,9 @@ export function buildTenantManifest(input: TenantManifestInput): WebAppManifest 
 
   const tenantQuery = slug ? `tenant=${encodeURIComponent(slug)}&` : "";
   const icon192 = `/app-icon?${tenantQuery}size=192`;
+  const icon192Maskable = `/app-icon?${tenantQuery}size=192&maskable=1`;
   const icon512 = `/app-icon?${tenantQuery}size=512`;
+  const icon512Maskable = `/app-icon?${tenantQuery}size=512&maskable=1`;
 
   return {
     id: startUrl,
@@ -64,7 +66,7 @@ export function buildTenantManifest(input: TenantManifestInput): WebAppManifest 
         purpose: "any",
       },
       {
-        src: icon192,
+        src: icon192Maskable,
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
@@ -76,7 +78,7 @@ export function buildTenantManifest(input: TenantManifestInput): WebAppManifest 
         purpose: "any",
       },
       {
-        src: icon512,
+        src: icon512Maskable,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

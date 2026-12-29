@@ -2,17 +2,20 @@
 
 import React, { useEffect, useState } from "react";
 import { Smartphone, X, Download, Share, PlusSquare, CheckCircle2 } from "lucide-react";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
+import {
+  getDeferredInstallPrompt,
+  setDeferredInstallPrompt,
+  subscribeInstallPrompt,
+  type BeforeInstallPromptEvent,
+} from "@/lib/pwa/install-prompt";
 
 export function AppDownloadModal({ dealershipName }: { dealershipName?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => getDeferredInstallPrompt()
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -26,12 +29,16 @@ export function AppDownloadModal({ dealershipName }: { dealershipName?: string }
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsStandalone(Boolean(standalone));
 
+    const unsubscribe = subscribeInstallPrompt(setDeferredPrompt);
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
-    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+    };
   }, []);
 
   const handleInstall = async () => {
@@ -40,7 +47,7 @@ export function AppDownloadModal({ dealershipName }: { dealershipName?: string }
       await deferredPrompt.prompt();
       const res = await deferredPrompt.userChoice;
       if (res.outcome === "accepted") {
-        setDeferredPrompt(null);
+        setDeferredInstallPrompt(null);
         setIsOpen(false);
       }
     } catch {
@@ -129,11 +136,13 @@ export function AppDownloadModal({ dealershipName }: { dealershipName?: string }
             ) : (
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                 <div className="font-bold text-slate-900 dark:text-slate-100">
-                  Install from Chrome / Edge:
+                  Install as a Real App (Android Chrome / Edge):
                 </div>
                 <p>
-                  Open your browser menu (<strong>⋮</strong>) and choose{" "}
-                  <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                  Open Chrome menu (<strong>⋮</strong>) → tap{" "}
+                  <strong>Add to Home screen</strong> → choose{" "}
+                  <strong>Install</strong> (not &ldquo;Create shortcut&rdquo;) so it installs
+                  in your Android Apps list with full microphone support.
                 </p>
               </div>
             )}

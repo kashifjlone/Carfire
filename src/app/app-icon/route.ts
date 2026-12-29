@@ -46,6 +46,7 @@ function getInitials(name: string): string {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const size = url.searchParams.get("size") === "512" ? 512 : 192;
+  const isMaskable = url.searchParams.get("maskable") === "1";
   const rawHost =
     request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
   const cleanHost = normalizeHost(rawHost);
@@ -149,17 +150,17 @@ export async function GET(request: Request) {
           justifyContent: "center",
           background: embeddedLogoDataUrl ? "#ffffff" : primaryColor,
           color: "#ffffff",
-          fontSize: Math.round(size * 0.36),
+          fontSize: Math.round(size * (isMaskable ? 0.3 : 0.36)),
           fontWeight: 900,
           letterSpacing: "-0.03em",
-          borderRadius: Math.round(size * 0.18),
+          borderRadius: isMaskable ? 0 : Math.round(size * 0.18),
         },
       },
       embeddedLogoDataUrl
         ? createElement("img", {
             src: embeddedLogoDataUrl,
-            width: Math.round(size * 0.78),
-            height: Math.round(size * 0.78),
+            width: Math.round(size * (isMaskable ? 0.64 : 0.78)),
+            height: Math.round(size * (isMaskable ? 0.64 : 0.78)),
             style: { objectFit: "contain" },
           })
         : initials
