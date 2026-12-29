@@ -169,6 +169,35 @@ export function UnifiedLeadChatPanel({
     return () => clearInterval(timer);
   }, [dealershipId, lead.id, onActivitiesSynced, composerChannel, hasWebChatActivity]);
 
+  // Auto-sync timeline right after a CRM Live Voice Call finishes so duration appears immediately
+  useEffect(() => {
+    if (!onActivitiesSynced) return;
+    const onVoiceEnded = (event: Event) => {
+      const custom = event as CustomEvent<{ leadId?: string | null }>;
+      if (custom.detail?.leadId && custom.detail.leadId !== lead.id) return;
+      void getLeadActivitiesAction({ dealershipId, leadId: lead.id }).then((res) => {
+        if (res.success) {
+          onActivitiesSynced(res.activities);
+        }
+      });
+    };
+    window.addEventListener("carfire:crm-voice-call-ended", onVoiceEnded);
+    return () => window.removeEventListener("carfire:crm-voice-call-ended", onVoiceEnded);
+  }, [dealershipId, lead.id, onActivitiesSynced]);
+
+  const handleStartLiveVoiceCall = () => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("carfire:crm-start-voice-call", {
+        detail: {
+          leadId: lead.id,
+          buyerName: lead.name,
+          vehicleTitle: lead.vehicleTitle,
+        },
+      })
+    );
+  };
+
   const handleManualRefresh = async () => {
     if (refreshing || !onActivitiesSynced) return;
     setRefreshing(true);
@@ -727,6 +756,16 @@ export function UnifiedLeadChatPanel({
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleStartLiveVoiceCall}
+            title="Start free in-browser WebRTC live voice call with buyer"
+            aria-label="Start live voice call"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold transition"
+          >
+            <PhoneCall className="w-3 h-3" />
+            <span className="hidden sm:inline">Live Call</span>
+          </button>
           {phoneReady && (
             <a
               href={`tel:${lead.phone}`}

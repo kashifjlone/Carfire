@@ -7,6 +7,11 @@ import {
   Send,
   Loader2,
   Phone,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneOff,
+  Mic,
+  MicOff,
   Car,
   RotateCcw,
   CheckCheck,
@@ -14,6 +19,8 @@ import {
 } from "lucide-react";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import type { LiveChatBubble } from "@/lib/crm/live-chat";
+import { formatVoiceDuration } from "@/lib/crm/live-voice";
+import { useLiveVoiceCall } from "@/lib/crm/useLiveVoiceCall";
 
 interface StorefrontLiveChatWidgetProps {
   dealershipName: string;
@@ -61,6 +68,15 @@ export function StorefrontLiveChatWidget({
 
   const endRef = useRef<HTMLDivElement | null>(null);
   const lastSeenOutboundCountRef = useRef<number>(0);
+
+  const voice = useLiveVoiceCall({
+    role: "buyer",
+    enabled: Boolean(session?.token),
+    authToken: session?.token,
+    onIncomingCall: () => {
+      setIsOpen(true);
+    },
+  });
 
   const quickStarters = vehicleTitle
     ? [
@@ -260,6 +276,9 @@ export function StorefrontLiveChatWidget({
   };
 
   const handleResetChat = () => {
+    if (voice.phase !== "idle") {
+      void voice.hangUp();
+    }
     try {
       window.localStorage.removeItem(getStorageKey());
     } catch {
@@ -280,6 +299,9 @@ export function StorefrontLiveChatWidget({
 
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 print:hidden flex flex-col items-end">
+      {/* Hidden WebRTC Remote Voice Audio Output */}
+      <audio ref={voice.remoteAudioRef} autoPlay playsInline className="hidden" />
+
       {/* Expandable Live Chat Window */}
       {isOpen && (
         <div
@@ -308,7 +330,19 @@ export function StorefrontLiveChatWidget({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {dealerPhone && (
+              {session && voice.phase === "idle" && (
+                <button
+                  type="button"
+                  onClick={() => void voice.startCall({ vehicleTitle })}
+                  title="Start a free live browser voice call"
+                  aria-label={`Live voice call ${dealershipName}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-extrabold shadow-xs transition"
+                >
+                  <PhoneCall className="w-3 h-3 shrink-0" />
+                  <span>Call</span>
+                </button>
+              )}
+              {!session && dealerPhone && (
                 <a
                   href={`tel:${dealerPhone}`}
                   title={`Call ${dealerPhone}`}
@@ -340,6 +374,130 @@ export function StorefrontLiveChatWidget({
             </div>
           </div>
 
+          {/* Active / Incoming Live Voice Call Banner */}
+          {session && voice.phase !== "idle" && (
+            <div
+              className={`px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0 text-white ${
+                voice.phase === "connected"
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600"
+                  : voice.phase === "incoming"
+                  ? "bg-gradient-to-r from-emerald-700 via-emerald-600 to-cyan-600"
+                  : "bg-gradient-to-r from-slate-900 to-blue-900"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                  {voice.phase === "incoming" ? (
+                    <PhoneIncoming className="w-4 h-4 animate-bounce" />
+                  ) : voice.phase === "connecting" ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PhoneCall className="w-4 h-4 animate-pulse" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold leading-tight truncate">
+                    {voice.phase === "incoming"
+                      ? `Incoming Call • ${voice.incomingCall?.dealerName || dealershipName}`
+                      : voice.phase === "calling"
+                      ? `Ringing ${session.dealershipName}...`
+                      : voice.phase === "connecting"
+                      ? "Connecting voice audio..."
+                      : `Live Voice • ${formatVoiceDuration(voice.elapsedSeconds)}`}
+                  </div>
+                  <div className="text-[10.5px] text-white/80 truncate">
+                    {voice.phase === "incoming"
+                      ? "Free in-browser dealer voice call"
+                      : voice.phase === "calling"
+                      ? "Waiting for sales team to answer"
+                      : voice.phase === "connected"
+                      ? voice.isMuted
+                        ? "Microphone muted"
+                        : "Microphone active — crystal clear WebRTC"
+                      : "Securing audio stream..."}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {voice.phase === "incoming" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void voice.answerIncomingCall()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold shadow-xs transition"
+                    >
+                      <PhoneCall className="w-3 h-3" />
+                      <span>Answer</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void voice.declineIncomingCall()}
+                      aria-label="Decline call"
+                      className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white transition"
+                    >
+                      <PhoneOff className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {voice.phase === "connected" && (
+                      <button
+                        type="button"
+                        onClick={voice.toggleMute}
+                        title={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
+                        aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
+                        className={`p-1.5 rounded-full transition ${
+                          voice.isMuted
+                            ? "bg-amber-400 text-slate-950"
+                            : "bg-white/20 hover:bg-white/30 text-white"
+                        }`}
+                      >
+                        {voice.isMuted ? (
+                          <MicOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Mic className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void voice.hangUp()}
+                      title="End voice call"
+                      aria-label="End voice call"
+                      className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition"
+                    >
+                      <PhoneOff className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Transient Voice Status or Mic Error */}
+          {(voice.voiceError || voice.statusMessage) && (
+            <div
+              className={`px-3.5 py-1.5 text-[11px] font-semibold flex items-center justify-between gap-2 shrink-0 border-b ${
+                voice.voiceError
+                  ? "bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300"
+                  : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              <span className="truncate">{voice.voiceError || voice.statusMessage}</span>
+              {voice.voiceError && (
+                <button
+                  type="button"
+                  onClick={voice.clearVoiceError}
+                  className="text-rose-500 hover:text-rose-700 shrink-0"
+                  aria-label="Dismiss voice error"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Vehicle Context Banner (when chatting from a Vehicle Detail Page) */}
           {vehicleTitle && (
             <div className="px-4 py-1.5 bg-slate-900 text-slate-200 text-[11px] font-medium flex items-center gap-1.5 shrink-0">
@@ -355,8 +513,8 @@ export function StorefrontLiveChatWidget({
               className="p-4 overflow-y-auto space-y-3 text-xs flex-1 min-h-0"
             >
               <div className="p-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/60 text-slate-700 dark:text-slate-200 leading-relaxed">
-                👋 Hi there! Ask our sales team anything about stock availability, drive-away
-                pricing, trade-ins, or test drives.
+                👋 Hi there! Chat live or start a free in-browser voice call with our sales team
+                about stock availability, drive-away pricing, trade-ins, or test drives.
               </div>
 
               {/* Quick Starter Chips */}
@@ -547,14 +705,28 @@ export function StorefrontLiveChatWidget({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label={`Chat live with ${dealershipName}`}
-          className="relative inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-bold text-xs sm:text-sm shadow-xl hover:shadow-2xl transition active:scale-95"
+          className={`relative inline-flex items-center gap-2 px-4 py-3 rounded-full text-white font-bold text-xs sm:text-sm shadow-xl hover:shadow-2xl transition active:scale-95 ${
+            voice.phase === "connected" || voice.phase === "incoming"
+              ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 animate-pulse"
+              : "bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700"
+          }`}
         >
           <span className="relative flex items-center justify-center">
-            <MessagesSquare className="w-4 h-4 sm:w-5 sm:h-5" />
+            {voice.phase === "connected" || voice.phase === "incoming" ? (
+              <PhoneCall className="w-4 h-4 sm:w-5 sm:h-5" />
+            ) : (
+              <MessagesSquare className="w-4 h-4 sm:w-5 sm:h-5" />
+            )}
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-blue-600" />
           </span>
-          <span>Live Chat</span>
-          {unreadCount > 0 && (
+          <span>
+            {voice.phase === "connected"
+              ? `Live Call • ${formatVoiceDuration(voice.elapsedSeconds)}`
+              : voice.phase === "incoming"
+              ? "Incoming Call..."
+              : "Live Chat"}
+          </span>
+          {unreadCount > 0 && voice.phase === "idle" && (
             <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none shadow-xs">
               {unreadCount}
             </span>

@@ -11,6 +11,7 @@ import { PlatformAnnouncementBanner } from "@/components/admin/PlatformAnnouncem
 import { MaintenanceOverlay } from "@/components/admin/MaintenanceOverlay";
 import { AppDownloadModal } from "@/components/pwa/AppDownloadModal";
 import { AdminNotificationBell } from "@/components/admin/AdminNotificationBell";
+import { AdminLiveVoiceDock } from "@/components/admin/AdminLiveVoiceDock";
 import { BranchSwitcher } from "@/components/admin/BranchSwitcher";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
@@ -162,6 +163,7 @@ export default async function AdminLayout({
         <main className="p-6 md:p-8 flex-1">
           {children}
         </main>
+        <AdminLiveVoiceDock isSupportView={ctx.isSupportView} />
       </div>
     </div>
   );
