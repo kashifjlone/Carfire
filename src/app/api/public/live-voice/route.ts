@@ -333,12 +333,21 @@ export async function POST(request: Request) {
   }
 
   if (payload.action === "ice") {
+    if (
+      existingDetails.voiceState !== "ringing" &&
+      existingDetails.voiceState !== "connected"
+    ) {
+      return NextResponse.json({ success: true, ignored: true });
+    }
     const isBuyerInitiator = existingDetails.initiator === "buyer";
     const field = isBuyerInitiator ? "callerCandidates" : "calleeCandidates";
     const current = Array.isArray(existingDetails[field])
       ? (existingDetails[field] as SerializedIceCandidate[])
       : [];
     const merged = mergeUniqueCandidates(current, payload.candidates);
+    if (merged.length === current.length) {
+      return NextResponse.json({ success: true });
+    }
     const updated = { ...existingDetails, [field]: merged };
 
     await admin

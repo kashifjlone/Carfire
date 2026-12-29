@@ -211,21 +211,160 @@ export function classifyMicrophoneError(params: {
 }
 
 /**
- * Unlocks/primes the hidden remote `<audio>` element synchronously inside a user
- * tap so mobile Safari & Chrome do not block incoming WebRTC voice playback later.
+ * Minimal valid 44-byte silent PCM WAV data URI used solely to unlock/bless
+ * `<audio>` playback synchronously inside a user tap on iOS Safari & Android Chrome.
+ */
+export const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+/**
+ * Unlocks/primes the remote `<audio>` element synchronously inside a user tap
+ * so mobile Safari & Chrome do not reject incoming WebRTC voice playback once
+ * `getUserMedia` + signaling finish asynchronously seconds later.
  */
 export function primeRemoteAudioElement(el: HTMLAudioElement | null): void {
   if (!el) return;
   try {
     el.muted = false;
     el.volume = 1;
-    // Calling load() inside a user gesture marks the element as user-activated on iOS/Android
+    el.autoplay = true;
     if (!el.srcObject) {
-      el.load();
+      el.src = SILENT_WAV_DATA_URI;
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // Non-fatal if browser defers until real stream arrives
+        });
+      }
     }
   } catch {
     // Non-fatal
   }
+}
+
+/**
+ * Builds or updates a persistent remote MediaStream from `RTCTrackEvent`.
+ * Handles browsers where `event.streams` is empty (`[]`) by wrapping `event.track`
+ * into a MediaStream directly, and guarantees `track.enabled = true`.
+ */
+export function resolveRemoteAudioStream(
+  existingStream: MediaStream | null,
+  eventStreams: readonly MediaStream[] | undefined,
+  track: MediaStreamTrack | null | undefined
+): MediaStream | null {
+  if (track) {
+    try {
+      track.enabled = true;
+    } catch {
+      // Ignore readonly track environments
+    }
+  }
+
+  const candidateStream = eventStreams && eventStreams.length > 0 ? eventStreams[0] : null;
+  if (candidateStream) {
+    if (track && typeof candidateStream.getTracks === "function") {
+      const alreadyIncluded = candidateStream.getTracks().some((t) => t.id === track.id);
+      if (!alreadyIncluded && typeof candidateStream.addTrack === "function") {
+        candidateStream.addTrack(track);
+      }
+    }
+    return candidateStream;
+  }
+
+  if (!track) return existingStream;
+
+  if (existingStream && typeof existingStream.getTracks === "function") {
+    const alreadyIncluded = existingStream.getTracks().some((t) => t.id === track.id);
+    if (!alreadyIncluded && typeof existingStream.addTrack === "function") {
+      existingStream.addTrack(track);
+    }
+    return existingStream;
+  }
+
+  if (typeof MediaStream !== "undefined") {
+    return new MediaStream([track]);
+  }
+
+  return existingStream;
+}
+
+/**
+ * Attaches the remote WebRTC MediaStream to `<audio>` (clearing any silent prime `src`)
+ * and attempts playback, reporting explicitly whether autoplay was blocked.
+ */
+export async function attachRemoteStreamToAudioElement(
+  el: HTMLAudioElement | null,
+  stream: MediaStream | null
+): Promise<{ playing: boolean; blocked: boolean }> {
+  if (!el || !stream) {
+    return { playing: false, blocked: false };
+  }
+
+  try {
+    if (el.getAttribute("src")) {
+      try {
+        el.pause();
+      } catch {
+        // Ignore pause error during src swap
+      }
+      el.removeAttribute("src");
+    }
+
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+
+    el.muted = false;
+    el.volume = 1;
+
+    const playResult = el.play();
+    if (playResult && typeof playResult.then === "function") {
+      await playResult;
+    }
+
+    return { playing: !el.paused, blocked: el.paused };
+  } catch {
+    return { playing: false, blocked: true };
+  }
+}
+
+/**
+ * Ensures all audio transceivers negotiate two-way (`sendrecv`) media under
+ * Unified Plan so neither offer nor answer can slip into `sendonly`/`recvonly`.
+ */
+export function ensureBidirectionalAudioTransceivers(pc: RTCPeerConnection): void {
+  if (typeof pc.getTransceivers !== "function") return;
+  try {
+    for (const transceiver of pc.getTransceivers()) {
+      const kind =
+        transceiver.receiver?.track?.kind || transceiver.sender?.track?.kind || "";
+      if (kind === "audio" && transceiver.direction !== "sendrecv") {
+        transceiver.direction = "sendrecv";
+      }
+    }
+  } catch {
+    // Ignore on browsers without mutable transceiver direction
+  }
+}
+
+/**
+ * Filters buffered ICE candidates down to unique entries not yet transmitted to the server.
+ */
+export function collectUnsentCandidates(
+  buffered: SerializedIceCandidate[],
+  sentCandidates: Set<string>,
+  limit = 35
+): SerializedIceCandidate[] {
+  const batch: SerializedIceCandidate[] = [];
+  const batchSeen = new Set<string>();
+  for (const item of buffered) {
+    const key = item?.candidate?.trim();
+    if (!key || sentCandidates.has(key) || batchSeen.has(key)) continue;
+    batchSeen.add(key);
+    batch.push(item);
+    if (batch.length >= limit) break;
+  }
+  return batch;
 }
 
 /**
@@ -262,7 +401,7 @@ export async function requestMicrophoneStream(): Promise<MediaStream> {
   }
 
   try {
-    return await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
@@ -270,6 +409,10 @@ export async function requestMicrophoneStream(): Promise<MediaStream> {
       },
       video: false,
     });
+    stream.getAudioTracks().forEach((track) => {
+      track.enabled = true;
+    });
+    return stream;
   } catch (primaryErr) {
     const primaryName = primaryErr instanceof Error ? primaryErr.name : "";
 
@@ -280,10 +423,14 @@ export async function requestMicrophoneStream(): Promise<MediaStream> {
       primaryName === "TypeError"
     ) {
       try {
-        return await navigator.mediaDevices.getUserMedia({
+        const fallbackStream = await navigator.mediaDevices.getUserMedia({
           audio: true,
           video: false,
         });
+        fallbackStream.getAudioTracks().forEach((track) => {
+          track.enabled = true;
+        });
+        return fallbackStream;
       } catch (fallbackErr) {
         const permState = await queryMicrophonePermissionState();
         throw new MicrophoneAccessError(

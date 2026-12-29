@@ -8,6 +8,7 @@ import {
   PhoneOff,
   Mic,
   MicOff,
+  Volume2,
   Loader2,
   ExternalLink,
   X,
@@ -90,7 +91,7 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
 
   return (
     <>
-      <audio ref={voice.remoteAudioRef} autoPlay playsInline className="hidden" />
+      <audio ref={voice.remoteAudioRef} autoPlay playsInline className="sr-only" />
 
       {showWidget && (
         <div
@@ -151,6 +152,20 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
                           <span className="truncate">{displayVehicle}</span>
                         </div>
                       )}
+                      {voice.phase === "connected" && (
+                        <div className="text-[10.5px] text-emerald-100/90 mt-0.5 truncate">
+                          {voice.audioPlaybackBlocked
+                            ? "Sound paused by browser — tap Enable Sound"
+                            : voice.iceConnectionState === "checking" ||
+                              voice.iceConnectionState === "new"
+                            ? "Connecting audio stream..."
+                            : voice.remoteAudioActive
+                            ? voice.isMuted
+                              ? "Mic muted • Caller audio live"
+                              : "Two-way audio live"
+                            : "Connected • Waiting for caller audio..."}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -165,6 +180,18 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
                     </Link>
                   )}
                 </div>
+
+                {/* Autoplay Recovery Banner when browser blocks remote audio */}
+                {voice.phase === "connected" && voice.audioPlaybackBlocked && (
+                  <button
+                    type="button"
+                    onClick={() => void voice.resumeRemoteAudio()}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow-sm animate-pulse transition"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    <span>Tap to Enable Caller Sound</span>
+                  </button>
+                )}
 
                 {/* Action Controls */}
                 <div className="flex items-center gap-2">
@@ -190,27 +217,38 @@ export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDock
                   ) : (
                     <>
                       {voice.phase === "connected" && (
-                        <button
-                          type="button"
-                          onClick={voice.toggleMute}
-                          className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
-                            voice.isMuted
-                              ? "bg-amber-400 text-slate-950 hover:bg-amber-300"
-                              : "bg-white/15 hover:bg-white/25 text-white"
-                          }`}
-                        >
-                          {voice.isMuted ? (
-                            <>
-                              <MicOff className="w-3.5 h-3.5" />
-                              <span>Unmute</span>
-                            </>
-                          ) : (
-                            <>
-                              <Mic className="w-3.5 h-3.5" />
-                              <span>Mute</span>
-                            </>
-                          )}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={voice.toggleMute}
+                            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+                              voice.isMuted
+                                ? "bg-amber-400 text-slate-950 hover:bg-amber-300"
+                                : "bg-white/15 hover:bg-white/25 text-white"
+                            }`}
+                          >
+                            {voice.isMuted ? (
+                              <>
+                                <MicOff className="w-3.5 h-3.5" />
+                                <span>Unmute</span>
+                              </>
+                            ) : (
+                              <>
+                                <Mic className="w-3.5 h-3.5" />
+                                <span>Mute</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void voice.resumeRemoteAudio()}
+                            title="Refresh / enable caller audio output"
+                            aria-label="Enable speaker audio"
+                            className="inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition shrink-0"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"

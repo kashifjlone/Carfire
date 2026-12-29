@@ -12,6 +12,7 @@ import {
   PhoneOff,
   Mic,
   MicOff,
+  Volume2,
   Car,
   RotateCcw,
   CheckCheck,
@@ -375,8 +376,8 @@ export function StorefrontLiveChatWidget({
 
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 print:hidden flex flex-col items-end">
-      {/* Hidden WebRTC Remote Voice Audio Output */}
-      <audio ref={voice.remoteAudioRef} autoPlay playsInline className="hidden" />
+      {/* Visually Hidden WebRTC Remote Voice Audio Output (avoid display:none for mobile playback) */}
+      <audio ref={voice.remoteAudioRef} autoPlay playsInline className="sr-only" />
 
       {/* Expandable Live Chat Window */}
       {isOpen && (
@@ -453,7 +454,7 @@ export function StorefrontLiveChatWidget({
           {/* Active / Incoming Live Voice Call Banner */}
           {session && voice.phase !== "idle" && (
             <div
-              className={`px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0 text-white ${
+              className={`px-3.5 py-2.5 space-y-2 shrink-0 text-white ${
                 voice.phase === "connected"
                   ? "bg-gradient-to-r from-emerald-600 to-teal-600"
                   : voice.phase === "incoming"
@@ -461,93 +462,124 @@ export function StorefrontLiveChatWidget({
                   : "bg-gradient-to-r from-slate-900 to-blue-900"
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                  {voice.phase === "incoming" ? (
-                    <PhoneIncoming className="w-4 h-4 animate-bounce" />
-                  ) : voice.phase === "connecting" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <PhoneCall className="w-4 h-4 animate-pulse" />
-                  )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                    {voice.phase === "incoming" ? (
+                      <PhoneIncoming className="w-4 h-4 animate-bounce" />
+                    ) : voice.phase === "connecting" ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <PhoneCall className="w-4 h-4 animate-pulse" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold leading-tight truncate">
+                      {voice.phase === "incoming"
+                        ? `Incoming Call • ${voice.incomingCall?.dealerName || dealershipName}`
+                        : voice.phase === "calling"
+                        ? `Ringing ${session.dealershipName}...`
+                        : voice.phase === "connecting"
+                        ? "Connecting voice audio..."
+                        : `Live Voice • ${formatVoiceDuration(voice.elapsedSeconds)}`}
+                    </div>
+                    <div className="text-[10.5px] text-white/80 truncate">
+                      {voice.phase === "incoming"
+                        ? "Free in-browser dealer voice call"
+                        : voice.phase === "calling"
+                        ? "Waiting for sales team to answer"
+                        : voice.phase === "connected"
+                        ? voice.audioPlaybackBlocked
+                          ? "Sound paused — tap Enable Sound below"
+                          : voice.iceConnectionState === "checking" ||
+                            voice.iceConnectionState === "new"
+                          ? "Connecting audio stream..."
+                          : voice.remoteAudioActive
+                          ? voice.isMuted
+                            ? "Mic muted • Dealer audio live"
+                            : "Two-way audio live"
+                          : "Connected • Waiting for dealer audio..."
+                        : "Securing audio stream..."}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold leading-tight truncate">
-                    {voice.phase === "incoming"
-                      ? `Incoming Call • ${voice.incomingCall?.dealerName || dealershipName}`
-                      : voice.phase === "calling"
-                      ? `Ringing ${session.dealershipName}...`
-                      : voice.phase === "connecting"
-                      ? "Connecting voice audio..."
-                      : `Live Voice • ${formatVoiceDuration(voice.elapsedSeconds)}`}
-                  </div>
-                  <div className="text-[10.5px] text-white/80 truncate">
-                    {voice.phase === "incoming"
-                      ? "Free in-browser dealer voice call"
-                      : voice.phase === "calling"
-                      ? "Waiting for sales team to answer"
-                      : voice.phase === "connected"
-                      ? voice.isMuted
-                        ? "Microphone muted"
-                        : "Microphone active — crystal clear WebRTC"
-                      : "Securing audio stream..."}
-                  </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {voice.phase === "incoming" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void voice.answerIncomingCall()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold shadow-xs transition"
+                      >
+                        <PhoneCall className="w-3 h-3" />
+                        <span>Answer</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void voice.declineIncomingCall()}
+                        aria-label="Decline call"
+                        className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white transition"
+                      >
+                        <PhoneOff className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {voice.phase === "connected" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={voice.toggleMute}
+                            title={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
+                            aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
+                            className={`p-1.5 rounded-full transition ${
+                              voice.isMuted
+                                ? "bg-amber-400 text-slate-950"
+                                : "bg-white/20 hover:bg-white/30 text-white"
+                            }`}
+                          >
+                            {voice.isMuted ? (
+                              <MicOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Mic className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void voice.resumeRemoteAudio()}
+                            title="Enable / refresh speaker audio"
+                            aria-label="Enable speaker audio"
+                            className="p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void voice.hangUp()}
+                        title="End voice call"
+                        aria-label="End voice call"
+                        className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition"
+                      >
+                        <PhoneOff className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {voice.phase === "incoming" ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => void voice.answerIncomingCall()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold shadow-xs transition"
-                    >
-                      <PhoneCall className="w-3 h-3" />
-                      <span>Answer</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void voice.declineIncomingCall()}
-                      aria-label="Decline call"
-                      className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white transition"
-                    >
-                      <PhoneOff className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {voice.phase === "connected" && (
-                      <button
-                        type="button"
-                        onClick={voice.toggleMute}
-                        title={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
-                        aria-label={voice.isMuted ? "Unmute microphone" : "Mute microphone"}
-                        className={`p-1.5 rounded-full transition ${
-                          voice.isMuted
-                            ? "bg-amber-400 text-slate-950"
-                            : "bg-white/20 hover:bg-white/30 text-white"
-                        }`}
-                      >
-                        {voice.isMuted ? (
-                          <MicOff className="w-3.5 h-3.5" />
-                        ) : (
-                          <Mic className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void voice.hangUp()}
-                      title="End voice call"
-                      aria-label="End voice call"
-                      className="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition"
-                    >
-                      <PhoneOff className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                )}
-              </div>
+              {voice.phase === "connected" && voice.audioPlaybackBlocked && (
+                <button
+                  type="button"
+                  onClick={() => void voice.resumeRemoteAudio()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold shadow-xs animate-pulse transition"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Tap to Enable Sound</span>
+                </button>
+              )}
             </div>
           )}
 

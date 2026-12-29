@@ -11,9 +11,14 @@ import {
 } from "@/lib/crm/live-voice";
 
 import {
+  attachRemoteStreamToAudioElement,
   classifyMicrophoneError,
+  collectUnsentCandidates,
   detectMobilePlatform,
+  ensureBidirectionalAudioTransceivers,
   isInAppBrowser,
+  resolveRemoteAudioStream,
+  SILENT_WAV_DATA_URI,
 } from "@/lib/crm/webrtc-client";
 import nextConfig from "../../../next.config";
 
@@ -207,5 +212,87 @@ describe("CRM In-App Live Voice Call Helpers (WebRTC)", () => {
       .flatMap((rule) => rule.headers)
       .find((h) => h.key.toLowerCase() === "permissions-policy");
     expect(policyHeader?.value).toContain("microphone=(self)");
+  });
+
+  it("handles empty event.streams by attaching remote audio track to a stream and enabling it", () => {
+    const fakeTrack = { id: "remote-audio-1", kind: "audio", enabled: false } as unknown as MediaStreamTrack;
+    const added: MediaStreamTrack[] = [];
+    const existingStream = {
+      getTracks: () => added,
+      addTrack: (t: MediaStreamTrack) => added.push(t),
+    } as unknown as MediaStream;
+
+    const resolved = resolveRemoteAudioStream(existingStream, [], fakeTrack);
+    expect(resolved).toBe(existingStream);
+    expect(fakeTrack.enabled).toBe(true);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toBe(fakeTrack);
+  });
+
+  it("clears silent prime src before attaching remote srcObject and reports autoplay blocks", async () => {
+    const fakeStream = { id: "remote-stream" } as unknown as MediaStream;
+    let srcAttr: string | null = SILENT_WAV_DATA_URI;
+    let playShouldFail = true;
+    let isPaused = true;
+
+    const fakeAudio = {
+      srcObject: null as MediaStream | null,
+      muted: true,
+      volume: 0,
+      get paused() {
+        return isPaused;
+      },
+      getAttribute: (name: string) => (name === "src" ? srcAttr : null),
+      removeAttribute: (name: string) => {
+        if (name === "src") srcAttr = null;
+      },
+      pause: () => {
+        isPaused = true;
+      },
+      play: async () => {
+        if (playShouldFail) {
+          throw new Error("NotAllowedError");
+        }
+        isPaused = false;
+      },
+    } as unknown as HTMLAudioElement;
+
+    const blockedResult = await attachRemoteStreamToAudioElement(fakeAudio, fakeStream);
+    expect(srcAttr).toBeNull();
+    expect(fakeAudio.srcObject).toBe(fakeStream);
+    expect(fakeAudio.muted).toBe(false);
+    expect(fakeAudio.volume).toBe(1);
+    expect(blockedResult).toEqual({ playing: false, blocked: true });
+
+    playShouldFail = false;
+    const resumedResult = await attachRemoteStreamToAudioElement(fakeAudio, fakeStream);
+    expect(resumedResult).toEqual({ playing: true, blocked: false });
+  });
+
+  it("upgrades non-sendrecv audio transceivers to sendrecv and filters unsent ICE candidates", () => {
+    const audioTransceiver = {
+      direction: "recvonly",
+      receiver: { track: { kind: "audio" } },
+      sender: { track: null },
+    };
+    const fakePc = {
+      getTransceivers: () => [audioTransceiver],
+    } as unknown as RTCPeerConnection;
+
+    ensureBidirectionalAudioTransceivers(fakePc);
+    expect(audioTransceiver.direction).toBe("sendrecv");
+
+    const sent = new Set(["cand-1"]);
+    const batch = collectUnsentCandidates(
+      [
+        { candidate: "cand-1" },
+        { candidate: "cand-2" },
+        { candidate: "cand-2" },
+        { candidate: "cand-3" },
+        { candidate: "" },
+      ],
+      sent
+    );
+    expect(batch.map((c) => c.candidate)).toEqual(["cand-2", "cand-3"]);
   });
 });
