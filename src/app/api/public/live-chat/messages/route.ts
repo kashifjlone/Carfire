@@ -9,14 +9,20 @@ import {
   type LiveChatBubble,
 } from "@/lib/crm/live-chat";
 import { formatChatTimestamp } from "@/lib/crm/omnichannel";
+import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
 
-const SendBuyerMessageSchema = z.object({
-  message: z
-    .string()
-    .trim()
-    .min(1, "Message cannot be empty.")
-    .max(1500, "Message is too long."),
-});
+const SendBuyerMessageSchema = z
+  .object({
+    message: z
+      .string()
+      .trim()
+      .max(1500, "Message is too long.")
+      .default(""),
+    attachments: ChatAttachmentsArraySchema.optional(),
+  })
+  .refine((d) => d.message.length >= 1 || (d.attachments && d.attachments.length > 0), {
+    message: "Please enter a message or attach a file.",
+  });
 
 function extractBearerToken(request: Request): string | null {
   const auth = request.headers.get("authorization") || "";
@@ -138,6 +144,7 @@ export async function POST(request: Request) {
 
   const nowIso = new Date().toISOString();
   const body = parsed.data.message;
+  const attachments = parsed.data.attachments || [];
 
   const { data: inserted, error } = await admin
     .from("lead_activities")
@@ -150,7 +157,8 @@ export async function POST(request: Request) {
         direction: "inbound",
         senderName: token.buyerName,
         body,
-        note: `Live Chat from ${token.buyerName}: ${body}`,
+        ...(attachments.length > 0 ? { attachments } : {}),
+        note: `Live Chat from ${token.buyerName}: ${body || `${attachments.length} attachment(s)`}`,
       },
     })
     .select("id, created_at")
@@ -176,6 +184,7 @@ export async function POST(request: Request) {
     direction: "inbound",
     senderName: token.buyerName,
     body,
+    ...(attachments.length > 0 ? { attachments } : {}),
     createdAt,
     timestampLabel: formatChatTimestamp(createdAt),
   };

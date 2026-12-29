@@ -17,8 +17,19 @@ import {
   Inbox,
   RefreshCw,
   MessagesSquare,
+  Paperclip,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import {
+  CHAT_ATTACHMENT_ACCEPT_ATTR,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_CHAT_ATTACHMENT_BYTES,
+  type ChatAttachment,
+} from "@/lib/crm/attachments";
+import {
+  ChatAttachmentList,
+  PendingAttachmentTray,
+} from "@/components/chat/ChatAttachmentList";
 import type { LeadItem } from "@/components/admin/LeadsKanban";
 import {
   getLeadActivitiesAction,
@@ -101,6 +112,8 @@ export function UnifiedLeadChatPanel({
   const [smsOptedOut, setSmsOptedOut] = useState(false);
 
   const [draft, setDraft] = useState("");
+  const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [emailSubject, setEmailSubject] = useState(() =>
     lead.vehicleTitle ? `Re: ${lead.vehicleTitle}` : "Your Vehicle Enquiry"
   );
@@ -115,6 +128,7 @@ export function UnifiedLeadChatPanel({
   const [callNote, setCallNote] = useState("");
   const [loggingCall, setLoggingCall] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const templates = useMemo(
@@ -231,18 +245,70 @@ export function UnifiedLeadChatPanel({
     setTimeout(() => setNotice((prev) => (prev === msg ? null : prev)), 3500);
   };
 
+  const handleAdminFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_ATTACHMENTS_PER_MESSAGE - pendingAttachments.length;
+    if (remainingSlots <= 0) {
+      setError(`You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`);
+      return;
+    }
+
+    setError(null);
+    setUploadingFile(true);
+
+    try {
+      for (const file of files.slice(0, remainingSlots)) {
+        if (file.size > MAX_CHAT_ATTACHMENT_BYTES) {
+          setError(`"${file.name}" exceeds the 4 MB file size limit.`);
+          continue;
+        }
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("leadId", lead.id);
+
+        const res = await fetch("/api/admin/chat/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await res.json()) as {
+          success?: boolean;
+          error?: string;
+          attachment?: ChatAttachment;
+        };
+
+        if (!res.ok || !data.success || !data.attachment) {
+          setError(data.error || `Failed to upload "${file.name}".`);
+          continue;
+        }
+
+        setPendingAttachments((prev) => [...prev, data.attachment!]);
+      }
+    } catch {
+      setError("Network error while uploading file.");
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (sending) return;
+    if (sending || uploadingFile) return;
     setError(null);
 
+    const hasAttachments = pendingAttachments.length > 0;
+    const attachmentsPayload = hasAttachments ? pendingAttachments : undefined;
+
     if (composerChannel === "web_chat") {
-      if (!draft.trim()) return;
+      if (!draft.trim() && !hasAttachments) return;
       setSending(true);
       const res = await sendLeadLiveChatReplyAction({
         dealershipId,
         leadId: lead.id,
         body: draft.trim(),
+        attachments: attachmentsPayload,
       });
       setSending(false);
 
@@ -255,6 +321,7 @@ export function UnifiedLeadChatPanel({
         onActivityAdded(res.activity);
       }
       setDraft("");
+      setPendingAttachments([]);
       showNotice("Live Chat reply delivered to buyer's browser.");
       return;
     }
@@ -268,13 +335,16 @@ export function UnifiedLeadChatPanel({
         setError("SMS blocked: buyer opted out via STOP (Spam Act 2003).");
         return;
       }
-      if (!draft.trim()) return;
+      if (!draft.trim() && !hasAttachments) return;
+
+      const smsLinks = pendingAttachments.map((a) => `${a.name}: ${a.url}`).join("\n");
+      const fullSmsBody = [draft.trim(), smsLinks].filter(Boolean).join("\n");
 
       setSending(true);
       const res = await sendLeadSmsAction({
         leadId: lead.id,
         toPhone: lead.phone,
-        message: draft.trim(),
+        message: fullSmsBody,
       });
       setSending(false);
 
@@ -294,7 +364,8 @@ export function UnifiedLeadChatPanel({
           details: {
             channel: "sms",
             direction: "outbound",
-            body: latest.body,
+            body: draft.trim() || latest.body,
+            ...(hasAttachments ? { attachments: pendingAttachments } : {}),
             phoneE164: latest.phoneE164,
             note: `SMS sent: ${latest.body}`,
           },
@@ -302,6 +373,7 @@ export function UnifiedLeadChatPanel({
         });
       }
       setDraft("");
+      setPendingAttachments([]);
       showNotice("SMS sent & logged.");
       return;
     }
@@ -311,7 +383,7 @@ export function UnifiedLeadChatPanel({
         setError("Buyer does not have a valid phone number for WhatsApp.");
         return;
       }
-      if (!draft.trim()) return;
+      if (!draft.trim() && !hasAttachments) return;
 
       setSending(true);
       const res = await logLeadWhatsAppMessageAction({
@@ -320,6 +392,7 @@ export function UnifiedLeadChatPanel({
         toPhone: lead.phone,
         toName: lead.name,
         message: draft.trim(),
+        attachments: attachmentsPayload,
         vehicleTitle: lead.vehicleTitle,
       });
       setSending(false);
@@ -333,6 +406,7 @@ export function UnifiedLeadChatPanel({
         onActivityAdded(res.activity);
       }
       setDraft("");
+      setPendingAttachments([]);
       if (res.waUrl) {
         window.open(res.waUrl, "_blank", "noopener,noreferrer");
       }
@@ -345,8 +419,8 @@ export function UnifiedLeadChatPanel({
       setError("Buyer does not have a valid email address.");
       return;
     }
-    if (!draft.trim() || !emailSubject.trim()) {
-      setError("Please enter both a subject and message for email.");
+    if ((!draft.trim() && !hasAttachments) || !emailSubject.trim()) {
+      setError("Please enter a subject and a message or file attachment.");
       return;
     }
 
@@ -358,6 +432,7 @@ export function UnifiedLeadChatPanel({
       toName: lead.name,
       subject: emailSubject.trim(),
       body: draft.trim(),
+      attachments: attachmentsPayload,
       vehicleTitle: lead.vehicleTitle,
       dealershipName,
     });
@@ -372,6 +447,7 @@ export function UnifiedLeadChatPanel({
       onActivityAdded(res.activity);
     }
     setDraft("");
+    setPendingAttachments([]);
     showNotice(
       res.mode === "live"
         ? "Email sent via Brevo & logged."
@@ -589,7 +665,11 @@ export function UnifiedLeadChatPanel({
             </div>
           )}
 
-          <div>{msg.body}</div>
+          {msg.body && <div>{msg.body}</div>}
+          <ChatAttachmentList
+            attachments={msg.attachments}
+            inverted={isOutbound}
+          />
 
           <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${metaTextClass}`}>
             <span>{msg.timestampLabel}</span>
@@ -602,7 +682,8 @@ export function UnifiedLeadChatPanel({
 
   const canSendCurrent =
     !sending &&
-    Boolean(draft.trim()) &&
+    !uploadingFile &&
+    (Boolean(draft.trim()) || pendingAttachments.length > 0) &&
     (composerChannel === "web_chat" ||
       (composerChannel === "sms" && phoneReady && !smsOptedOut) ||
       (composerChannel === "whatsapp" && phoneReady) ||
@@ -981,8 +1062,46 @@ export function UnifiedLeadChatPanel({
           </div>
         )}
 
+        {/* Pending File Attachments Preview Tray */}
+        <PendingAttachmentTray
+          attachments={pendingAttachments}
+          uploading={uploadingFile}
+          onRemove={(idx) =>
+            setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))
+          }
+        />
+
         {/* Input & Dynamic Send Button */}
         <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={CHAT_ATTACHMENT_ACCEPT_ATTR}
+            onChange={(e) => void handleAdminFileSelected(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={
+              uploadingFile ||
+              pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE ||
+              (composerChannel === "sms" && (!phoneReady || smsOptedOut)) ||
+              (composerChannel === "whatsapp" && !phoneReady) ||
+              (composerChannel === "email" && !emailReady)
+            }
+            onClick={() => fileInputRef.current?.click()}
+            title="Attach photo, PDF, quote, or document (max 4 MB)"
+            aria-label="Attach file"
+            className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 disabled:opacity-45 transition"
+          >
+            {uploadingFile ? (
+              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            ) : (
+              <Paperclip className="w-4 h-4" />
+            )}
+          </button>
+
           <textarea
             rows={2}
             disabled={

@@ -14,20 +14,26 @@ import {
   type UnifiedChatMessage,
 } from "@/lib/crm/omnichannel";
 import { buildLeadReplyToAddress } from "@/lib/crm/inbound-email";
+import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const SendEmailReplySchema = z.object({
-  dealershipId: z.string().min(1),
-  leadId: z.string().min(1),
-  toEmail: z.string().email("Please provide a valid buyer email address."),
-  toName: z.string().min(1),
-  subject: z.string().trim().min(2, "Email subject is required.").max(180),
-  body: z.string().trim().min(2, "Email message cannot be empty.").max(4000),
-  vehicleTitle: z.string().optional(),
-  dealershipName: z.string().optional(),
-  dealershipSlug: z.string().optional(),
-});
+const SendEmailReplySchema = z
+  .object({
+    dealershipId: z.string().min(1),
+    leadId: z.string().min(1),
+    toEmail: z.string().email("Please provide a valid buyer email address."),
+    toName: z.string().min(1),
+    subject: z.string().trim().min(2, "Email subject is required.").max(180),
+    body: z.string().trim().max(4000).default(""),
+    attachments: ChatAttachmentsArraySchema.optional(),
+    vehicleTitle: z.string().optional(),
+    dealershipName: z.string().optional(),
+    dealershipSlug: z.string().optional(),
+  })
+  .refine((d) => d.body.length >= 1 || (d.attachments && d.attachments.length > 0), {
+    message: "Email message or file attachment is required.",
+  });
 
 const SimulateInboundEmailSchema = z.object({
   dealershipId: z.string().min(1),
@@ -38,21 +44,31 @@ const SimulateInboundEmailSchema = z.object({
   body: z.string().trim().min(1, "Reply body cannot be empty.").max(4000),
 });
 
-const SendLiveChatReplySchema = z.object({
-  dealershipId: z.string().min(1),
-  leadId: z.string().min(1),
-  body: z.string().trim().min(1, "Reply cannot be empty.").max(1500),
-  senderName: z.string().trim().max(100).optional(),
-});
+const SendLiveChatReplySchema = z
+  .object({
+    dealershipId: z.string().min(1),
+    leadId: z.string().min(1),
+    body: z.string().trim().max(1500).default(""),
+    attachments: ChatAttachmentsArraySchema.optional(),
+    senderName: z.string().trim().max(100).optional(),
+  })
+  .refine((d) => d.body.length >= 1 || (d.attachments && d.attachments.length > 0), {
+    message: "Reply text or file attachment is required.",
+  });
 
-const LogWhatsAppSchema = z.object({
-  dealershipId: z.string().min(1),
-  leadId: z.string().min(1),
-  toPhone: z.string().min(6, "Valid buyer phone number is required."),
-  toName: z.string().min(1),
-  message: z.string().trim().min(1, "WhatsApp message cannot be empty.").max(2000),
-  vehicleTitle: z.string().optional(),
-});
+const LogWhatsAppSchema = z
+  .object({
+    dealershipId: z.string().min(1),
+    leadId: z.string().min(1),
+    toPhone: z.string().min(6, "Valid buyer phone number is required."),
+    toName: z.string().min(1),
+    message: z.string().trim().max(2000).default(""),
+    attachments: ChatAttachmentsArraySchema.optional(),
+    vehicleTitle: z.string().optional(),
+  })
+  .refine((d) => d.message.length >= 1 || (d.attachments && d.attachments.length > 0), {
+    message: "WhatsApp message or file attachment is required.",
+  });
 
 const LogCallOutcomeSchema = z.object({
   dealershipId: z.string().min(1),
@@ -105,6 +121,10 @@ export async function sendLeadEmailReplyAction(
     }
   }
 
+  const attachments = data.attachments || [];
+  const effectiveBody =
+    data.body || (attachments.length > 0 ? "Please find the attached file(s)." : "");
+
   const replyToEmail = buildLeadReplyToAddress(data.leadId, {
     dealershipSlug: resolvedSlug,
   });
@@ -112,7 +132,7 @@ export async function sendLeadEmailReplyAction(
     toEmail: data.toEmail,
     toName: data.toName,
     subject: data.subject,
-    textContent: data.body,
+    textContent: effectiveBody,
     senderName: data.dealershipName,
     replyTo: replyToEmail
       ? {
@@ -120,6 +140,10 @@ export async function sendLeadEmailReplyAction(
           name: data.dealershipName || "Carfire Dealership",
         }
       : undefined,
+    attachments:
+      attachments.length > 0
+        ? attachments.map((a) => ({ url: a.url, name: a.name }))
+        : undefined,
   });
 
   if (!dispatch.success) {
@@ -137,7 +161,8 @@ export async function sendLeadEmailReplyAction(
     toEmail: data.toEmail,
     subject: data.subject,
     body: data.body,
-    note: `Email sent: ${data.subject}`,
+    ...(attachments.length > 0 ? { attachments } : {}),
+    note: `Email sent: ${data.subject}${attachments.length > 0 ? ` (${attachments.length} attachment${attachments.length > 1 ? "s" : ""})` : ""}`,
     mode: dispatch.mode,
     messageId: dispatch.messageId,
   };
@@ -189,6 +214,7 @@ export async function sendLeadEmailReplyAction(
       direction: "outbound",
       subject: data.subject,
       body: data.body,
+      ...(attachments.length > 0 ? { attachments } : {}),
       status: dispatch.mode,
       createdAt: persistedAt,
       timestampLabel: formatChatTimestamp(persistedAt),
@@ -223,7 +249,11 @@ export async function logLeadWhatsAppMessageAction(
     return { success: false, error: rbac.error || "Forbidden" };
   }
 
-  const waUrl = buildWhatsAppLaunchUrl(data.toPhone, data.message);
+  const attachments = data.attachments || [];
+  const attachmentLinksText = attachments.map((a) => `${a.name}: ${a.url}`).join("\n");
+  const waText = [data.message, attachmentLinksText].filter(Boolean).join("\n\n");
+
+  const waUrl = buildWhatsAppLaunchUrl(data.toPhone, waText);
   if (!waUrl) {
     return {
       success: false,
@@ -237,7 +267,8 @@ export async function logLeadWhatsAppMessageAction(
     direction: "outbound",
     phone: data.toPhone,
     body: data.message,
-    note: `WhatsApp sent: ${data.message}`,
+    ...(attachments.length > 0 ? { attachments } : {}),
+    note: `WhatsApp sent: ${data.message || `${attachments.length} file(s)`}`,
   };
 
   let persistedId = `wa-${Date.now()}`;
@@ -286,6 +317,7 @@ export async function logLeadWhatsAppMessageAction(
       channel: "whatsapp",
       direction: "outbound",
       body: data.message,
+      ...(attachments.length > 0 ? { attachments } : {}),
       status: "opened_whatsapp",
       createdAt: persistedAt,
       timestampLabel: formatChatTimestamp(persistedAt),
@@ -489,13 +521,15 @@ export async function sendLeadLiveChatReplyAction(
     rbac.context?.dealershipName?.trim() ||
     "Dealership Team";
 
+  const attachments = data.attachments || [];
   const nowIso = new Date().toISOString();
   const details: Record<string, unknown> = {
     channel: "web_chat",
     direction: "outbound",
     senderName,
     body: data.body,
-    note: `Live Chat reply (${senderName}): ${data.body}`,
+    ...(attachments.length > 0 ? { attachments } : {}),
+    note: `Live Chat reply (${senderName}): ${data.body || `${attachments.length} attachment(s)`}`,
   };
 
   let persistedId = `webchat-${Date.now()}`;
@@ -540,6 +574,7 @@ export async function sendLeadLiveChatReplyAction(
       direction: "outbound",
       senderName,
       body: data.body,
+      ...(attachments.length > 0 ? { attachments } : {}),
       status: "sent",
       createdAt: persistedAt,
       timestampLabel: formatChatTimestamp(persistedAt),

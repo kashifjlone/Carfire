@@ -16,11 +16,22 @@ import {
   RotateCcw,
   CheckCheck,
   Sparkles,
+  Paperclip,
 } from "lucide-react";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import type { LiveChatBubble } from "@/lib/crm/live-chat";
 import { formatVoiceDuration } from "@/lib/crm/live-voice";
 import { useLiveVoiceCall } from "@/lib/crm/useLiveVoiceCall";
+import {
+  CHAT_ATTACHMENT_ACCEPT_ATTR,
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  MAX_CHAT_ATTACHMENT_BYTES,
+  type ChatAttachment,
+} from "@/lib/crm/attachments";
+import {
+  ChatAttachmentList,
+  PendingAttachmentTray,
+} from "@/components/chat/ChatAttachmentList";
 
 interface StorefrontLiveChatWidgetProps {
   dealershipName: string;
@@ -63,9 +74,12 @@ export function StorefrontLiveChatWidget({
 
   // Active chat composer state
   const [draft, setDraft] = useState("");
+  const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const lastSeenOutboundCountRef = useRef<number>(0);
 
@@ -231,13 +245,71 @@ export function StorefrontLiveChatWidget({
     }
   };
 
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!session || files.length === 0) return;
+
+    const remainingSlots = MAX_ATTACHMENTS_PER_MESSAGE - pendingAttachments.length;
+    if (remainingSlots <= 0) {
+      setError(`You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`);
+      return;
+    }
+
+    setError(null);
+    setUploadingFile(true);
+
+    try {
+      for (const file of files.slice(0, remainingSlots)) {
+        if (file.size > MAX_CHAT_ATTACHMENT_BYTES) {
+          setError(`"${file.name}" exceeds the 4 MB file size limit.`);
+          continue;
+        }
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch("/api/public/live-chat/upload", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.token}`,
+          },
+          body: formData,
+        });
+        const data = (await res.json()) as {
+          success?: boolean;
+          error?: string;
+          attachment?: ChatAttachment;
+        };
+
+        if (res.status === 401 || res.status === 403) {
+          window.localStorage.removeItem(getStorageKey());
+          setSession(null);
+          setError("Your chat session expired. Please start a new chat.");
+          break;
+        }
+
+        if (!res.ok || !data.success || !data.attachment) {
+          setError(data.error || `Could not upload "${file.name}".`);
+          continue;
+        }
+
+        setPendingAttachments((prev) => [...prev, data.attachment!]);
+      }
+    } catch {
+      setError("Network error while uploading file.");
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
   const handleSendFollowUp = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!session || sending || !draft.trim()) return;
+    if (!session || sending || uploadingFile) return;
+    const textToSend = draft.trim();
+    if (!textToSend && pendingAttachments.length === 0) return;
     setError(null);
     setSending(true);
 
-    const textToSend = draft.trim();
     try {
       const res = await fetch("/api/public/live-chat/messages", {
         method: "POST",
@@ -245,7 +317,10 @@ export function StorefrontLiveChatWidget({
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.token}`,
         },
-        body: JSON.stringify({ message: textToSend }),
+        body: JSON.stringify({
+          message: textToSend,
+          attachments: pendingAttachments.length > 0 ? pendingAttachments : undefined,
+        }),
       });
 
       const data = (await res.json()) as {
@@ -269,6 +344,7 @@ export function StorefrontLiveChatWidget({
 
       setMessages((prev) => [...prev, data.message!]);
       setDraft("");
+      setPendingAttachments([]);
     } catch {
       setSending(false);
       setError("Network error. Please try again.");
@@ -646,7 +722,11 @@ export function StorefrontLiveChatWidget({
                             {msg.senderName}
                           </div>
                         )}
-                        <div>{msg.body}</div>
+                        {msg.body && <div>{msg.body}</div>}
+                        <ChatAttachmentList
+                          attachments={msg.attachments}
+                          inverted={isBuyer}
+                        />
                         <div
                           className={`mt-1 flex items-center justify-end gap-1 text-[9.5px] ${
                             isBuyer ? "text-blue-100/85" : "text-slate-400"
@@ -671,28 +751,66 @@ export function StorefrontLiveChatWidget({
               {/* Active Chat Input */}
               <form
                 onSubmit={handleSendFollowUp}
-                className="p-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-end gap-2 shrink-0"
+                className="p-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 space-y-2 shrink-0"
               >
-                <textarea
-                  rows={1}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Type a message..."
-                  className="flex-1 min-w-0 resize-none px-3 py-2 text-xs rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                <PendingAttachmentTray
+                  attachments={pendingAttachments}
+                  uploading={uploadingFile}
+                  onRemove={(idx) =>
+                    setPendingAttachments((prev) => prev.filter((_, i) => i !== idx))
+                  }
                 />
-                <button
-                  type="submit"
-                  disabled={sending || !draft.trim()}
-                  aria-label="Send message"
-                  className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white flex items-center justify-center shadow-sm disabled:opacity-45 shrink-0 transition"
-                >
-                  {sending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-3.5 h-3.5 translate-x-0.5" />
-                  )}
-                </button>
+                <div className="flex items-end gap-1.5">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={CHAT_ATTACHMENT_ACCEPT_ATTR}
+                    onChange={(e) => void handleFileSelected(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      uploadingFile ||
+                      pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE
+                    }
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Attach image or document (max 4 MB)"
+                    aria-label="Attach file"
+                    className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 disabled:opacity-45 transition"
+                  >
+                    {uploadingFile ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                    ) : (
+                      <Paperclip className="w-4 h-4" />
+                    )}
+                  </button>
+                  <textarea
+                    rows={1}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Type a message or attach a file..."
+                    className="flex-1 min-w-0 resize-none px-3 py-2 text-xs rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      sending ||
+                      uploadingFile ||
+                      (!draft.trim() && pendingAttachments.length === 0)
+                    }
+                    aria-label="Send message"
+                    className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white flex items-center justify-center shadow-sm disabled:opacity-45 shrink-0 transition"
+                  >
+                    {sending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5 translate-x-0.5" />
+                    )}
+                  </button>
+                </div>
               </form>
             </>
           )}

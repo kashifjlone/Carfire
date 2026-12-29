@@ -16,6 +16,7 @@ export async function sendTransactionalEmail(params: {
   textContent: string;
   senderName?: string;
   replyTo?: { email: string; name?: string };
+  attachments?: Array<{ url: string; name: string }>;
 }): Promise<EmailDispatchResult> {
   const brevoKey = process.env.BREVO_API_KEY;
   if (!brevoKey || brevoKey.includes("mock") || brevoKey.includes("your_")) {
@@ -42,6 +43,13 @@ export async function sendTransactionalEmail(params: {
         email: params.replyTo.email,
         ...(params.replyTo.name ? { name: params.replyTo.name } : {}),
       };
+    }
+
+    if (params.attachments && params.attachments.length > 0) {
+      payload.attachment = params.attachments.map((att) => ({
+        url: att.url,
+        name: att.name,
+      }));
     }
 
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {

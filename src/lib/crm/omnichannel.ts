@@ -1,5 +1,6 @@
 import type { LeadActivityEntry } from "@/lib/crm/actions";
 import type { SmsMessage } from "@/lib/crm/sms";
+import { extractChatAttachments, type ChatAttachment } from "@/lib/crm/attachments";
 
 export type ChatChannel = "web_chat" | "sms" | "whatsapp" | "email" | "call";
 export type ComposerChannel = "web_chat" | "sms" | "whatsapp" | "email";
@@ -10,6 +11,7 @@ export interface UnifiedChatMessage {
   channel: ChatChannel;
   direction: "outbound" | "inbound" | "system";
   body: string;
+  attachments?: ChatAttachment[];
   subject?: string;
   fromEmail?: string;
   senderName?: string;
@@ -134,7 +136,8 @@ export function mapActivitiesToUnifiedTimeline(
 
     if (channelHint === "web_chat") {
       const body = String(details.body || "").trim();
-      if (!body) continue;
+      const attachments = extractChatAttachments(details.attachments);
+      if (!body && attachments.length === 0) continue;
       const direction = details.direction === "outbound" ? "outbound" : "inbound";
       const senderName =
         typeof details.senderName === "string" && details.senderName.trim()
@@ -146,6 +149,7 @@ export function mapActivitiesToUnifiedTimeline(
         direction,
         senderName,
         body,
+        ...(attachments.length > 0 ? { attachments } : {}),
         status: direction === "inbound" ? "received" : "sent",
         createdAt: act.createdAt,
         timestampLabel: formatChatTimestamp(act.createdAt),
@@ -155,7 +159,8 @@ export function mapActivitiesToUnifiedTimeline(
 
     if (channelHint === "sms") {
       const body = String(details.body || "").trim();
-      if (!body) continue;
+      const attachments = extractChatAttachments(details.attachments);
+      if (!body && attachments.length === 0) continue;
       const direction = details.direction === "inbound" ? "inbound" : "outbound";
       seenSmsBodies.add(`${direction}:${body}`);
       items.push({
@@ -163,6 +168,7 @@ export function mapActivitiesToUnifiedTimeline(
         channel: "sms",
         direction,
         body,
+        ...(attachments.length > 0 ? { attachments } : {}),
         status: direction === "inbound" ? "received" : "sent",
         createdAt: act.createdAt,
         timestampLabel: formatChatTimestamp(act.createdAt),
@@ -183,9 +189,10 @@ export function mapActivitiesToUnifiedTimeline(
       }
 
       const body = String(details.body || details.note || "").trim();
+      const attachments = extractChatAttachments(details.attachments);
       const subject = typeof details.subject === "string" ? details.subject : undefined;
       const fromEmail = typeof details.fromEmail === "string" ? details.fromEmail : undefined;
-      if (!body && !subject) continue;
+      if (!body && !subject && attachments.length === 0) continue;
       const direction = details.direction === "inbound" ? "inbound" : "outbound";
       items.push({
         id: act.id,
@@ -194,6 +201,7 @@ export function mapActivitiesToUnifiedTimeline(
         subject,
         fromEmail,
         body,
+        ...(attachments.length > 0 ? { attachments } : {}),
         status:
           direction === "inbound"
             ? "received"
@@ -208,11 +216,13 @@ export function mapActivitiesToUnifiedTimeline(
 
     if (act.activityType === "whatsapp_click" || channelHint === "whatsapp") {
       const body = String(details.body || details.note || "Opened WhatsApp chat").trim();
+      const attachments = extractChatAttachments(details.attachments);
       items.push({
         id: act.id,
         channel: "whatsapp",
         direction: details.direction === "inbound" ? "inbound" : "outbound",
         body,
+        ...(attachments.length > 0 ? { attachments } : {}),
         status: "opened_whatsapp",
         createdAt: act.createdAt,
         timestampLabel: formatChatTimestamp(act.createdAt),

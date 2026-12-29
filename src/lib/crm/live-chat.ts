@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { formatChatTimestamp } from "@/lib/crm/omnichannel";
+import { extractChatAttachments, type ChatAttachment } from "@/lib/crm/attachments";
 
 export interface LiveChatSessionPayload {
   dealershipId: string;
@@ -13,6 +14,7 @@ export interface LiveChatBubble {
   direction: "inbound" | "outbound";
   senderName: string;
   body: string;
+  attachments?: ChatAttachment[];
   createdAt: string;
   timestampLabel: string;
 }
@@ -120,7 +122,8 @@ export function mapActivitiesToPublicLiveChat(
     if (details.channel !== "web_chat") continue;
 
     const body = String(details.body || "").trim();
-    if (!body) continue;
+    const attachments = extractChatAttachments(details.attachments);
+    if (!body && attachments.length === 0) continue;
 
     const direction = details.direction === "outbound" ? "outbound" : "inbound";
     const senderName =
@@ -135,6 +138,7 @@ export function mapActivitiesToPublicLiveChat(
       direction,
       senderName,
       body,
+      ...(attachments.length > 0 ? { attachments } : {}),
       createdAt: String(row.created_at),
       timestampLabel: formatChatTimestamp(String(row.created_at)),
     });
