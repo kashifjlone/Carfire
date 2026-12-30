@@ -2,32 +2,78 @@ import React from "react";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
+import {
+  getRecentSocialPostLogs,
+  getSocialConnectionSummary,
+} from "@/lib/social/service";
+import { getMetaAppCredentials } from "@/lib/social/meta-graph";
+import { getPendingMetaPagesAction } from "@/lib/social/actions";
 import { SocialMediaHubClient } from "@/components/admin/SocialMediaHubClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSocialMediaPage() {
-  const ctx = await getAuthenticatedTenantContext();
-  const [{ vehicles }, branding] = await Promise.all([
-    fetchTenantVehicles(ctx.dealershipId),
-    getStorefrontBrandingAction(ctx.dealershipId),
+export default async function AdminSocialMediaPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [ctx, resolvedParams] = await Promise.all([
+    getAuthenticatedTenantContext(),
+    searchParams,
   ]);
 
-  const publishedVehicles = vehicles.filter((v) => v.publication_status === "published");
+  const [{ vehicles }, branding, connection, postLogs, pendingPages] =
+    await Promise.all([
+      fetchTenantVehicles(ctx.dealershipId),
+      getStorefrontBrandingAction(ctx.dealershipId),
+      getSocialConnectionSummary(ctx.dealershipId),
+      getRecentSocialPostLogs(ctx.dealershipId, 15),
+      resolvedParams.select_page === "1"
+        ? getPendingMetaPagesAction()
+        : Promise.resolve([]),
+    ]);
+
+  const publishedVehicles = vehicles.filter(
+    (v) => v.publication_status === "published"
+  );
+  const metaCreds = getMetaAppCredentials();
+  const canManageConnection =
+    !ctx.isSupportView && ["owner", "admin", "manager"].includes(ctx.role);
+
+  const metaError =
+    typeof resolvedParams.meta_error === "string"
+      ? resolvedParams.meta_error
+      : null;
+  const metaConnected = resolvedParams.meta_connected === "1";
+  const preselectedVehicleId =
+    typeof resolvedParams.vehicle === "string" ? resolvedParams.vehicle : null;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-black tracking-tight">Social Media &amp; Facebook Marketing</h1>
+        <h1 className="text-2xl font-black tracking-tight">
+          Social Media &amp; Meta Publishing
+        </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Sync your inventory to Facebook &amp; Instagram Dynamic Ads, configure Meta Pixel retargeting, or post free listings to Marketplace.
+          Connect your dealership&apos;s Facebook Page &amp; Instagram Business account to
+          auto-publish vehicles, share carousels in 1 click, and sync Meta Dynamic Ads.
         </p>
       </div>
 
       <SocialMediaHubClient
         publishedVehicles={publishedVehicles}
         dealershipName={ctx.dealershipName}
+        dealershipSlug={ctx.dealershipSlug}
+        primaryDomain={ctx.primaryDomain}
         metaPixelId={branding.metaPixelId || ""}
+        initialConnection={connection}
+        initialPostLogs={postLogs}
+        pendingPages={pendingPages}
+        metaAppConfigured={metaCreds.configured}
+        canManageConnection={canManageConnection}
+        metaConnectedFlag={metaConnected}
+        metaErrorCode={metaError}
+        preselectedVehicleId={preselectedVehicleId}
       />
     </div>
   );

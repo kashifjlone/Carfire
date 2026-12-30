@@ -1,52 +1,798 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Share2, Copy, Check, ExternalLink, Megaphone, CheckCircle2, Settings } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Share2,
+  Copy,
+  Check,
+  ExternalLink,
+  Megaphone,
+  CheckCircle2,
+  Settings,
+  Send,
+  Zap,
+  AlertCircle,
+  Unlink,
+  RefreshCw,
+  Loader2,
+  Clock,
+  ChevronDown,
+  ChevronUp,
+  Info,
+} from "lucide-react";
 import type { Vehicle } from "@/lib/types/inventory";
 import { formatAud } from "@/lib/utils";
 import { FbMarketplaceModal } from "@/components/admin/FbMarketplaceModal";
+import { SocialPostComposerModal } from "@/components/admin/SocialPostComposerModal";
+import type {
+  SocialConnectionSummary,
+  SocialPostLogItem,
+} from "@/lib/social/service";
+import type { SocialPlatform } from "@/lib/social/caption-builder";
+import {
+  disconnectMetaSocialAction,
+  selectPendingMetaPageAction,
+  updateSocialAutoPostSettingsAction,
+  type SafePendingMetaPage,
+} from "@/lib/social/actions";
+
+const META_ERROR_MESSAGES: Record<string, string> = {
+  not_configured:
+    "Meta App credentials (META_APP_ID & META_APP_SECRET) are not configured on the server yet. Open the Setup Guide below to enable 1-click dealer connections.",
+  cancelled: "Facebook & Instagram connection was cancelled before authorization completed.",
+  invalid_callback: "Incomplete callback received from Meta. Please try connecting again.",
+  invalid_state: "Security verification expired or mismatched. Please click Connect again.",
+  tenant_mismatch: "Session changed during login. Please log in to your dealership and try again.",
+  forbidden: "Only Dealership Owners, Admins, or Managers can connect social accounts.",
+  support_view: "Connecting social pages is disabled in Read-Only Support View.",
+  no_pages:
+    "No Facebook Pages were returned for your Facebook profile. Make sure you are an Admin of your dealership's Facebook Page and ticked it during Meta login.",
+  save_failed: "Could not save your Facebook Page connection. Please try again.",
+  exchange_failed:
+    "Meta token exchange failed. Check that your Callback URL is whitelisted in Meta App → Facebook Login Settings.",
+};
+
+interface SocialMediaHubClientProps {
+  publishedVehicles: Vehicle[];
+  dealershipName: string;
+  dealershipSlug?: string | null;
+  primaryDomain?: string | null;
+  metaPixelId: string;
+  initialConnection: SocialConnectionSummary | null;
+  initialPostLogs: SocialPostLogItem[];
+  pendingPages: SafePendingMetaPage[];
+  metaAppConfigured: boolean;
+  canManageConnection: boolean;
+  metaConnectedFlag?: boolean;
+  metaErrorCode?: string | null;
+  preselectedVehicleId?: string | null;
+}
 
 export function SocialMediaHubClient({
   publishedVehicles,
   dealershipName,
+  dealershipSlug,
+  primaryDomain,
   metaPixelId,
-}: {
-  publishedVehicles: Vehicle[];
-  dealershipName: string;
-  metaPixelId: string;
-}) {
+  initialConnection,
+  initialPostLogs,
+  pendingPages: initialPendingPages,
+  metaAppConfigured,
+  canManageConnection,
+  metaConnectedFlag = false,
+  metaErrorCode = null,
+  preselectedVehicleId = null,
+}: SocialMediaHubClientProps) {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
-  const [fbVehicle, setFbVehicle] = useState<Vehicle | null>(null);
+  const [copiedCallback, setCopiedCallback] = useState(false);
+  const [fbMarketplaceVehicle, setFbMarketplaceVehicle] = useState<Vehicle | null>(null);
+  const [composerVehicle, setComposerVehicle] = useState<Vehicle | null>(null);
+
+  const [connection, setConnection] = useState<SocialConnectionSummary | null>(
+    initialConnection
+  );
+  const [pendingPages, setPendingPages] = useState<SafePendingMetaPage[]>(
+    initialPendingPages
+  );
+  const [selectingPageId, setSelectingPageId] = useState<string | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  // Auto-post settings state
+  const [autoPostOnPublish, setAutoPostOnPublish] = useState<boolean>(
+    initialConnection?.autoPostOnPublish ?? false
+  );
+  const [autoPostTargets, setAutoPostTargets] = useState<SocialPlatform[]>(
+    initialConnection?.autoPostTargets ?? ["facebook"]
+  );
+  const [defaultHashtags, setDefaultHashtags] = useState<string>(
+    initialConnection?.defaultHashtags ?? "#UsedCarsAustralia #DriveAway #CarSales"
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(
+    metaErrorCode ? META_ERROR_MESSAGES[metaErrorCode] || "Could not connect Meta account." : null
+  );
+  const [showSetupGuide, setShowSetupGuide] = useState(!metaAppConfigured);
+
+  useEffect(() => {
+    setConnection(initialConnection);
+    if (initialConnection) {
+      setAutoPostOnPublish(initialConnection.autoPostOnPublish);
+      setAutoPostTargets(initialConnection.autoPostTargets);
+      setDefaultHashtags(initialConnection.defaultHashtags);
+    }
+  }, [initialConnection]);
+
+  // If navigated with ?vehicle=<id> from Inventory Manage modal, open Social Composer automatically
+  useEffect(() => {
+    if (!preselectedVehicleId || !connection) return;
+    const match = publishedVehicles.find((v) => v.id === preselectedVehicleId);
+    if (match) {
+      setComposerVehicle(match);
+    }
+  }, [preselectedVehicleId, connection, publishedVehicles]);
 
   const origin =
     typeof window !== "undefined" && window.location.origin
       ? window.location.origin
-      : "https://carfire-australia.vercel.app";
+      : "https://carfire.co.uk";
 
   const feedUrl = `${origin}/api/feeds/facebook-aia.xml`;
+  const callbackUrl = `${origin}/api/admin/social/meta/callback`;
 
-  const handleCopyFeed = async () => {
+  const handleCopy = async (text: string, which: "feed" | "callback") => {
     try {
-      await navigator.clipboard.writeText(feedUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      if (which === "feed") {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } else {
+        setCopiedCallback(true);
+        setTimeout(() => setCopiedCallback(false), 2000);
+      }
     } catch {
       // Ignore clipboard failure
     }
   };
 
+  const handleSelectPendingPage = async (pageId: string) => {
+    setSelectingPageId(pageId);
+    setActionError(null);
+    const res = await selectPendingMetaPageAction(pageId);
+    setSelectingPageId(null);
+    if (!res.success || !res.connection) {
+      setActionError(res.error || "Could not connect selected Facebook Page.");
+      return;
+    }
+    setConnection(res.connection);
+    setPendingPages([]);
+    router.replace("/admin/marketing/social?meta_connected=1");
+    router.refresh();
+  };
+
+  const handleToggleAutoTarget = (platform: SocialPlatform) => {
+    if (platform === "instagram" && !connection?.instagramAccountId) return;
+    setAutoPostTargets((prev) => {
+      if (prev.includes(platform)) {
+        if (prev.length === 1) return prev; // Keep at least 1 selected
+        return prev.filter((p) => p !== platform);
+      }
+      return [...prev, platform];
+    });
+  };
+
+  const handleSaveAutoPostSettings = async () => {
+    setSavingSettings(true);
+    setActionError(null);
+    setSettingsSavedMsg(null);
+    const res = await updateSocialAutoPostSettingsAction({
+      autoPostOnPublish,
+      autoPostTargets,
+      defaultHashtags,
+    });
+    setSavingSettings(false);
+    if (!res.success) {
+      setActionError(res.error || "Failed to save auto-post settings.");
+      return;
+    }
+    setSettingsSavedMsg("Auto-post settings saved!");
+    setTimeout(() => setSettingsSavedMsg(null), 3000);
+    router.refresh();
+  };
+
+  const handleDisconnect = async () => {
+    if (!confirm("Disconnect your Facebook Page & Instagram account from Carfire?")) return;
+    setDisconnecting(true);
+    setActionError(null);
+    const res = await disconnectMetaSocialAction();
+    setDisconnecting(false);
+    if (!res.success) {
+      setActionError(res.error || "Could not disconnect account.");
+      return;
+    }
+    setConnection(null);
+    router.refresh();
+  };
+
   return (
     <div className="space-y-6">
+      {/* Status Feedback Banners */}
+      {metaConnectedFlag && connection && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>
+            Connected to <strong>{connection.facebookPageName}</strong>
+            {connection.instagramUsername ? ` & Instagram @${connection.instagramUsername}` : ""}!
+            You can now publish vehicles directly in 1 click or turn on Auto-Post.
+          </span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {/* Multi-Page Picker (shown when dealer manages 2+ Facebook Pages) */}
+      {pendingPages.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border-2 border-blue-500 rounded-2xl p-5 shadow-md space-y-4">
+          <div>
+            <h2 className="text-sm font-black text-slate-900 dark:text-white">
+              Choose Your Dealership&apos;s Facebook Page
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Your Facebook account manages multiple pages. Select which page belongs to{" "}
+              <strong>{dealershipName}</strong>:
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {pendingPages.map((page) => (
+              <button
+                key={page.facebookPageId}
+                type="button"
+                disabled={selectingPageId !== null}
+                onClick={() => void handleSelectPendingPage(page.facebookPageId)}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition disabled:opacity-60"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {page.facebookPagePictureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={page.facebookPagePictureUrl}
+                      alt={page.facebookPageName}
+                      className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      {page.facebookPageName.slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs font-black truncate">{page.facebookPageName}</div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {page.instagramUsername
+                        ? `Linked IG: @${page.instagramUsername}`
+                        : "Facebook Page only (no IG linked)"}
+                    </div>
+                  </div>
+                </div>
+                {selectingPageId === page.facebookPageId ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold shrink-0">
+                    Select
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Phase 1 Hero Card: Facebook Page & Instagram Direct Connection */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div className="p-5 bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider">
+              <Zap className="w-3 h-3" />
+              <span>Phase 1 • Direct Page Publishing</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-black">
+              Facebook Page &amp; Instagram Business Connection
+            </h2>
+            <p className="text-xs text-blue-100 max-w-xl">
+              Connect your dealership&apos;s Facebook Page &amp; linked Instagram Business account
+              once to publish vehicle carousels in 1 click or automatically whenever new stock goes
+              live.
+            </p>
+          </div>
+
+          {canManageConnection && (
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href="/api/admin/social/meta/connect"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-blue-50 text-xs font-extrabold shadow-md transition"
+              >
+                {connection ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Switch / Reconnect Page</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Connect Facebook &amp; Instagram</span>
+                  </>
+                )}
+              </a>
+            </div>
+          )}
+        </div>
+
+        {/* Connected State Details + Auto-Post Controls */}
+        {connection ? (
+          <div className="p-5 space-y-5">
+            {connection.status === "expired" && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center justify-between gap-2">
+                <span>
+                  Your Meta Page session expired. Click &ldquo;Switch / Reconnect Page&rdquo; above
+                  to refresh access.
+                </span>
+              </div>
+            )}
+
+            {/* Connected Accounts Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Facebook Page Badge */}
+              <div className="p-3.5 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {connection.facebookPagePictureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={connection.facebookPagePictureUrl}
+                      alt={connection.facebookPageName}
+                      className="w-10 h-10 rounded-xl object-cover shrink-0 border border-blue-200"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      f
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">
+                      Facebook Page Connected
+                    </div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+                      {connection.facebookPageName}
+                    </div>
+                  </div>
+                </div>
+                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+              </div>
+
+              {/* Instagram Account Badge */}
+              <div
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                  connection.instagramAccountId
+                    ? "border-pink-200/80 dark:border-pink-900/60 bg-pink-50/50 dark:bg-pink-950/20"
+                    : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {connection.instagramProfilePictureUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={connection.instagramProfilePictureUrl}
+                      alt={connection.instagramUsername || "Instagram"}
+                      className="w-10 h-10 rounded-xl object-cover shrink-0 border border-pink-200"
+                    />
+                  ) : (
+                    <div
+                      className={`w-10 h-10 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
+                        connection.instagramAccountId
+                          ? "bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white"
+                          : "bg-slate-200 dark:bg-slate-700 text-slate-500"
+                      }`}
+                    >
+                      IG
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase text-pink-600 dark:text-pink-400">
+                      {connection.instagramAccountId
+                        ? "Instagram Business Linked"
+                        : "Instagram Not Linked Yet"}
+                    </div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+                      {connection.instagramUsername
+                        ? `@${connection.instagramUsername}`
+                        : "Link IG Business in FB Page Settings"}
+                    </div>
+                  </div>
+                </div>
+                {connection.instagramAccountId && (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                )}
+              </div>
+            </div>
+
+            {/* Auto-Post on Vehicle Publish Settings */}
+            {canManageConnection && (
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Auto-Post When a Vehicle Is Published</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Automatically publish newly published vehicles (with ACL Drive-Away price,
+                      gallery photos &amp; direct VDP link) to your selected channels.
+                    </p>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={autoPostOnPublish}
+                      onChange={(e) => setAutoPostOnPublish(e.target.checked)}
+                      className="w-4 h-4 rounded accent-blue-600"
+                    />
+                    <span className="font-bold">
+                      {autoPostOnPublish ? "Enabled" : "Disabled"}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Auto-Post Channels
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleAutoTarget("facebook")}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                          autoPostTargets.includes("facebook")
+                            ? "bg-blue-600 text-white border-blue-600"
+                            : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Facebook Page
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!connection.instagramAccountId}
+                        onClick={() => handleToggleAutoTarget("instagram")}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition disabled:opacity-45 ${
+                          autoPostTargets.includes("instagram") && connection.instagramAccountId
+                            ? "bg-pink-600 text-white border-pink-600"
+                            : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Instagram Carousel
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="default-social-hashtags"
+                      className="block text-[11px] font-bold text-slate-600 dark:text-slate-300"
+                    >
+                      Default Hashtags
+                    </label>
+                    <input
+                      id="default-social-hashtags"
+                      type="text"
+                      value={defaultHashtags}
+                      onChange={(e) => setDefaultHashtags(e.target.value)}
+                      placeholder="#UsedCarsAustralia #DriveAway #CarSales"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={disconnecting}
+                    onClick={() => void handleDisconnect()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[11px] font-bold transition disabled:opacity-50"
+                  >
+                    {disconnecting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Unlink className="w-3.5 h-3.5" />
+                    )}
+                    <span>Disconnect Meta Account</span>
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {settingsSavedMsg && (
+                      <span className="text-[11px] font-bold text-emerald-600">
+                        {settingsSavedMsg}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={savingSettings}
+                      onClick={() => void handleSaveAutoPostSettings()}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-[11px] font-extrabold transition disabled:opacity-50"
+                    >
+                      {savingSettings && <Loader2 className="w-3 h-3 animate-spin" />}
+                      <span>Save Auto-Post Settings</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="p-5 space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                <div className="font-bold text-slate-900 dark:text-white">
+                  1. One-Click Multi-Photo Posts
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Publish up to 10 R2 vehicle photos directly to Facebook Feed &amp; Instagram
+                  Carousels with Drive-Away pricing.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                <div className="font-bold text-slate-900 dark:text-white">
+                  2. Auto-Post New Arrivals
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Turn on Auto-Post so every new car published in Inventory lands on your Page
+                  automatically.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                <div className="font-bold text-slate-900 dark:text-white">
+                  3. Dealership-Isolated Tokens
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Each dealership connects its own Page securely using AES-256-GCM encrypted Page
+                  Access Tokens.
+                </p>
+              </div>
+            </div>
+
+            {/* SaaS Owner Meta App Setup Checklist (auto-expanded if env vars not configured yet) */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowSetupGuide((prev) => !prev)}
+                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-blue-500" />
+                  <span>
+                    {metaAppConfigured
+                      ? "Dealer Requirements (Facebook Page + Instagram Business)"
+                      : "Platform Setup Needed: Add META_APP_ID & META_APP_SECRET (2-Min Guide)"}
+                  </span>
+                </span>
+                {showSetupGuide ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </button>
+
+              {showSetupGuide && (
+                <div className="p-4 space-y-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {!metaAppConfigured && (
+                    <>
+                      <p>
+                        <strong>For SaaS Owner (One-Time Setup on developers.facebook.com):</strong>
+                      </p>
+                      <ol className="list-decimal list-inside space-y-1">
+                        <li>
+                          Create a Meta App (Business type) and add{" "}
+                          <strong>Facebook Login for Business</strong> +{" "}
+                          <strong>Instagram Graph API</strong>.
+                        </li>
+                        <li>
+                          Add this exact <strong>Valid OAuth Redirect URI</strong>:
+                          <div className="mt-1 flex items-center gap-2">
+                            <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-[10.5px] truncate">
+                              {callbackUrl}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(callbackUrl, "callback")}
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
+                            >
+                              {copiedCallback ? "Copied!" : "Copy URI"}
+                            </button>
+                          </div>
+                        </li>
+                        <li>
+                          Set <code className="font-mono">META_APP_ID</code> and{" "}
+                          <code className="font-mono">META_APP_SECRET</code> (plus optional{" "}
+                          <code className="font-mono">SOCIAL_TOKEN_ENCRYPTION_KEY</code>) in Vercel
+                          Environment Variables and redeploy.
+                        </li>
+                      </ol>
+                    </>
+                  )}
+                  <p className="pt-1 text-slate-500">
+                    <strong>For Dealers:</strong> To publish to Instagram as well as Facebook,
+                    switch your Instagram account to <strong>Professional (Business/Creator)</strong>{" "}
+                    and link it to your dealership&apos;s Facebook Page in Meta Business Suite before
+                    connecting.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Published Stock: 1-Click Publish to Facebook & Instagram + Free Marketplace Copy */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black">
+              Publish Vehicles to Facebook, Instagram &amp; Marketplace
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Post live carousels directly to your connected Page &amp; Instagram, or copy formatted
+              Marketplace listings in 1 click.
+            </p>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            {publishedVehicles.length} Published Vehicles
+          </span>
+        </div>
+
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {publishedVehicles.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500">
+              Publish vehicles in Inventory to post them to Facebook, Instagram &amp; Marketplace.
+            </div>
+          ) : (
+            publishedVehicles.map((v) => (
+              <div
+                key={v.id}
+                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-bold truncate">
+                    {v.year} {v.make} {v.model} {v.variant || ""}
+                  </div>
+                  <div className="text-xs text-slate-500 font-mono">
+                    Stock #{v.stock_number} • {formatAud(v.total_price_cents)} Drive Away
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {connection ? (
+                    <button
+                      type="button"
+                      onClick={() => setComposerVehicle(v)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-pink-600 hover:from-blue-700 hover:to-pink-700 text-white text-xs font-extrabold shadow-xs transition"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        Publish to FB{connection.instagramAccountId ? " / IG" : ""}
+                      </span>
+                    </button>
+                  ) : (
+                    <a
+                      href="/api/admin/social/meta/connect"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 transition"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>Connect to Post</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFbMarketplaceVehicle(v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Marketplace Copy</span>
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Recent Direct Social Publishing History */}
+      {initialPostLogs.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-black">Recent Facebook &amp; Instagram Posts</h3>
+            <span className="text-[11px] text-slate-400">Latest {initialPostLogs.length}</span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            {initialPostLogs.map((log) => (
+              <div
+                key={log.id}
+                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        log.platform === "instagram"
+                          ? "bg-pink-500/10 text-pink-600 dark:text-pink-400"
+                          : "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                      }`}
+                    >
+                      {log.platform}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        log.status === "published"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                      }`}
+                    >
+                      {log.status === "published" ? "Published" : "Failed"}
+                    </span>
+                    {log.triggeredBy === "auto_publish" && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                        Auto-Post
+                      </span>
+                    )}
+                    <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {log.vehicleTitle || "Vehicle Post"}
+                    </span>
+                  </div>
+                  {log.errorMessage && (
+                    <div className="text-[11px] text-rose-600 dark:text-rose-400">
+                      {log.errorMessage}
+                    </div>
+                  )}
+                  <div className="text-[10.5px] text-slate-400 inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    <span>{new Date(log.createdAt).toLocaleString("en-AU")}</span>
+                  </div>
+                </div>
+
+                {log.permalinkUrl && (
+                  <a
+                    href={log.permalinkUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-bold shrink-0 transition"
+                  >
+                    <span>View Live</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Meta Catalog Feed & Meta Pixel Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Facebook AIA Catalog Feed */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-black">Facebook &amp; Instagram Dynamic Ads (AIA)</h2>
+              <h2 className="text-sm font-black">
+                Facebook &amp; Instagram Dynamic Ads (AIA)
+              </h2>
               <p className="text-xs text-slate-500 mt-1">
                 Paste this XML feed into Meta Commerce Manager to automatically advertise all{" "}
-                {publishedVehicles.length} published vehicles across Facebook Marketplace, Feed &amp; Instagram.
+                {publishedVehicles.length} published vehicles across Facebook Marketplace, Feed
+                &amp; Instagram.
               </p>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
@@ -61,10 +807,14 @@ export function SocialMediaHubClient({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleCopyFeed}
+              onClick={() => void handleCopy(feedUrl, "feed")}
               className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
               <span>{copied ? "Copied Feed URL" : "Copy Catalog Feed URL"}</span>
             </button>
             <a
@@ -99,7 +849,8 @@ export function SocialMediaHubClient({
               )}
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Automatically tracks vehicle views and buyer leads on your public storefront so you can retarget interested shoppers on Facebook &amp; Instagram.
+              Automatically tracks vehicle views and buyer leads on your public storefront so you
+              can retarget interested shoppers on Facebook &amp; Instagram.
             </p>
           </div>
 
@@ -113,49 +864,22 @@ export function SocialMediaHubClient({
         </div>
       </div>
 
-      {/* 1-Click Free Facebook Marketplace Posts */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <h3 className="text-sm font-black">1-Click Free Facebook Marketplace Posts</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Copy formatted vehicle details, download the cover photo, and post to Facebook Marketplace in 20 seconds with zero ban risk.
-          </p>
-        </div>
-
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {publishedVehicles.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              Publish vehicles in Inventory to post them to Facebook Marketplace.
-            </div>
-          ) : (
-            publishedVehicles.map((v) => (
-              <div key={v.id} className="p-4 sm:px-5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold truncate">
-                    {v.year} {v.make} {v.model} {v.variant || ""}
-                  </div>
-                  <div className="text-xs text-slate-500 font-mono">
-                    Stock #{v.stock_number} • {formatAud(v.total_price_cents)} Drive Away
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFbVehicle(v)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shrink-0"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>Post to FB</span>
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      <FbMarketplaceModal
-        vehicle={fbVehicle}
+      {/* Direct Meta FB/IG Post Composer Modal */}
+      <SocialPostComposerModal
+        vehicle={composerVehicle}
+        connection={connection}
         dealershipName={dealershipName}
-        onClose={() => setFbVehicle(null)}
+        primaryDomain={primaryDomain}
+        dealershipSlug={dealershipSlug}
+        onClose={() => setComposerVehicle(null)}
+        onPublished={() => router.refresh()}
+      />
+
+      {/* Free FB Marketplace Copy/Download Modal */}
+      <FbMarketplaceModal
+        vehicle={fbMarketplaceVehicle}
+        dealershipName={dealershipName}
+        onClose={() => setFbMarketplaceVehicle(null)}
       />
     </div>
   );

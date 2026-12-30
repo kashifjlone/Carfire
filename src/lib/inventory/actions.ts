@@ -9,6 +9,7 @@ import { VehicleFormSchema, generateVehicleSlug } from "@/lib/validations/vehicl
 import { BUCKET_NAME, buildVehicleMediaKey, createPresignedUploadUrl, s3Client } from "@/lib/storage/s3";
 import { assertCanPublishVehicles } from "@/lib/billing/entitlements";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
+import { maybeAutoPostPublishedVehicle } from "@/lib/social/service";
 import type { PublicationStatus, Availability } from "@/lib/types/inventory";
 
 export interface ActionResult<T = unknown> {
@@ -153,6 +154,15 @@ export async function createVehicleAction(rawInput: unknown): Promise<ActionResu
         }))
       );
     }
+  }
+
+  // 4. Optional non-blocking auto-post to connected Facebook Page / Instagram if enabled
+  if (data.publicationStatus === "published") {
+    void maybeAutoPostPublishedVehicle({
+      dealershipId: data.dealershipId,
+      vehicleId: vehicle.id,
+      actorUserId: rbac.context.userId,
+    });
   }
 
   revalidatePath("/admin/inventory");
@@ -440,6 +450,19 @@ export async function updateVehicleAction(
     }
   }
 
+  // Trigger non-blocking auto-post when transitioning from non-published -> published
+  if (
+    data.publicationStatus === "published" &&
+    currentRow &&
+    currentRow.publication_status !== "published"
+  ) {
+    void maybeAutoPostPublishedVehicle({
+      dealershipId: data.dealershipId,
+      vehicleId,
+      actorUserId: rbac.context.userId,
+    });
+  }
+
   revalidatePath("/admin/inventory");
   revalidatePath("/inventory");
   revalidatePath("/storefront");
@@ -673,22 +696,25 @@ export async function setVehiclePublicationStatusAction({
   }
   const supabase = createServiceRoleClient() || (await createClient());
 
-  if (status === "published") {
-    const { data: currentRow } = await supabase
-      .from("vehicles")
-      .select("publication_status")
-      .eq("id", vehicleId)
-      .eq("dealership_id", dealershipId)
-      .maybeSingle();
+  const wasPreviouslyPublished = Boolean(
+    status === "published" &&
+      (
+        await supabase
+          .from("vehicles")
+          .select("publication_status")
+          .eq("id", vehicleId)
+          .eq("dealership_id", dealershipId)
+          .maybeSingle()
+      ).data?.publication_status === "published"
+  );
 
-    if (currentRow && currentRow.publication_status !== "published") {
-      const quota = await assertCanPublishVehicles({
-        dealershipId,
-        incomingAdditionalPublished: 1,
-      });
-      if (!quota.allowed) {
-        return { success: false, error: quota.error || "Published vehicle plan limit reached." };
-      }
+  if (status === "published" && !wasPreviouslyPublished) {
+    const quota = await assertCanPublishVehicles({
+      dealershipId,
+      incomingAdditionalPublished: 1,
+    });
+    if (!quota.allowed) {
+      return { success: false, error: quota.error || "Published vehicle plan limit reached." };
     }
   }
 
@@ -704,6 +730,14 @@ export async function setVehiclePublicationStatusAction({
 
   if (error) {
     return { success: false, error: error.message };
+  }
+
+  if (status === "published" && !wasPreviouslyPublished) {
+    void maybeAutoPostPublishedVehicle({
+      dealershipId,
+      vehicleId,
+      actorUserId: rbac.context?.userId,
+    });
   }
 
   revalidatePath("/inventory");

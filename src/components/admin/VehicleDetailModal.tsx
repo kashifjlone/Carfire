@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   X,
   Pencil,
@@ -15,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Receipt,
+  Share2,
 } from "lucide-react";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types/inventory";
@@ -428,6 +430,17 @@ export function VehicleDetailModal({
                 </>
               )}
             </button>
+
+            {isPublished && (
+              <Link
+                href={`/admin/marketing/social?vehicle=${encodeURIComponent(vehicle.id)}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-pink-600 hover:from-blue-700 hover:to-pink-700 text-white text-xs font-bold transition shadow-sm"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Post FB / IG</span>
+              </Link>
+            )}
 
             {onCreateDeal && vehicle.availability !== "sold" && (
               <button
