@@ -3,6 +3,7 @@ import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import {
+  getRecentMetaLeadAdEvents,
   getRecentSocialPostLogs,
   getSocialConnectionSummary,
 } from "@/lib/social/service";
@@ -22,12 +23,13 @@ export default async function AdminSocialMediaPage({
     searchParams,
   ]);
 
-  const [{ vehicles }, branding, connection, postLogs, pendingPages] =
+  const [{ vehicles }, branding, connection, postLogs, leadAdEvents, pendingPages] =
     await Promise.all([
       fetchTenantVehicles(ctx.dealershipId),
       getStorefrontBrandingAction(ctx.dealershipId),
       getSocialConnectionSummary(ctx.dealershipId),
       getRecentSocialPostLogs(ctx.dealershipId, 15),
+      getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
       resolvedParams.select_page === "1"
         ? getPendingMetaPagesAction()
         : Promise.resolve([]),
@@ -37,6 +39,9 @@ export default async function AdminSocialMediaPage({
     (v) => v.publication_status === "published"
   );
   const metaCreds = getMetaAppCredentials();
+  const metaWebhookVerifyConfigured = Boolean(
+    process.env.META_WEBHOOK_VERIFY_TOKEN?.trim()
+  );
   const canManageConnection =
     !ctx.isSupportView && ["owner", "admin", "manager"].includes(ctx.role);
 
@@ -68,8 +73,10 @@ export default async function AdminSocialMediaPage({
         metaPixelId={branding.metaPixelId || ""}
         initialConnection={connection}
         initialPostLogs={postLogs}
+        initialLeadAdEvents={leadAdEvents}
         pendingPages={pendingPages}
         metaAppConfigured={metaCreds.configured}
+        metaWebhookVerifyConfigured={metaWebhookVerifyConfigured}
         canManageConnection={canManageConnection}
         metaConnectedFlag={metaConnected}
         metaErrorCode={metaError}

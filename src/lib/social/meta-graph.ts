@@ -10,10 +10,36 @@ export const META_PHASE1_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
   "pages_manage_posts",
+  "pages_manage_metadata",
   "instagram_basic",
   "instagram_content_publish",
   "business_management",
 ] as const;
+
+export const META_LEAD_ADS_EXTRA_SCOPES = [
+  "leads_retrieval",
+] as const;
+
+export interface MetaLeadgenDetailResponse {
+  id: string;
+  created_time?: string;
+  field_data?: Array<{ name: string; values?: string[] }>;
+  ad_id?: string;
+  ad_name?: string;
+  adset_name?: string;
+  campaign_id?: string;
+  campaign_name?: string;
+  form_id?: string;
+  platform?: string;
+  is_organic?: boolean;
+}
+
+export interface MetaLeadgenFormSummary {
+  id: string;
+  name: string;
+  status?: string;
+  leadsCount: number;
+}
 
 export interface ManagedMetaPage {
   facebookPageId: string;
@@ -48,14 +74,18 @@ export function buildMetaOAuthAuthorizeUrl(params: {
   state: string;
   redirectUri: string;
   appId?: string;
+  includeLeadAds?: boolean;
 }): string {
   const appId = params.appId || getMetaAppCredentials().appId;
+  const scopes = params.includeLeadAds
+    ? [...META_PHASE1_SCOPES, ...META_LEAD_ADS_EXTRA_SCOPES]
+    : [...META_PHASE1_SCOPES];
   const url = new URL(META_OAUTH_DIALOG_BASE);
   url.searchParams.set("client_id", appId);
   url.searchParams.set("redirect_uri", params.redirectUri);
   url.searchParams.set("state", params.state);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", META_PHASE1_SCOPES.join(","));
+  url.searchParams.set("scope", scopes.join(","));
   // Prompt dealer to select which Facebook Pages & IG accounts to grant
   url.searchParams.set("auth_type", "rerequest");
   return url.toString();
@@ -389,4 +419,110 @@ export async function publishToInstagramAccount(params: {
     externalPostId: published.id,
     permalinkUrl,
   };
+}
+
+/**
+ * Subscribes a dealership's connected Facebook Page to Meta's `leadgen` webhook field
+ * so Facebook & Instagram Lead Ad submissions arrive in real time.
+ */
+export async function subscribePageToLeadgenWebhook(params: {
+  pageId: string;
+  pageAccessToken: string;
+}): Promise<{ success: boolean }> {
+  const body = new URLSearchParams({
+    subscribed_fields: "leadgen",
+    access_token: params.pageAccessToken,
+  });
+
+  await metaGraphJson<{ success?: boolean }>(
+    `${META_GRAPH_BASE}/${encodeURIComponent(params.pageId)}/subscribed_apps`,
+    { method: "POST", body }
+  );
+  return { success: true };
+}
+
+/**
+ * Unsubscribes a dealership's Facebook Page from `leadgen` webhook notifications.
+ */
+export async function unsubscribePageFromLeadgenWebhook(params: {
+  pageId: string;
+  pageAccessToken: string;
+}): Promise<{ success: boolean }> {
+  const url = new URL(
+    `${META_GRAPH_BASE}/${encodeURIComponent(params.pageId)}/subscribed_apps`
+  );
+  url.searchParams.set("subscribed_fields", "leadgen");
+  url.searchParams.set("access_token", params.pageAccessToken);
+
+  await metaGraphJson<{ success?: boolean }>(url.toString(), { method: "DELETE" });
+  return { success: true };
+}
+
+/**
+ * Fetches full buyer details and form Q&As for a single Meta Lead Ad submission (`leadgen_id`).
+ */
+export async function fetchMetaLeadgenDetails(params: {
+  leadgenId: string;
+  pageAccessToken: string;
+}): Promise<MetaLeadgenDetailResponse> {
+  const url = new URL(`${META_GRAPH_BASE}/${encodeURIComponent(params.leadgenId)}`);
+  url.searchParams.set(
+    "fields",
+    "id,created_time,field_data,ad_id,ad_name,adset_name,campaign_id,campaign_name,form_id,platform,is_organic"
+  );
+  url.searchParams.set("access_token", params.pageAccessToken);
+  return metaGraphJson<MetaLeadgenDetailResponse>(url.toString());
+}
+
+/**
+ * Fetches the dealership Page's active Meta Lead Ad forms for manual catch-up sync.
+ */
+export async function fetchMetaPageLeadForms(params: {
+  pageId: string;
+  pageAccessToken: string;
+}): Promise<MetaLeadgenFormSummary[]> {
+  const url = new URL(
+    `${META_GRAPH_BASE}/${encodeURIComponent(params.pageId)}/leadgen_forms`
+  );
+  url.searchParams.set("fields", "id,name,status,leads_count");
+  url.searchParams.set("limit", "20");
+  url.searchParams.set("access_token", params.pageAccessToken);
+
+  const data = await metaGraphJson<{
+    data?: Array<{
+      id: string;
+      name?: string;
+      status?: string;
+      leads_count?: number;
+    }>;
+  }>(url.toString());
+
+  return (data.data || []).map((f) => ({
+    id: String(f.id),
+    name: String(f.name || "Meta Lead Form"),
+    status: f.status,
+    leadsCount: typeof f.leads_count === "number" ? f.leads_count : 0,
+  }));
+}
+
+/**
+ * Fetches recent lead submissions for a specific Meta Lead Ad form.
+ */
+export async function fetchMetaFormRecentLeads(params: {
+  formId: string;
+  pageAccessToken: string;
+  limit?: number;
+}): Promise<MetaLeadgenDetailResponse[]> {
+  const url = new URL(`${META_GRAPH_BASE}/${encodeURIComponent(params.formId)}/leads`);
+  url.searchParams.set(
+    "fields",
+    "id,created_time,field_data,ad_id,ad_name,adset_name,campaign_id,campaign_name,form_id,platform,is_organic"
+  );
+  url.searchParams.set("limit", String(Math.min(50, Math.max(1, params.limit || 25))));
+  url.searchParams.set("access_token", params.pageAccessToken);
+
+  const data = await metaGraphJson<{ data?: MetaLeadgenDetailResponse[] }>(
+    url.toString()
+  );
+  return data.data || [];
 }

@@ -21,12 +21,15 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
+  Inbox,
+  Users,
 } from "lucide-react";
 import type { Vehicle } from "@/lib/types/inventory";
 import { formatAud } from "@/lib/utils";
 import { FbMarketplaceModal } from "@/components/admin/FbMarketplaceModal";
 import { SocialPostComposerModal } from "@/components/admin/SocialPostComposerModal";
 import type {
+  MetaLeadAdEventItem,
   SocialConnectionSummary,
   SocialPostLogItem,
 } from "@/lib/social/service";
@@ -34,6 +37,8 @@ import type { SocialPlatform } from "@/lib/social/caption-builder";
 import {
   disconnectMetaSocialAction,
   selectPendingMetaPageAction,
+  syncRecentMetaLeadAdsAction,
+  toggleMetaLeadAdsSyncAction,
   updateSocialAutoPostSettingsAction,
   type SafePendingMetaPage,
 } from "@/lib/social/actions";
@@ -62,8 +67,10 @@ interface SocialMediaHubClientProps {
   metaPixelId: string;
   initialConnection: SocialConnectionSummary | null;
   initialPostLogs: SocialPostLogItem[];
+  initialLeadAdEvents: MetaLeadAdEventItem[];
   pendingPages: SafePendingMetaPage[];
   metaAppConfigured: boolean;
+  metaWebhookVerifyConfigured: boolean;
   canManageConnection: boolean;
   metaConnectedFlag?: boolean;
   metaErrorCode?: string | null;
@@ -78,8 +85,10 @@ export function SocialMediaHubClient({
   metaPixelId,
   initialConnection,
   initialPostLogs,
+  initialLeadAdEvents,
   pendingPages: initialPendingPages,
   metaAppConfigured,
+  metaWebhookVerifyConfigured,
   canManageConnection,
   metaConnectedFlag = false,
   metaErrorCode = null,
@@ -88,6 +97,7 @@ export function SocialMediaHubClient({
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [copiedCallback, setCopiedCallback] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [fbMarketplaceVehicle, setFbMarketplaceVehicle] = useState<Vehicle | null>(null);
   const [composerVehicle, setComposerVehicle] = useState<Vehicle | null>(null);
 
@@ -99,6 +109,14 @@ export function SocialMediaHubClient({
   );
   const [selectingPageId, setSelectingPageId] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+
+  // Phase 2: Lead Ads Webhook Sync state
+  const [togglingLeadAds, setTogglingLeadAds] = useState(false);
+  const [syncingLeadAds, setSyncingLeadAds] = useState(false);
+  const [leadAdsMessage, setLeadAdsMessage] = useState<string | null>(null);
+  const [leadAdsError, setLeadAdsError] = useState<string | null>(null);
+  const [leadAdsNeedsUpgrade, setLeadAdsNeedsUpgrade] = useState(false);
+  const [showWebhookGuide, setShowWebhookGuide] = useState(!metaWebhookVerifyConfigured);
 
   // Auto-post settings state
   const [autoPostOnPublish, setAutoPostOnPublish] = useState<boolean>(
@@ -142,20 +160,80 @@ export function SocialMediaHubClient({
 
   const feedUrl = `${origin}/api/feeds/facebook-aia.xml`;
   const callbackUrl = `${origin}/api/admin/social/meta/callback`;
+  const webhookUrl = `${origin}/api/webhooks/meta`;
 
-  const handleCopy = async (text: string, which: "feed" | "callback") => {
+  const handleCopy = async (text: string, which: "feed" | "callback" | "webhook") => {
     try {
       await navigator.clipboard.writeText(text);
       if (which === "feed") {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
-      } else {
+      } else if (which === "callback") {
         setCopiedCallback(true);
         setTimeout(() => setCopiedCallback(false), 2000);
+      } else {
+        setCopiedWebhook(true);
+        setTimeout(() => setCopiedWebhook(false), 2000);
       }
     } catch {
       // Ignore clipboard failure
     }
+  };
+
+  const handleToggleLeadAds = async () => {
+    if (!connection || togglingLeadAds) return;
+    const nextEnabled = !connection.leadAdsEnabled;
+    setTogglingLeadAds(true);
+    setLeadAdsError(null);
+    setLeadAdsMessage(null);
+    setLeadAdsNeedsUpgrade(false);
+
+    const res = await toggleMetaLeadAdsSyncAction(nextEnabled);
+    setTogglingLeadAds(false);
+    if (!res.success) {
+      setLeadAdsError(res.error || "Could not update Lead Ads webhook subscription.");
+      if (res.needsPermissionUpgrade) setLeadAdsNeedsUpgrade(true);
+      return;
+    }
+
+    setConnection((prev) =>
+      prev
+        ? {
+            ...prev,
+            leadAdsEnabled: nextEnabled,
+            leadAdsSubscribedAt: nextEnabled ? new Date().toISOString() : null,
+          }
+        : prev
+    );
+    setLeadAdsMessage(
+      nextEnabled
+        ? "Real-time Facebook & Instagram Lead Ads sync is now active!"
+        : "Lead Ads real-time webhook sync paused."
+    );
+    router.refresh();
+  };
+
+  const handleSyncMissedLeads = async () => {
+    if (!connection || syncingLeadAds) return;
+    setSyncingLeadAds(true);
+    setLeadAdsError(null);
+    setLeadAdsMessage(null);
+    setLeadAdsNeedsUpgrade(false);
+
+    const res = await syncRecentMetaLeadAdsAction();
+    setSyncingLeadAds(false);
+    if (!res.success) {
+      setLeadAdsError(res.error || "Could not sync recent Lead Ads.");
+      if (res.needsPermissionUpgrade) setLeadAdsNeedsUpgrade(true);
+      return;
+    }
+
+    setLeadAdsMessage(
+      res.ingested > 0
+        ? `Synced ${res.ingested} new ${res.ingested === 1 ? "lead" : "leads"} into CRM (checked ${res.formsChecked} ${res.formsChecked === 1 ? "form" : "forms"}, ${res.duplicates} already imported).`
+        : `Checked ${res.formsChecked} Lead Ad ${res.formsChecked === 1 ? "form" : "forms"} — CRM is already up to date (${res.duplicates} already synced).`
+    );
+    router.refresh();
   };
 
   const handleSelectPendingPage = async (pageId: string) => {
@@ -636,6 +714,284 @@ export function SocialMediaHubClient({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Phase 2: Facebook & Instagram Lead Ads -> Instant CRM Sync */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <Inbox className="w-3 h-3" />
+                <span>Phase 2 • Instant CRM Leads</span>
+              </span>
+              {connection?.leadAdsEnabled && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse" />
+                  <span>Live Webhook Active</span>
+                </span>
+              )}
+            </div>
+            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+              Facebook &amp; Instagram Lead Ads → Auto-Sync to CRM
+            </h3>
+            <p className="text-xs text-slate-500">
+              Every time a buyer submits a Facebook or Instagram Lead Ad form, Carfire captures their
+              contact details, matches the vehicle, runs your CRM assignment rules, and alerts your
+              sales team in 2 seconds.
+            </p>
+          </div>
+
+          {connection && canManageConnection && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={togglingLeadAds}
+                onClick={() => void handleToggleLeadAds()}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold shadow-xs transition disabled:opacity-50 ${
+                  connection.leadAdsEnabled
+                    ? "border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                    : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                }`}
+              >
+                {togglingLeadAds ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Zap className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {connection.leadAdsEnabled ? "Pause Lead Sync" : "Enable Live Lead Sync"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={syncingLeadAds}
+                onClick={() => void handleSyncMissedLeads()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition disabled:opacity-50"
+              >
+                {syncingLeadAds ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
+                )}
+                <span>Sync Missed Leads</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="p-5 space-y-4 text-xs">
+          {!connection && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Connect your Facebook Page above first (with Lead Ads access) to start receiving
+                Facebook &amp; Instagram Ad leads automatically in your CRM.
+              </span>
+              {canManageConnection && (
+                <a
+                  href="/api/admin/social/meta/connect?include_leads=1"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 transition"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Connect with Lead Ads</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {leadAdsMessage && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{leadAdsMessage}</span>
+            </div>
+          )}
+
+          {leadAdsError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 space-y-2">
+              <div className="font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{leadAdsError}</span>
+              </div>
+              {leadAdsNeedsUpgrade && canManageConnection && (
+                <a
+                  href="/api/admin/social/meta/connect?include_leads=1"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Reconnect &amp; Grant Lead Ads Permission (leads_retrieval)</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {connection && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+              <div>
+                <strong>Subscribed Page:</strong> {connection.facebookPageName} •{" "}
+                <strong>Status:</strong>{" "}
+                {connection.leadAdsEnabled ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                    Listening for FB/IG Lead Ads
+                  </span>
+                ) : (
+                  <span className="text-amber-600 dark:text-amber-400 font-bold">
+                    Not Subscribed Yet
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {connection.leadAdsLastReceivedAt && (
+                  <span className="text-slate-400">
+                    Last lead: {new Date(connection.leadAdsLastReceivedAt).toLocaleString("en-AU")}
+                  </span>
+                )}
+                {canManageConnection && (
+                  <a
+                    href="/api/admin/social/meta/connect?include_leads=1"
+                    className="text-blue-600 dark:text-blue-400 font-bold hover:underline"
+                  >
+                    Grant leads_retrieval →
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Recent Synced Meta Lead Ads */}
+          {initialLeadAdEvents.length > 0 && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-black text-slate-700 dark:text-slate-200">
+                  Recent Facebook &amp; Instagram Lead Ads Captured
+                </span>
+                <span className="text-[10.5px] text-slate-400">
+                  Latest {initialLeadAdEvents.length}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {initialLeadAdEvents.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
+                            ev.platform === "instagram"
+                              ? "bg-pink-500/10 text-pink-600 dark:text-pink-400"
+                              : "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                          }`}
+                        >
+                          {ev.platform} Ad
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
+                            ev.status === "ingested"
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {ev.status === "ingested" ? "Synced to CRM" : "Failed"}
+                        </span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100">
+                          {ev.buyerName || "Meta Lead"}
+                        </span>
+                        {(ev.buyerPhone || ev.buyerEmail) && (
+                          <span className="text-[11px] text-slate-500">
+                            ({[ev.buyerPhone, ev.buyerEmail].filter(Boolean).join(" • ")})
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10.5px] text-slate-400 truncate">
+                        {[ev.campaignName, ev.adName, ev.formName].filter(Boolean).join(" • ") ||
+                          `Leadgen #${ev.leadgenId}`}{" "}
+                        • {new Date(ev.createdAt).toLocaleString("en-AU")}
+                      </div>
+                      {ev.errorMessage && (
+                        <div className="text-[10.5px] text-rose-600 dark:text-rose-400">
+                          {ev.errorMessage}
+                        </div>
+                      )}
+                    </div>
+
+                    {ev.leadId && (
+                      <Link
+                        href={`/admin/leads/${ev.leadId}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold hover:bg-indigo-100 transition shrink-0"
+                      >
+                        <span>Open Lead</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Meta Webhook One-Time Configuration Guide */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowWebhookGuide((prev) => !prev)}
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-emerald-500" />
+                <span>
+                  {metaWebhookVerifyConfigured
+                    ? "Meta Lead Ads Webhook Endpoint Details (Configured)"
+                    : "One-Time Webhook Setup: Connect Meta Page → leadgen to Carfire"}
+                </span>
+              </span>
+              {showWebhookGuide ? (
+                <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {showWebhookGuide && (
+              <div className="p-4 space-y-2 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                <ol className="list-decimal list-inside space-y-1.5">
+                  <li>
+                    In Vercel Environment Variables, add{" "}
+                    <code className="font-mono">META_WEBHOOK_VERIFY_TOKEN</code> (any secret phrase
+                    you choose, e.g. <code className="font-mono">carfire_meta_leads_2026</code>) and
+                    redeploy.
+                  </li>
+                  <li>
+                    In Meta App Dashboard → <strong>Webhooks</strong> → select{" "}
+                    <strong>Page</strong> object → paste this exact <strong>Callback URL</strong>:
+                    <div className="mt-1 flex items-center gap-2">
+                      <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-[10.5px] truncate">
+                        {webhookUrl}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(webhookUrl, "webhook")}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
+                      >
+                        {copiedWebhook ? "Copied!" : "Copy URL"}
+                      </button>
+                    </div>
+                  </li>
+                  <li>
+                    Enter your <code className="font-mono">META_WEBHOOK_VERIFY_TOKEN</code>, click{" "}
+                    <strong>Verify and Save</strong>, and subscribe to the{" "}
+                    <code className="font-mono">leadgen</code> field.
+                  </li>
+                  <li>
+                    Add <code className="font-mono">leads_retrieval</code> in Meta App Permissions,
+                    then click <strong>Enable Live Lead Sync</strong> above!
+                  </li>
+                </ol>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Published Stock: 1-Click Publish to Facebook & Instagram + Free Marketplace Copy */}

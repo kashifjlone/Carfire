@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHmac } from "crypto";
 import {
   decryptSocialToken,
   encryptSocialToken,
@@ -13,9 +14,18 @@ import {
 } from "@/lib/social/caption-builder";
 import {
   buildMetaOAuthAuthorizeUrl,
+  META_LEAD_ADS_EXTRA_SCOPES,
   META_PHASE1_SCOPES,
 } from "@/lib/social/meta-graph";
 import { mapConnectionRowToSummary } from "@/lib/social/service";
+import {
+  buildMetaLeadAdActivityNote,
+  extractLeadgenNotifications,
+  matchTenantVehicleForMetaLead,
+  parseMetaLeadFieldData,
+  verifyMetaWebhookSignature,
+  verifyMetaWebhookToken,
+} from "@/lib/social/lead-ads";
 
 describe("Multi-Tenant Meta (Facebook & Instagram) Publishing — Phase 1", () => {
   it("encrypts and decrypts Meta Page Access Tokens with AES-256-GCM and rejects tampering", () => {
@@ -177,5 +187,159 @@ describe("Multi-Tenant Meta (Facebook & Instagram) Publishing — Phase 1", () =
     expect(summary.autoPostTargets).toEqual(["facebook", "instagram"]);
     expect("access_token_encrypted" in summary).toBe(false);
     expect(JSON.stringify(summary)).not.toContain("should-never-leak");
+  });
+});
+
+describe("Multi-Tenant Meta Lead Ads Webhook Ingestion — Phase 2", () => {
+  it("verifies Meta X-Hub-Signature-256 HMAC signatures and GET hub.verify_token securely", () => {
+    const appSecret = "super_secret_meta_app_key";
+    const body = JSON.stringify({ object: "page", entry: [{ id: "123" }] });
+    const sig = `sha256=${createHmac("sha256", appSecret).update(body, "utf8").digest("hex")}`;
+
+    expect(
+      verifyMetaWebhookSignature({ rawBody: body, signatureHeader: sig, appSecret })
+    ).toBe(true);
+    expect(
+      verifyMetaWebhookSignature({
+        rawBody: `${body} `,
+        signatureHeader: sig,
+        appSecret,
+      })
+    ).toBe(false);
+    expect(
+      verifyMetaWebhookSignature({
+        rawBody: body,
+        signatureHeader: "sha256=deadbeef",
+        appSecret,
+      })
+    ).toBe(false);
+
+    expect(verifyMetaWebhookToken("my_token_123", "my_token_123")).toBe(true);
+    expect(verifyMetaWebhookToken("my_token_123", "other_token")).toBe(false);
+  });
+
+  it("extracts deduplicated leadgen webhook notifications and ignores non-leadgen fields", () => {
+    const notifications = extractLeadgenNotifications({
+      object: "page",
+      entry: [
+        {
+          id: "page_999",
+          changes: [
+            { field: "feed", value: { post_id: "ignore_me" } },
+            {
+              field: "leadgen",
+              value: {
+                page_id: "page_999",
+                leadgen_id: "lead_111",
+                form_id: "form_222",
+                ad_id: "ad_333",
+                created_time: 1735550000,
+              },
+            },
+            {
+              field: "leadgen",
+              value: {
+                page_id: "page_999",
+                leadgen_id: "lead_111",
+                form_id: "form_222",
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toEqual({
+      pageId: "page_999",
+      leadgenId: "lead_111",
+      formId: "form_222",
+      adId: "ad_333",
+      createdTime: 1735550000,
+    });
+  });
+
+  it("parses Meta Lead Ad fields, matches tenant inventory vehicles, and formats CRM activity notes", () => {
+    const parsed = parseMetaLeadFieldData([
+      { name: "first_name", values: ["Sarah"] },
+      { name: "last_name", values: ["Connor"] },
+      { name: "email", values: ["sarah@example.com.au"] },
+      { name: "phone_number", values: ["+61412345678"] },
+      { name: "vehicle_of_interest", values: ["2019 Ford Ranger Wildtrak #S1044"] },
+      { name: "preferred_test_drive_day", values: ["Saturday morning"] },
+    ]);
+
+    expect(parsed.buyerName).toBe("Sarah Connor");
+    expect(parsed.buyerEmail).toBe("sarah@example.com.au");
+    expect(parsed.buyerPhone).toBe("+61412345678");
+    expect(parsed.vehicleQuery).toBe("2019 Ford Ranger Wildtrak #S1044");
+    expect(parsed.customAnswers).toHaveLength(2);
+
+    const matched = matchTenantVehicleForMetaLead(
+      [
+        {
+          id: "veh-1",
+          branch_id: "branch-1",
+          stock_number: "S1044",
+          year: 2019,
+          make: "Ford",
+          model: "Ranger",
+          variant: "Wildtrak",
+          condition: "used",
+        },
+        {
+          id: "veh-2",
+          branch_id: "branch-1",
+          stock_number: "S1099",
+          year: 2022,
+          make: "Toyota",
+          model: "Hilux",
+          variant: "SR5",
+          condition: "used",
+        },
+      ],
+      [parsed.vehicleQuery]
+    );
+
+    expect(matched?.id).toBe("veh-1");
+
+    const note = buildMetaLeadAdActivityNote({
+      platform: "instagram",
+      parsed,
+      campaignName: "Sydney Utes Dec",
+      adName: "Ranger Wildtrak Drive Away",
+      formName: "Book Test Drive Form",
+      matchedVehicleTitle: "2019 Ford Ranger",
+    });
+
+    expect(note).toContain("Source: Instagram Lead Ad");
+    expect(note).toContain("Vehicle: 2019 Ford Ranger");
+    expect(note).toContain("Campaign: Sydney Utes Dec");
+    expect(note).toContain("Preferred Test Drive Day: Saturday morning");
+  });
+
+  it("includes leads_retrieval scope only when requesting Lead Ads permission upgrade", () => {
+    const standardUrl = new URL(
+      buildMetaOAuthAuthorizeUrl({
+        appId: "123",
+        state: "st",
+        redirectUri: "https://carfire.co.uk/api/admin/social/meta/callback",
+      })
+    );
+    const standardScopes = (standardUrl.searchParams.get("scope") || "").split(",");
+    expect(standardScopes).not.toContain("leads_retrieval");
+
+    const leadAdsUrl = new URL(
+      buildMetaOAuthAuthorizeUrl({
+        appId: "123",
+        state: "st",
+        redirectUri: "https://carfire.co.uk/api/admin/social/meta/callback",
+        includeLeadAds: true,
+      })
+    );
+    const leadAdsScopes = (leadAdsUrl.searchParams.get("scope") || "").split(",");
+    for (const extra of META_LEAD_ADS_EXTRA_SCOPES) {
+      expect(leadAdsScopes).toContain(extra);
+    }
   });
 });

@@ -14,6 +14,8 @@ import {
   fetchVehiclePublicPhotoUrls,
   publishVehicleToSocialPlatforms,
   saveMetaSocialConnection,
+  setDealershipLeadAdsSubscription,
+  syncMissedMetaLeadAdsForDealership,
   type PlatformPublishOutcome,
   type SocialConnectionSummary,
 } from "@/lib/social/service";
@@ -296,4 +298,81 @@ export async function publishVehicleSocialPostAction(rawInput: {
 
   revalidatePath("/admin/marketing/social");
   return result;
+}
+
+export async function toggleMetaLeadAdsSyncAction(enabled: boolean): Promise<{
+  success: boolean;
+  error?: string;
+  needsPermissionUpgrade?: boolean;
+}> {
+  const ctx = await getAuthenticatedTenantContext();
+  if (!ctx.isAuthenticated || ctx.isSupportView) {
+    return {
+      success: false,
+      error: "Changes are disabled in Read-Only Support View.",
+    };
+  }
+
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], ctx.dealershipId);
+  if (!rbac.authorized) {
+    return {
+      success: false,
+      error: rbac.error || "Only Owners, Admins, or Managers can manage Lead Ads Sync.",
+    };
+  }
+
+  const res = await setDealershipLeadAdsSubscription({
+    dealershipId: ctx.dealershipId,
+    enabled: Boolean(enabled),
+    actorUserId: ctx.userId,
+  });
+
+  if (res.success) {
+    revalidatePath("/admin/marketing/social");
+  }
+  return res;
+}
+
+export async function syncRecentMetaLeadAdsAction(): Promise<{
+  success: boolean;
+  formsChecked: number;
+  ingested: number;
+  duplicates: number;
+  failed: number;
+  error?: string;
+  needsPermissionUpgrade?: boolean;
+}> {
+  const ctx = await getAuthenticatedTenantContext();
+  if (!ctx.isAuthenticated || ctx.isSupportView) {
+    return {
+      success: false,
+      formsChecked: 0,
+      ingested: 0,
+      duplicates: 0,
+      failed: 0,
+      error: "Syncing Lead Ads is disabled in Read-Only Support View.",
+    };
+  }
+
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], ctx.dealershipId);
+  if (!rbac.authorized) {
+    return {
+      success: false,
+      formsChecked: 0,
+      ingested: 0,
+      duplicates: 0,
+      failed: 0,
+      error: rbac.error || "Forbidden",
+    };
+  }
+
+  const res = await syncMissedMetaLeadAdsForDealership({
+    dealershipId: ctx.dealershipId,
+  });
+
+  if (res.ingested > 0) {
+    revalidatePath("/admin/leads");
+    revalidatePath("/admin/marketing/social");
+  }
+  return res;
 }

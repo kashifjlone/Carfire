@@ -132,7 +132,12 @@ export async function fetchTenantLeads(
           : undefined;
 
       let derivedSource = "Website Enquiry";
-      if (/^Live Chat from/i.test(rawNote)) {
+      if (firstNoteObj?.details?.channel === "meta_lead_ad") {
+        derivedSource =
+          firstNoteObj.details?.platform === "instagram"
+            ? "Instagram Lead Ad"
+            : "Facebook Lead Ad";
+      } else if (/^Live Chat from/i.test(rawNote)) {
         derivedSource = "Live Chat";
       } else if (/^Inbound email from/i.test(rawNote)) {
         derivedSource = "Inbound Email";
