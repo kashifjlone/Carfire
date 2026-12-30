@@ -10,6 +10,9 @@ import {
 const CIPHER_ALGO = "aes-256-gcm";
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
+export const META_OAUTH_NONCE_COOKIE = "carfire_meta_oauth_nonce";
+export const META_PENDING_PAGES_COOKIE = "carfire_meta_pending_pages";
+
 function getMasterSecret(): string {
   return (
     process.env.SOCIAL_TOKEN_ENCRYPTION_KEY?.trim() ||

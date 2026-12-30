@@ -6,7 +6,10 @@ import { z } from "zod";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { decryptSocialToken } from "@/lib/social/token-crypto";
+import {
+  decryptSocialToken,
+  META_PENDING_PAGES_COOKIE,
+} from "@/lib/social/token-crypto";
 import {
   fetchVehiclePublicPhotoUrls,
   publishVehicleToSocialPlatforms,
@@ -16,8 +19,6 @@ import {
 } from "@/lib/social/service";
 import type { ManagedMetaPage } from "@/lib/social/meta-graph";
 import type { SocialPlatform, SocialPostType } from "@/lib/social/caption-builder";
-
-const META_PENDING_PAGES_COOKIE = "carfire_meta_pending_pages";
 
 export interface SafePendingMetaPage {
   facebookPageId: string;

@@ -8,12 +8,11 @@ import {
 } from "@/lib/social/meta-graph";
 import {
   encryptSocialToken,
+  META_OAUTH_NONCE_COOKIE,
+  META_PENDING_PAGES_COOKIE,
   verifyMetaOAuthState,
 } from "@/lib/social/token-crypto";
 import { saveMetaSocialConnection } from "@/lib/social/service";
-import { META_OAUTH_NONCE_COOKIE } from "@/app/api/admin/social/meta/connect/route";
-
-export const META_PENDING_PAGES_COOKIE = "carfire_meta_pending_pages";
 
 function resolvePublicOrigin(request: Request): string {
   const url = new URL(request.url);

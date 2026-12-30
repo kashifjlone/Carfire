@@ -7,10 +7,9 @@ import {
 } from "@/lib/social/meta-graph";
 import {
   generateOAuthNonce,
+  META_OAUTH_NONCE_COOKIE,
   signMetaOAuthState,
 } from "@/lib/social/token-crypto";
-
-export const META_OAUTH_NONCE_COOKIE = "carfire_meta_oauth_nonce";
 
 function resolvePublicOrigin(request: Request): string {
   const url = new URL(request.url);
