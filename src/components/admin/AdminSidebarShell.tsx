@@ -35,6 +35,7 @@ interface AdminSidebarShellProps {
   userEmail?: string;
   userRole?: StaffRole;
   isSupportView?: boolean;
+  metaSocialEnabled?: boolean;
 }
 
 /**
@@ -50,6 +51,7 @@ export function AdminSidebarShell({
   userEmail,
   userRole = "owner",
   isSupportView = false,
+  metaSocialEnabled = true,
 }: AdminSidebarShellProps) {
   const roleLabel = isSupportView
     ? "Super Admin (Read-Only)"
@@ -237,7 +239,7 @@ export function AdminSidebarShell({
           </div>
         </div>
 
-        <AdminSidebarNav newLeadsCount={newLeadsCount} />
+        <AdminSidebarNav newLeadsCount={newLeadsCount} metaSocialEnabled={metaSocialEnabled} />
 
         {renderFooter(false)}
       </aside>
@@ -295,6 +297,7 @@ export function AdminSidebarShell({
           newLeadsCount={newLeadsCount}
           collapsed={isCollapsed}
           onExpandRequest={expandSidebar}
+          metaSocialEnabled={metaSocialEnabled}
         />
 
         {renderFooter(isCollapsed)}

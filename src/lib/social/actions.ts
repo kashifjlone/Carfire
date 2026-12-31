@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { requireTenantRole } from "@/lib/auth/rbac";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import {
   decryptSocialToken,
@@ -104,6 +105,11 @@ export async function selectPendingMetaPageAction(
     return { success: false, error: rbac.error || "Only Owners, Admins, or Managers can connect social pages." };
   }
 
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return { success: false, error: access.reason || "Meta Social Suite is not enabled on your plan." };
+  }
+
   const pending = await readPendingPagesCookie(ctx.dealershipId);
   if (!pending) {
     return {
@@ -160,6 +166,11 @@ export async function updateSocialAutoPostSettingsAction(rawInput: {
   const rbac = await requireTenantRole(["owner", "admin", "manager"], ctx.dealershipId);
   if (!rbac.authorized) {
     return { success: false, error: rbac.error || "Forbidden" };
+  }
+
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return { success: false, error: access.reason || "Meta Social Suite is not enabled on your plan." };
   }
 
   const admin = createServiceRoleClient();
@@ -286,6 +297,15 @@ export async function publishVehicleSocialPostAction(rawInput: {
     return { success: false, outcomes: [], error: rbac.error || "Forbidden" };
   }
 
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      outcomes: [],
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
+  }
+
   const result = await publishVehicleToSocialPlatforms({
     dealershipId: ctx.dealershipId,
     vehicleId: parsed.data.vehicleId,
@@ -320,6 +340,11 @@ export async function toggleMetaLeadAdsSyncAction(enabled: boolean): Promise<{
       success: false,
       error: rbac.error || "Only Owners, Admins, or Managers can manage Lead Ads Sync.",
     };
+  }
+
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return { success: false, error: access.reason || "Meta Social Suite is not enabled on your plan." };
   }
 
   const res = await setDealershipLeadAdsSubscription({
@@ -367,6 +392,18 @@ export async function syncRecentMetaLeadAdsAction(): Promise<{
     };
   }
 
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      formsChecked: 0,
+      ingested: 0,
+      duplicates: 0,
+      failed: 0,
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
+  }
+
   const res = await syncMissedMetaLeadAdsForDealership({
     dealershipId: ctx.dealershipId,
   });
@@ -397,6 +434,11 @@ export async function toggleMetaMessagingSyncAction(enabled: boolean): Promise<{
       success: false,
       error: rbac.error || "Only Owners, Admins, or Managers can manage Messenger & IG DMs.",
     };
+  }
+
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    return { success: false, error: access.reason || "Meta Social Suite is not enabled on your plan." };
   }
 
   const res = await setDealershipMessagingSubscription({

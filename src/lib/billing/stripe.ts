@@ -36,6 +36,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     features: [
       "Up to 50 published vehicles",
       "Everything in Starter Plan",
+      "Meta Social Suite (FB & IG Publishing, Lead Ads & DM Inbox)",
       "Facebook Automotive Inventory Ads (AIA) catalog feed",
       "Stock ageing velocity alerts (>30, >45, >60 days)",
       "Priority photo re-hosting queue",
@@ -52,6 +53,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     features: [
       "Up to 100 published vehicles",
       "Everything in Growth Plan",
+      "Meta Social Suite included across all branches",
       "Multi-branch location routing",
       "Electronic dealings register exports (NSW Form 1, VIC Form 2)",
       "Dedicated account onboarding manager",

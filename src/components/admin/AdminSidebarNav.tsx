@@ -30,6 +30,7 @@ import {
   QrCode,
   Mail,
   MessageSquare,
+  Lock,
 } from "lucide-react";
 import { NewLeadBadge } from "@/components/admin/NewLeadBadge";
 
@@ -89,10 +90,12 @@ export function AdminSidebarNav({
   newLeadsCount,
   collapsed = false,
   onExpandRequest,
+  metaSocialEnabled = true,
 }: {
   newLeadsCount: number;
   collapsed?: boolean;
   onExpandRequest?: () => void;
+  metaSocialEnabled?: boolean;
 }) {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
@@ -206,6 +209,14 @@ export function AdminSidebarNav({
         {item.badge === "leads" && (
           <span className={collapsed ? "md:hidden" : ""}>
             <NewLeadBadge initialCount={newLeadsCount} />
+          </span>
+        )}
+        {item.href === "/admin/marketing/social" && !metaSocialEnabled && (
+          <span
+            className={`${collapsed ? "md:hidden" : ""} ml-auto inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase tracking-wider shrink-0`}
+          >
+            <Lock className="w-2.5 h-2.5" />
+            Pro
           </span>
         )}
       </Link>

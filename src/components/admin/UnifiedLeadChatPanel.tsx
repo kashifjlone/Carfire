@@ -19,6 +19,7 @@ import {
   MessagesSquare,
   Paperclip,
   Instagram,
+  Lock,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
@@ -67,6 +68,7 @@ interface UnifiedLeadChatPanelProps {
   dealershipName?: string;
   activities: LeadActivityEntry[];
   initialChannel?: ComposerChannel;
+  metaSocialEnabled?: boolean;
   onActivityAdded: (activity: LeadActivityEntry) => void;
   onActivitiesSynced?: (activities: LeadActivityEntry[]) => void;
   className?: string;
@@ -85,6 +87,7 @@ export function UnifiedLeadChatPanel({
   dealershipName,
   activities,
   initialChannel,
+  metaSocialEnabled = true,
   onActivityAdded,
   onActivitiesSynced,
   className,
@@ -805,9 +808,14 @@ export function UnifiedLeadChatPanel({
     );
   };
 
+  const isMetaDmLocked =
+    !metaSocialEnabled &&
+    (composerChannel === "messenger" || composerChannel === "instagram");
+
   const canSendCurrent =
     !sending &&
     !uploadingFile &&
+    !isMetaDmLocked &&
     (Boolean(draft.trim()) || pendingAttachments.length > 0) &&
     (composerChannel === "web_chat" ||
       composerChannel === "messenger" ||
@@ -1272,6 +1280,25 @@ export function UnifiedLeadChatPanel({
           </button>
         </div>
 
+        {/* Meta Social Suite Plan-Locked Banner (Messenger / Instagram DMs) */}
+        {isMetaDmLocked && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                Meta Social Suite is locked on your plan. Upgrade to reply via{" "}
+                {composerChannel === "instagram" ? "Instagram DM" : "Messenger"}.
+              </span>
+            </span>
+            <a
+              href="/admin/marketing/social"
+              className="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold whitespace-nowrap shrink-0 transition"
+            >
+              Upgrade
+            </a>
+          </div>
+        )}
+
         {/* Email Subject Line (Email mode only) */}
         {composerChannel === "email" && (
           <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl border border-violet-200 dark:border-violet-800/80 bg-violet-50/40 dark:bg-violet-950/20">
@@ -1311,6 +1338,7 @@ export function UnifiedLeadChatPanel({
             type="button"
             disabled={
               uploadingFile ||
+              isMetaDmLocked ||
               pendingAttachments.length >= MAX_ATTACHMENTS_PER_MESSAGE ||
               (composerChannel === "sms" && (!phoneReady || smsOptedOut)) ||
               (composerChannel === "whatsapp" && !phoneReady) ||
@@ -1331,6 +1359,7 @@ export function UnifiedLeadChatPanel({
           <textarea
             rows={2}
             disabled={
+              isMetaDmLocked ||
               (composerChannel === "sms" && (!phoneReady || smsOptedOut)) ||
               (composerChannel === "whatsapp" && !phoneReady) ||
               (composerChannel === "email" && !emailReady)

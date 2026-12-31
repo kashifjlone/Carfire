@@ -1,5 +1,6 @@
 import React from "react";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import { fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import {
@@ -24,6 +25,8 @@ export default async function AdminSocialMediaPage({
     searchParams,
   ]);
 
+  const metaSocialAccess = await getMetaSocialSuiteAccess(ctx.dealershipId);
+
   const [
     { vehicles },
     branding,
@@ -32,17 +35,27 @@ export default async function AdminSocialMediaPage({
     leadAdEvents,
     socialConversations,
     pendingPages,
-  ] = await Promise.all([
-    fetchTenantVehicles(ctx.dealershipId),
-    getStorefrontBrandingAction(ctx.dealershipId),
-    getSocialConnectionSummary(ctx.dealershipId),
-    getRecentSocialPostLogs(ctx.dealershipId, 15),
-    getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
-    getRecentSocialConversations(ctx.dealershipId, 15),
-    resolvedParams.select_page === "1"
-      ? getPendingMetaPagesAction()
-      : Promise.resolve([]),
-  ]);
+  ] = metaSocialAccess.enabled
+    ? await Promise.all([
+        fetchTenantVehicles(ctx.dealershipId),
+        getStorefrontBrandingAction(ctx.dealershipId),
+        getSocialConnectionSummary(ctx.dealershipId),
+        getRecentSocialPostLogs(ctx.dealershipId, 15),
+        getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
+        getRecentSocialConversations(ctx.dealershipId, 15),
+        resolvedParams.select_page === "1"
+          ? getPendingMetaPagesAction()
+          : Promise.resolve([]),
+      ])
+    : [
+        { vehicles: [] },
+        { metaPixelId: "" },
+        null,
+        [],
+        [],
+        [],
+        [],
+      ];
 
   const publishedVehicles = vehicles.filter(
     (v) => v.publication_status === "published"
@@ -91,6 +104,7 @@ export default async function AdminSocialMediaPage({
         metaConnectedFlag={metaConnected}
         metaErrorCode={metaError}
         preselectedVehicleId={preselectedVehicleId}
+        metaSocialAccess={metaSocialAccess}
       />
     </div>
   );

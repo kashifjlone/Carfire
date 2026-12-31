@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getMetaAppCredentials } from "@/lib/social/meta-graph";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import { decryptSocialToken } from "@/lib/social/token-crypto";
 import {
   extractLeadgenNotifications,
@@ -147,6 +148,12 @@ export async function POST(request: Request) {
         continue;
       }
 
+      const access = await getMetaSocialSuiteAccess(String(conn.dealership_id));
+      if (!access.enabled) {
+        skipped += 1;
+        continue;
+      }
+
       const pageAccessToken = decryptSocialToken(String(conn.access_token_encrypted));
       if (!pageAccessToken) {
         skipped += 1;
@@ -186,6 +193,12 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (!conn?.dealership_id || !conn.access_token_encrypted) {
+        skipped += 1;
+        continue;
+      }
+
+      const access = await getMetaSocialSuiteAccess(String(conn.dealership_id));
+      if (!access.enabled) {
         skipped += 1;
         continue;
       }

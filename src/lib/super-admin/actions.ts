@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import {
+  computeNextFeatureFlags,
   normalizePlanId,
   resolvePlanFeatures,
   type FeatureKey,
@@ -32,6 +33,7 @@ export interface SuperAdminDealershipRow {
   publishedCount: number;
   leadCount: number;
   features: Record<FeatureKey, boolean>;
+  metaSocialOverride: boolean | null;
   createdAt: string;
 }
 
@@ -77,6 +79,7 @@ export async function fetchSuperAdminDealerships(): Promise<SuperAdminDealership
         publishedCount: 3,
         leadCount: 2,
         features: resolvePlanFeatures("plan_starter", null),
+        metaSocialOverride: null,
         createdAt: new Date().toISOString(),
       },
     ];
@@ -130,6 +133,10 @@ export async function fetchSuperAdminDealerships(): Promise<SuperAdminDealership
       publishedCount: stats.published,
       leadCount: leadCounts.get(id) || 0,
       features: resolvePlanFeatures(planId, overrides),
+      metaSocialOverride:
+        typeof overrides?.meta_social_suite === "boolean"
+          ? overrides.meta_social_suite
+          : null,
       createdAt: String(d.created_at || new Date().toISOString()),
     };
   });
@@ -178,7 +185,7 @@ export async function updateDealershipSubscriptionAction(params: {
 export async function toggleDealershipFeatureAction(params: {
   dealershipId: string;
   featureKey: FeatureKey;
-  enabled: boolean;
+  enabled: boolean | null;
 }): Promise<{ success: boolean; error?: string }> {
   const auth = await requirePlatformAdmin();
   if (!auth.authorized) {
@@ -192,12 +199,17 @@ export async function toggleDealershipFeatureAction(params: {
 
   const { data: dealer } = await admin
     .from("dealerships")
-    .select("*")
+    .select("feature_flags")
     .eq("id", params.dealershipId)
     .maybeSingle();
 
-  const currentFlags = ((dealer as Record<string, unknown> | null)?.feature_flags as Record<string, unknown>) || {};
-  const nextFlags = { ...currentFlags, [params.featureKey]: params.enabled };
+  const currentFlags =
+    ((dealer as Record<string, unknown> | null)?.feature_flags as Record<string, unknown>) || {};
+  const previousOverride =
+    typeof currentFlags[params.featureKey] === "boolean"
+      ? (currentFlags[params.featureKey] as boolean)
+      : null;
+  const nextFlags = computeNextFeatureFlags(currentFlags, params.featureKey, params.enabled);
 
   const { error } = await admin
     .from("dealerships")
@@ -212,10 +224,25 @@ export async function toggleDealershipFeatureAction(params: {
     dealershipId: params.dealershipId,
     actorUserId: auth.userId,
     action: "super_admin_feature_toggled",
-    payload: { featureKey: params.featureKey, enabled: params.enabled },
+    payload: {
+      featureKey: params.featureKey,
+      previousOverride,
+      enabled: params.enabled,
+      mode:
+        params.enabled === null
+          ? "inherit_plan"
+          : params.enabled
+          ? "force_on"
+          : "force_off",
+    },
   });
 
   revalidatePath("/super-admin");
+  if (params.featureKey === "meta_social_suite") {
+    revalidatePath("/admin/marketing/social");
+    revalidatePath("/admin/inventory");
+    revalidatePath("/admin/leads");
+  }
   return { success: true };
 }
 

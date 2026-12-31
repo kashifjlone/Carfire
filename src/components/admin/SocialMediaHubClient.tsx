@@ -25,7 +25,12 @@ import {
   Users,
   MessagesSquare,
   Instagram,
+  Lock,
+  Sparkles,
+  ArrowRight,
+  Crown,
 } from "lucide-react";
+import type { MetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import type { Vehicle } from "@/lib/types/inventory";
 import { formatAud } from "@/lib/utils";
 import { FbMarketplaceModal } from "@/components/admin/FbMarketplaceModal";
@@ -58,6 +63,8 @@ const META_ERROR_MESSAGES: Record<string, string> = {
   support_view: "Connecting social pages is disabled in Read-Only Support View.",
   no_pages:
     "No Facebook Pages were returned for your Facebook profile. Make sure you are an Admin of your dealership's Facebook Page and ticked it during Meta login.",
+  plan_locked:
+    "Meta Social Suite requires the Growth or Scale plan (or a Super Admin override). Upgrade in Billing to connect Facebook & Instagram.",
   save_failed: "Could not save your Facebook Page connection. Please try again.",
   exchange_failed:
     "Meta token exchange failed. Check that your Callback URL is whitelisted in Meta App → Facebook Login Settings.",
@@ -80,6 +87,7 @@ interface SocialMediaHubClientProps {
   metaConnectedFlag?: boolean;
   metaErrorCode?: string | null;
   preselectedVehicleId?: string | null;
+  metaSocialAccess?: MetaSocialSuiteAccess;
 }
 
 export function SocialMediaHubClient({
@@ -99,6 +107,7 @@ export function SocialMediaHubClient({
   metaConnectedFlag = false,
   metaErrorCode = null,
   preselectedVehicleId = null,
+  metaSocialAccess,
 }: SocialMediaHubClientProps) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
@@ -341,8 +350,132 @@ export function SocialMediaHubClient({
     router.refresh();
   };
 
+  if (metaSocialAccess && !metaSocialAccess.enabled) {
+    const isAdminDisabled = metaSocialAccess.source === "override_off";
+    return (
+      <div className="space-y-6">
+        <div className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-blue-600 via-pink-600 to-purple-600" />
+          <div className="p-6 sm:p-10 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 via-pink-600 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Lock className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[10px] font-bold uppercase tracking-wider">
+                    <Crown className="w-3 h-3" />
+                    <span>
+                      {isAdminDisabled ? "Access Paused" : "Growth & Scale Feature"}
+                    </span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                    {isAdminDisabled
+                      ? "Meta Social Suite is currently disabled"
+                      : "Unlock Meta Social Suite for your dealership"}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+                    {metaSocialAccess.reason ||
+                      `Upgrade from ${metaSocialAccess.planName} to publish vehicles to Facebook & Instagram, capture Lead Ads automatically, and reply to Messenger & IG DMs inside your CRM.`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <Link
+                  href="/admin/billing#available-plans"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-pink-600 to-purple-600 hover:opacity-95 text-white text-xs sm:text-sm font-black shadow-md transition w-full sm:w-auto"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{isAdminDisabled ? "View Billing & Plans" : "Upgrade to Growth"}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Share2 className="w-4 h-4" />
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  1-Click FB &amp; IG Publishing
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Auto-post new arrivals as carousels with ACL s 48 drive-away pricing directly to your Page &amp; Instagram Business account.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400 flex items-center justify-center">
+                  <Zap className="w-4 h-4" />
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  Instant Lead Ads → CRM
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Every Facebook &amp; Instagram Lead Ad lands in your CRM pipeline in real time with automatic staff assignment &amp; vehicle matching.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                  <MessagesSquare className="w-4 h-4" />
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  Messenger &amp; IG DM Inbox
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Reply to buyer Facebook Messenger &amp; Instagram DMs alongside Live Chat, SMS, WhatsApp, Email &amp; Voice Calls in one workspace.
+                </p>
+              </div>
+            </div>
+
+            {!isAdminDisabled && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    Current Plan: {metaSocialAccess.planName}
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Included on <strong>Growth ($349/mo)</strong> and <strong>Scale ($549/mo)</strong> plans (excl. 10% GST).
+                  </div>
+                </div>
+                <Link
+                  href="/admin/billing#available-plans"
+                  className="font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Compare Plans</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {metaSocialAccess && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px]">
+          <div className="flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>
+              {metaSocialAccess.source === "override_on"
+                ? `Meta Social Suite unlocked by Carfire Admin (override on ${metaSocialAccess.planName})`
+                : `Meta Social Suite included in your ${metaSocialAccess.planName}`}
+            </span>
+          </div>
+          {metaSocialAccess.source === "override_on" && (
+            <span className="px-2 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950/60 border border-pink-200 dark:border-pink-800 text-pink-700 dark:text-pink-300 font-bold text-[10px]">
+              Admin Override Active
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Status Feedback Banners */}
       {metaConnectedFlag && connection && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">

@@ -64,11 +64,13 @@ describe("Super Admin Tenant Churn Analytics & Announcements", () => {
         primaryDomain: null,
         features: {
           facebook_aia: true,
+          meta_social_suite: true,
           portal_syndication: true,
           two_way_sms: false,
           custom_branding: true,
           multi_branch: true,
         },
+        metaSocialOverride: null,
       },
       {
         id: "d2",
@@ -87,11 +89,13 @@ describe("Super Admin Tenant Churn Analytics & Announcements", () => {
         primaryDomain: null,
         features: {
           facebook_aia: false,
+          meta_social_suite: false,
           portal_syndication: false,
           two_way_sms: false,
           custom_branding: false,
           multi_branch: false,
         },
+        metaSocialOverride: null,
       },
       {
         id: "d3",
@@ -110,11 +114,13 @@ describe("Super Admin Tenant Churn Analytics & Announcements", () => {
         primaryDomain: null,
         features: {
           facebook_aia: false,
+          meta_social_suite: false,
           portal_syndication: false,
           two_way_sms: false,
           custom_branding: false,
           multi_branch: false,
         },
+        metaSocialOverride: null,
       },
     ];
 

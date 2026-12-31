@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Receipt,
   Share2,
+  Lock,
 } from "lucide-react";
 import { formatAud, formatKm } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types/inventory";
@@ -37,6 +38,7 @@ interface VehicleDetailModalProps {
   dealershipId: string;
   ageingItem?: StockAgeingItem;
   canViewFinancials?: boolean;
+  metaSocialEnabled?: boolean;
   isDeleting?: boolean;
   onClose: () => void;
   onEdit: (vehicle: Vehicle) => void;
@@ -54,6 +56,7 @@ export function VehicleDetailModal({
   dealershipId,
   ageingItem,
   canViewFinancials = true,
+  metaSocialEnabled = true,
   isDeleting = false,
   onClose,
   onEdit,
@@ -435,10 +438,28 @@ export function VehicleDetailModal({
               <Link
                 href={`/admin/marketing/social?vehicle=${encodeURIComponent(vehicle.id)}`}
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-pink-600 hover:from-blue-700 hover:to-pink-700 text-white text-xs font-bold transition shadow-sm"
+                title={
+                  metaSocialEnabled
+                    ? "Post this vehicle to Facebook & Instagram"
+                    : "Upgrade to Growth or Scale to unlock Facebook & Instagram posting"
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition shadow-sm ${
+                  metaSocialEnabled
+                    ? "bg-gradient-to-r from-blue-600 to-pink-600 hover:from-blue-700 hover:to-pink-700 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                }`}
               >
-                <Share2 className="w-3.5 h-3.5" />
+                {metaSocialEnabled ? (
+                  <Share2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-amber-500" />
+                )}
                 <span>Post FB / IG</span>
+                {!metaSocialEnabled && (
+                  <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase">
+                    Pro
+                  </span>
+                )}
               </Link>
             )}
 

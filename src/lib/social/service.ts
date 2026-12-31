@@ -1,4 +1,5 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import {
   buildDealershipVehicleUrl,
   buildVehicleSocialCaption,
@@ -456,6 +457,15 @@ export async function publishVehicleToSocialPlatforms(params: {
     return { success: false, outcomes: [], error: "Database service unavailable." };
   }
 
+  const access = await getMetaSocialSuiteAccess(params.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      outcomes: [],
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
+  }
+
   const uniquePlatforms = Array.from(new Set(params.platforms)).filter(
     (p): p is SocialPlatform => p === "facebook" || p === "instagram"
   );
@@ -671,6 +681,9 @@ export async function maybeAutoPostPublishedVehicle(params: {
   if (!admin) return;
 
   try {
+    const access = await getMetaSocialSuiteAccess(params.dealershipId);
+    if (!access.enabled) return;
+
     const { data: conn } = await admin
       .from("social_connections")
       .select("id, auto_post_on_publish, auto_post_targets, instagram_account_id")
@@ -984,6 +997,14 @@ export async function setDealershipLeadAdsSubscription(params: {
     return { success: false, error: "Database service unavailable." };
   }
 
+  const access = await getMetaSocialSuiteAccess(params.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
+  }
+
   const { data: conn } = await admin
     .from("social_connections")
     .select("*")
@@ -1086,6 +1107,18 @@ export async function syncMissedMetaLeadAdsForDealership(params: {
       duplicates: 0,
       failed: 0,
       error: "Database service unavailable.",
+    };
+  }
+
+  const access = await getMetaSocialSuiteAccess(params.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      formsChecked: 0,
+      ingested: 0,
+      duplicates: 0,
+      failed: 0,
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
     };
   }
 
@@ -1235,6 +1268,14 @@ export async function setDealershipMessagingSubscription(params: {
   const admin = createServiceRoleClient();
   if (!admin) {
     return { success: false, error: "Database service unavailable." };
+  }
+
+  const access = await getMetaSocialSuiteAccess(params.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
   }
 
   const { data: conn } = await admin
@@ -1548,6 +1589,14 @@ export async function sendMetaDirectMessageReply(params: {
   const admin = createServiceRoleClient();
   if (!admin) {
     return { success: false, error: "Database service unavailable." };
+  }
+
+  const access = await getMetaSocialSuiteAccess(params.dealershipId);
+  if (!access.enabled) {
+    return {
+      success: false,
+      error: access.reason || "Meta Social Suite is not enabled on your plan.",
+    };
   }
 
   const [{ data: conv }, { data: conn }] = await Promise.all([

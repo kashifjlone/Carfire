@@ -75,6 +75,7 @@ interface InventoryTableProps {
   dealerAddress?: string;
   ageingMap?: Record<string, StockAgeingItem>;
   canViewFinancials?: boolean;
+  metaSocialEnabled?: boolean;
   leadsByVehicle?: Record<string, VehicleLeadsSummary>;
   staffMembers?: StaffOption[];
   onLeadStageChange?: (leadId: string, stage: LeadItem["stage"]) => void;
@@ -91,6 +92,7 @@ export function InventoryTable({
   dealershipName,
   ageingMap = {},
   canViewFinancials = true,
+  metaSocialEnabled = true,
   leadsByVehicle = {},
   staffMembers = [],
   onLeadStageChange,
@@ -544,6 +546,7 @@ export function InventoryTable({
         dealershipId={dealershipId}
         ageingItem={viewingVehicle ? ageingMap[viewingVehicle.id] : undefined}
         canViewFinancials={canViewFinancials}
+        metaSocialEnabled={metaSocialEnabled}
         isDeleting={Boolean(viewingVehicle && deletingId === viewingVehicle.id)}
         onClose={() => setViewingVehicleId(null)}
         onEdit={(v) => setEditingVehicle(v)}

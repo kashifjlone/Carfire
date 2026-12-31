@@ -16,6 +16,7 @@ import { BranchSwitcher } from "@/components/admin/BranchSwitcher";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
+import { resolveMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
 import { getMaintenanceState } from "@/lib/super-admin/maintenance";
 import { requirePlatformAdmin } from "@/lib/super-admin/auth";
@@ -52,6 +53,7 @@ export default async function AdminLayout({
   }
 
   let newLeadsCount = 0;
+  let metaSocialEnabled = true;
   let subscriptionNotice: SubscriptionNotice | null = null;
   let subscriptionLock: SubscriptionLockResult = { locked: false };
   const admin = createServiceRoleClient();
@@ -82,7 +84,7 @@ export default async function AdminLayout({
     shouldQueryDb
       ? admin!
           .from("dealerships")
-          .select("subscription_status, trial_ends_at, subscription_ends_at, plan_id")
+          .select("subscription_status, trial_ends_at, subscription_ends_at, plan_id, feature_flags")
           .eq("id", ctx.dealershipId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -105,6 +107,13 @@ export default async function AdminLayout({
       subscriptionEndsAt: dealerSub.subscription_ends_at as string | null,
       isSupportView: ctx.isSupportView,
     });
+    metaSocialEnabled = resolveMetaSocialSuiteAccess({
+      planId: dealerSub.plan_id,
+      featureFlags:
+        dealerSub.feature_flags && typeof dealerSub.feature_flags === "object"
+          ? (dealerSub.feature_flags as Record<string, unknown>)
+          : null,
+    }).enabled;
   }
 
   return (
@@ -118,6 +127,7 @@ export default async function AdminLayout({
         userEmail={ctx.userEmail}
         userRole={ctx.role}
         isSupportView={ctx.isSupportView}
+        metaSocialEnabled={metaSocialEnabled}
       />
 
       {/* Main Content Viewport */}

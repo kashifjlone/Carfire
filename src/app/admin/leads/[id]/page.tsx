@@ -7,6 +7,7 @@ import {
   fetchTenantVehicles,
 } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import {
   getLeadVehiclePassportAction,
   type LeadActivityEntry,
@@ -39,10 +40,11 @@ export default async function AdminLeadDetailPage({
   let initialActivities: LeadActivityEntry[] = [];
   let initialTasks: LeadTaskEntry[] = [];
 
-  const [teamMembers, branding, { vehicles }] = await Promise.all([
+  const [teamMembers, branding, { vehicles }, metaSocialAccess] = await Promise.all([
     fetchTenantTeamMembers(ctx.dealershipId),
     getStorefrontBrandingAction(ctx.dealershipId),
     fetchTenantVehicles(ctx.dealershipId),
+    getMetaSocialSuiteAccess(ctx.dealershipId),
   ]);
 
   if (admin && UUID_REGEX.test(id)) {
@@ -218,6 +220,7 @@ export default async function AdminLeadDetailPage({
       vehicles={sellableVehicles}
       initialMobileSection={query.tab === "messages" ? "messages" : "details"}
       initialChannel={initialChannel}
+      metaSocialEnabled={metaSocialAccess.enabled}
     />
   );
 }

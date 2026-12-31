@@ -25,6 +25,7 @@ import {
   Receipt,
   X,
   LogOut,
+  Share2,
 } from "lucide-react";
 import { signOutDealerAction } from "@/lib/auth/actions";
 import { formatAud } from "@/lib/utils";
@@ -43,7 +44,11 @@ import {
   type PlatformQuoteLead,
   type QuoteLeadStatus,
 } from "@/lib/super-admin/quotes";
-import type { FeatureKey, PlanId } from "@/lib/billing/entitlements";
+import {
+  resolveMetaSocialSuiteAccess,
+  type FeatureKey,
+  type PlanId,
+} from "@/lib/billing/entitlements";
 import {
   startReadOnlySupportViewAction,
   toggleDealershipFeatureAction,
@@ -194,20 +199,78 @@ export function SuperAdminDashboard({
     }
 
     setDealerships((prev) =>
+      prev.map((d) => {
+        if (d.id !== dealerId) return d;
+        const nextPlanId = updates.planId ?? d.planId;
+        const nextMetaAccess = resolveMetaSocialSuiteAccess({
+          planId: nextPlanId,
+          featureFlags:
+            d.metaSocialOverride === null
+              ? {}
+              : { meta_social_suite: d.metaSocialOverride },
+        });
+        return {
+          ...d,
+          planId: nextPlanId,
+          subscriptionStatus: updates.subscriptionStatus ?? d.subscriptionStatus,
+          trialEndsAt: updates.extendTrialDays
+            ? new Date(Date.now() + updates.extendTrialDays * 86400_000).toISOString()
+            : d.trialEndsAt,
+          features: {
+            ...d.features,
+            meta_social_suite: nextMetaAccess.enabled,
+          },
+        };
+      })
+    );
+    setNotice({ type: "ok", text: "Dealership subscription updated & logged in audit trail." });
+  };
+
+  const handleMetaSocialOverride = async (
+    dealer: SuperAdminDealershipRow,
+    mode: "inherit" | "force_on" | "force_off"
+  ) => {
+    setNotice(null);
+    setBusyId(`${dealer.id}-meta_social_suite`);
+    const overrideValue: boolean | null =
+      mode === "inherit" ? null : mode === "force_on";
+
+    const res = await toggleDealershipFeatureAction({
+      dealershipId: dealer.id,
+      featureKey: "meta_social_suite",
+      enabled: overrideValue,
+    });
+    setBusyId(null);
+
+    if (!res.success) {
+      setNotice({ type: "err", text: res.error || "Failed to update Meta Social Suite override." });
+      return;
+    }
+
+    const nextAccess = resolveMetaSocialSuiteAccess({
+      planId: dealer.planId,
+      featureFlags:
+        overrideValue === null ? {} : { meta_social_suite: overrideValue },
+    });
+
+    setDealerships((prev) =>
       prev.map((d) =>
-        d.id === dealerId
+        d.id === dealer.id
           ? {
               ...d,
-              planId: updates.planId ?? d.planId,
-              subscriptionStatus: updates.subscriptionStatus ?? d.subscriptionStatus,
-              trialEndsAt: updates.extendTrialDays
-                ? new Date(Date.now() + updates.extendTrialDays * 86400_000).toISOString()
-                : d.trialEndsAt,
+              metaSocialOverride: overrideValue,
+              features: { ...d.features, meta_social_suite: nextAccess.enabled },
             }
           : d
       )
     );
-    setNotice({ type: "ok", text: "Dealership subscription updated & logged in audit trail." });
+    setNotice({
+      type: "ok",
+      text:
+        mode === "inherit"
+          ? `Meta Social Suite reset to plan default for ${dealer.name} (${nextAccess.enabled ? "ON" : "OFF"}).`
+          : `Meta Social Suite forced ${mode === "force_on" ? "ON" : "OFF"} for ${dealer.name}.`,
+    });
   };
 
   const handleFeatureToggle = async (dealerId: string, featureKey: FeatureKey, currentVal: boolean) => {
@@ -855,7 +918,57 @@ export function SuperAdminDashboard({
                       </button>
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="py-4 px-4 space-y-2">
+                      {/* Dedicated 3-state Meta Social Suite Override Control */}
+                      {(() => {
+                        const metaMode: "inherit" | "force_on" | "force_off" =
+                          d.metaSocialOverride === null
+                            ? "inherit"
+                            : d.metaSocialOverride
+                            ? "force_on"
+                            : "force_off";
+                        const metaEffectiveOn = d.features.meta_social_suite;
+                        const isMetaBusy = busyId === `${d.id}-meta_social_suite`;
+                        const statusLabel =
+                          metaMode === "force_on"
+                            ? "ON • Override"
+                            : metaMode === "force_off"
+                            ? "OFF • Override"
+                            : metaEffectiveOn
+                            ? `ON • ${d.planId === "plan_scale" ? "Scale" : "Growth"}`
+                            : "OFF • Starter";
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-slate-800/80">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                metaEffectiveOn
+                                  ? "bg-pink-950/50 border-pink-700/80 text-pink-200"
+                                  : "bg-slate-800 border-slate-700 text-slate-400"
+                              }`}
+                            >
+                              <Share2 className="w-2.5 h-2.5" />
+                              <span>Meta Suite: {statusLabel}</span>
+                            </span>
+                            <select
+                              aria-label={`Meta Social Suite override for ${d.name}`}
+                              value={metaMode}
+                              disabled={isMetaBusy}
+                              onChange={(e) =>
+                                void handleMetaSocialOverride(
+                                  d,
+                                  e.target.value as "inherit" | "force_on" | "force_off"
+                                )
+                              }
+                              className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 focus:outline-none focus:ring-1 focus:ring-pink-500 disabled:opacity-60"
+                            >
+                              <option value="inherit">Auto (Plan)</option>
+                              <option value="force_on">Force ON</option>
+                              <option value="force_off">Force OFF</option>
+                            </select>
+                          </div>
+                        );
+                      })()}
+
                       <div className="flex flex-wrap gap-1.5">
                         {FEATURE_LABELS.map((f) => {
                           const enabled = d.features[f.key];

@@ -10,12 +10,13 @@ import {
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getEffectiveBranchScope } from "@/lib/branches/scope";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInventoryPage() {
   const ctx = await getAuthenticatedTenantContext();
-  const [{ vehicles, source }, ageingData, { leads }, teamMembers, branding, branchScope] =
+  const [{ vehicles, source }, ageingData, { leads }, teamMembers, branding, branchScope, metaSocialAccess] =
     await Promise.all([
       fetchTenantVehicles(ctx.dealershipId),
       fetchTenantAgeingData(ctx.dealershipId),
@@ -27,6 +28,7 @@ export default async function AdminInventoryPage() {
         dealershipId: ctx.dealershipId,
         role: ctx.role,
       }),
+      getMetaSocialSuiteAccess(ctx.dealershipId),
     ]);
   const canViewFinancials = ["owner", "admin", "manager"].includes(ctx.role);
 
@@ -103,6 +105,7 @@ export default async function AdminInventoryPage() {
       dealerAddress={dealerAddress}
       privateCostMap={canViewFinancials ? ageingData.privateCostMap : {}}
       canViewFinancials={canViewFinancials}
+      metaSocialEnabled={metaSocialAccess.enabled}
     />
   );
 }

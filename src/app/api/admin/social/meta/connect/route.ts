@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { requireTenantRole } from "@/lib/auth/rbac";
+import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import {
   buildMetaOAuthAuthorizeUrl,
   getMetaAppCredentials,
@@ -43,6 +44,12 @@ export async function GET(request: Request) {
   const rbac = await requireTenantRole(["owner", "admin", "manager"], ctx.dealershipId);
   if (!rbac.authorized) {
     socialPageUrl.searchParams.set("meta_error", "forbidden");
+    return NextResponse.redirect(socialPageUrl);
+  }
+
+  const access = await getMetaSocialSuiteAccess(ctx.dealershipId);
+  if (!access.enabled) {
+    socialPageUrl.searchParams.set("meta_error", "plan_locked");
     return NextResponse.redirect(socialPageUrl);
   }
 

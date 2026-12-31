@@ -115,6 +115,7 @@ interface LeadWorkspaceClientProps {
   vehicles?: SellableVehicleOption[];
   initialMobileSection?: "details" | "messages";
   initialChannel?: ComposerChannel;
+  metaSocialEnabled?: boolean;
 }
 
 /**
@@ -134,6 +135,7 @@ export function LeadWorkspaceClient({
   vehicles = [],
   initialMobileSection = "details",
   initialChannel,
+  metaSocialEnabled = true,
 }: LeadWorkspaceClientProps) {
   const router = useRouter();
   const [lead, setLead] = useState<LeadItem>(initialLead);
@@ -1004,6 +1006,7 @@ export function LeadWorkspaceClient({
             dealershipName={dealershipName}
             activities={activities}
             initialChannel={initialChannel}
+            metaSocialEnabled={metaSocialEnabled}
             onActivityAdded={(newActivity) =>
               setActivities((prev) => [newActivity, ...prev])
             }

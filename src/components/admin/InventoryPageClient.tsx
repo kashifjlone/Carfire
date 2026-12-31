@@ -62,6 +62,7 @@ interface InventoryPageClientProps {
   dealerAddress?: string;
   privateCostMap?: Record<string, number>;
   canViewFinancials?: boolean;
+  metaSocialEnabled?: boolean;
 }
 
 export function InventoryPageClient({
@@ -80,6 +81,7 @@ export function InventoryPageClient({
   dealerAddress,
   privateCostMap = {},
   canViewFinancials = true,
+  metaSocialEnabled = true,
 }: InventoryPageClientProps) {
   const router = useRouter();
   const [leads, setLeads] = useState<LeadItem[]>(initialLeads);
@@ -821,6 +823,7 @@ export function InventoryPageClient({
         dealerAddress={dealerAddress}
         ageingMap={ageingMap}
         canViewFinancials={canViewFinancials}
+        metaSocialEnabled={metaSocialEnabled}
         leadsByVehicle={leadsByVehicle}
         staffMembers={staffMembers}
         onLeadStageChange={handleLeadStageChange}
