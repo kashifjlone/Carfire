@@ -9,6 +9,10 @@ import {
   getRecentSocialPostLogs,
   getSocialConnectionSummary,
 } from "@/lib/social/service";
+import {
+  getRecentWhatsAppConversations,
+  getWhatsAppConnectionSummary,
+} from "@/lib/whatsapp/service";
 import { getMetaAppCredentials } from "@/lib/social/meta-graph";
 import { getPendingMetaPagesAction } from "@/lib/social/actions";
 import { SocialMediaHubClient } from "@/components/admin/SocialMediaHubClient";
@@ -34,6 +38,8 @@ export default async function AdminSocialMediaPage({
     postLogs,
     leadAdEvents,
     socialConversations,
+    whatsappConnection,
+    whatsappConversations,
     pendingPages,
   ] = metaSocialAccess.enabled
     ? await Promise.all([
@@ -43,6 +49,8 @@ export default async function AdminSocialMediaPage({
         getRecentSocialPostLogs(ctx.dealershipId, 15),
         getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
         getRecentSocialConversations(ctx.dealershipId, 15),
+        getWhatsAppConnectionSummary(ctx.dealershipId),
+        getRecentWhatsAppConversations(ctx.dealershipId, 15),
         resolvedParams.select_page === "1"
           ? getPendingMetaPagesAction()
           : Promise.resolve([]),
@@ -53,6 +61,8 @@ export default async function AdminSocialMediaPage({
         null,
         [],
         [],
+        [],
+        null,
         [],
         [],
       ];
@@ -97,6 +107,8 @@ export default async function AdminSocialMediaPage({
         initialPostLogs={postLogs}
         initialLeadAdEvents={leadAdEvents}
         initialConversations={socialConversations}
+        initialWhatsAppConnection={whatsappConnection}
+        initialWhatsAppConversations={whatsappConversations}
         pendingPages={pendingPages}
         metaAppConfigured={metaCreds.configured}
         metaWebhookVerifyConfigured={metaWebhookVerifyConfigured}

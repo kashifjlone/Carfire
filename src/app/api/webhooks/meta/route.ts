@@ -14,6 +14,8 @@ import {
   ingestMetaDirectMessage,
   ingestMetaLeadAdSubmission,
 } from "@/lib/social/service";
+import { extractWhatsAppWebhookEvents } from "@/lib/whatsapp/cloud-api";
+import { ingestWhatsAppInboundMessage } from "@/lib/whatsapp/service";
 
 function getExpectedVerifyToken(): string {
   return (
@@ -53,7 +55,12 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     endpoint: "/api/webhooks/meta",
-    supportedObjects: ["page:leadgen", "page:messages", "instagram:messages"],
+    supportedObjects: [
+      "page:leadgen",
+      "page:messages",
+      "instagram:messages",
+      "whatsapp_business_account:messages",
+    ],
     appSecretConfigured: Boolean(creds.appSecret),
     verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN?.trim()),
   });
@@ -107,13 +114,19 @@ export async function POST(request: Request) {
 
   const leadNotifications = extractLeadgenNotifications(payload);
   const dmEvents = extractMetaMessagingEvents(payload);
+  const waEvents = extractWhatsAppWebhookEvents(payload);
 
-  if (leadNotifications.length === 0 && dmEvents.length === 0) {
+  if (
+    leadNotifications.length === 0 &&
+    dmEvents.length === 0 &&
+    waEvents.messages.length === 0
+  ) {
     // Acknowledge unsupported or echo Meta webhook events cleanly with 200 OK
     return NextResponse.json({
       ok: true,
       processed: 0,
       messagesProcessed: 0,
+      whatsappProcessed: 0,
       duplicates: 0,
       skipped: 0,
     });
@@ -129,6 +142,7 @@ export async function POST(request: Request) {
 
   let processed = 0;
   let messagesProcessed = 0;
+  let whatsappProcessed = 0;
   let duplicates = 0;
   let skipped = 0;
 
@@ -229,7 +243,43 @@ export async function POST(request: Request) {
     }
   }
 
-  if (processed > 0 || messagesProcessed > 0) {
+  // 3. Official WhatsApp Business Cloud API inbound messages
+  for (const waMsg of waEvents.messages) {
+    try {
+      const { data: waConn } = await admin
+        .from("whatsapp_connections")
+        .select("dealership_id, phone_number_id, messaging_enabled")
+        .eq("status", "connected")
+        .eq("phone_number_id", waMsg.phoneNumberId)
+        .maybeSingle();
+
+      if (!waConn?.dealership_id || !waConn.messaging_enabled) {
+        skipped += 1;
+        continue;
+      }
+
+      const access = await getMetaSocialSuiteAccess(String(waConn.dealership_id));
+      if (!access.enabled) {
+        skipped += 1;
+        continue;
+      }
+
+      const result = await ingestWhatsAppInboundMessage({
+        dealershipId: String(waConn.dealership_id),
+        phoneNumberId: waMsg.phoneNumberId,
+        event: waMsg,
+      });
+
+      if (result.status === "ingested") whatsappProcessed += 1;
+      else if (result.status === "duplicate") duplicates += 1;
+      else skipped += 1;
+    } catch (err) {
+      console.error("[Meta Webhook] WhatsApp ingestion error:", err);
+      skipped += 1;
+    }
+  }
+
+  if (processed > 0 || messagesProcessed > 0 || whatsappProcessed > 0) {
     try {
       revalidatePath("/admin/leads");
       revalidatePath("/admin/marketing/social");
@@ -242,6 +292,7 @@ export async function POST(request: Request) {
     ok: true,
     processed,
     messagesProcessed,
+    whatsappProcessed,
     duplicates,
     skipped,
   });

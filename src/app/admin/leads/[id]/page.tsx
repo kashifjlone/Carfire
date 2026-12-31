@@ -8,6 +8,7 @@ import {
 } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
+import { isWhatsAppCloudActiveForDealership } from "@/lib/whatsapp/service";
 import {
   getLeadVehiclePassportAction,
   type LeadActivityEntry,
@@ -40,12 +41,14 @@ export default async function AdminLeadDetailPage({
   let initialActivities: LeadActivityEntry[] = [];
   let initialTasks: LeadTaskEntry[] = [];
 
-  const [teamMembers, branding, { vehicles }, metaSocialAccess] = await Promise.all([
-    fetchTenantTeamMembers(ctx.dealershipId),
-    getStorefrontBrandingAction(ctx.dealershipId),
-    fetchTenantVehicles(ctx.dealershipId),
-    getMetaSocialSuiteAccess(ctx.dealershipId),
-  ]);
+  const [teamMembers, branding, { vehicles }, metaSocialAccess, whatsappCloudConnected] =
+    await Promise.all([
+      fetchTenantTeamMembers(ctx.dealershipId),
+      getStorefrontBrandingAction(ctx.dealershipId),
+      fetchTenantVehicles(ctx.dealershipId),
+      getMetaSocialSuiteAccess(ctx.dealershipId),
+      isWhatsAppCloudActiveForDealership(ctx.dealershipId),
+    ]);
 
   if (admin && UUID_REGEX.test(id)) {
     const [{ data: row }, { data: actRows }, { data: taskRows }] = await Promise.all([
@@ -110,7 +113,22 @@ export default async function AdminLeadDetailPage({
       const rawNote = chronologicalNotes[0] ? String(chronologicalNotes[0].details.note) : "";
 
       let derivedSource = "Website Enquiry";
-      if (/^Live Chat from/i.test(rawNote)) {
+      const firstActDetails = chronologicalNotes[0]?.details;
+      if (firstActDetails?.channel === "meta_lead_ad") {
+        derivedSource =
+          firstActDetails.platform === "instagram"
+            ? "Instagram Lead Ad"
+            : "Facebook Lead Ad";
+      } else if (firstActDetails?.channel === "messenger") {
+        derivedSource = "Facebook Messenger";
+      } else if (firstActDetails?.channel === "instagram") {
+        derivedSource = "Instagram DM";
+      } else if (
+        firstActDetails?.channel === "whatsapp" &&
+        firstActDetails?.direction === "inbound"
+      ) {
+        derivedSource = "WhatsApp";
+      } else if (/^Live Chat from/i.test(rawNote)) {
         derivedSource = "Live Chat";
       } else if (/^Inbound email from/i.test(rawNote)) {
         derivedSource = "Inbound Email";
@@ -221,6 +239,7 @@ export default async function AdminLeadDetailPage({
       initialMobileSection={query.tab === "messages" ? "messages" : "details"}
       initialChannel={initialChannel}
       metaSocialEnabled={metaSocialAccess.enabled}
+      whatsappCloudConnected={whatsappCloudConnected}
     />
   );
 }

@@ -61,6 +61,7 @@ import {
   simulateInboundEmailReplyAction,
 } from "@/lib/crm/omnichannel-actions";
 import { isWithinMeta24HourWindow } from "@/lib/social/messaging";
+import { isWithinWhatsApp24HourWindow } from "@/lib/whatsapp/cloud-api";
 import { useDealerRealtimeEvent } from "@/components/admin/DealerRealtimeProvider";
 
 interface UnifiedLeadChatPanelProps {
@@ -70,6 +71,7 @@ interface UnifiedLeadChatPanelProps {
   activities: LeadActivityEntry[];
   initialChannel?: ComposerChannel;
   metaSocialEnabled?: boolean;
+  whatsappCloudConnected?: boolean;
   onActivityAdded: (activity: LeadActivityEntry) => void;
   onActivitiesSynced?: (activities: LeadActivityEntry[]) => void;
   className?: string;
@@ -89,6 +91,7 @@ export function UnifiedLeadChatPanel({
   activities,
   initialChannel,
   metaSocialEnabled = true,
+  whatsappCloudConnected = false,
   onActivityAdded,
   onActivitiesSynced,
   className,
@@ -131,6 +134,16 @@ export function UnifiedLeadChatPanel({
     return inbound.length > 0 ? inbound[inbound.length - 1] : null;
   }, [activities]);
 
+  const lastWhatsAppInboundAt = useMemo(() => {
+    const inbound = activities
+      .filter((a) => a.details?.channel === "whatsapp" && a.details?.direction === "inbound")
+      .map((a) => a.createdAt)
+      .sort();
+    return inbound.length > 0 ? inbound[inbound.length - 1] : null;
+  }, [activities]);
+
+  const hasWhatsAppInbound = Boolean(lastWhatsAppInboundAt || lead.source === "WhatsApp");
+
   const resolveDefaultChannel = (preferred?: ComposerChannel): ComposerChannel => {
     if (preferred === "messenger" && hasMessengerActivity) return "messenger";
     if (preferred === "instagram" && hasInstagramActivity) return "instagram";
@@ -140,6 +153,7 @@ export function UnifiedLeadChatPanel({
     if (preferred === "sms" && phoneReady) return "sms";
     if (hasMessengerActivity) return "messenger";
     if (hasInstagramActivity) return "instagram";
+    if (hasWhatsAppInbound && phoneReady) return "whatsapp";
     if (hasWebChatActivity) return "web_chat";
     if (phoneReady) return "sms";
     if (emailReady) return "email";
@@ -235,9 +249,11 @@ export function UnifiedLeadChatPanel({
       composerChannel === "web_chat" ||
       composerChannel === "messenger" ||
       composerChannel === "instagram" ||
+      (composerChannel === "whatsapp" && whatsappCloudConnected) ||
       hasWebChatActivity ||
       hasMessengerActivity ||
-      hasInstagramActivity;
+      hasInstagramActivity ||
+      hasWhatsAppInbound;
     const intervalMs = realtimeConnected
       ? 60_000
       : isLiveThread
@@ -526,8 +542,10 @@ export function UnifiedLeadChatPanel({
       setPendingAttachments([]);
       if (res.waUrl) {
         window.open(res.waUrl, "_blank", "noopener,noreferrer");
+        showNotice("Logged to CRM & opened in WhatsApp.");
+      } else {
+        showNotice("WhatsApp delivered via Official Cloud API!");
       }
-      showNotice("Logged to CRM & opened in WhatsApp.");
       return;
     }
 
@@ -788,7 +806,9 @@ export function UnifiedLeadChatPanel({
           <div className="flex items-center justify-between gap-2 mb-1">
             {channelBadge}
             {msg.channel === "whatsapp" && isOutbound && (
-              <span className="text-[9.5px] opacity-85">Opened wa.me</span>
+              <span className="text-[9.5px] opacity-85">
+                {msg.status === "cloud_api" ? "Cloud API" : "Opened wa.me"}
+              </span>
             )}
             {msg.channel === "email" && msg.status === "sandbox" && (
               <span className="text-[9.5px] opacity-85">Sandbox</span>
@@ -1135,6 +1155,25 @@ export function UnifiedLeadChatPanel({
           </div>
         )}
 
+        {/* Official WhatsApp Business Cloud API status pill */}
+        {composerChannel === "whatsapp" && whatsappCloudConnected && (
+          <div className="flex justify-center">
+            {lastWhatsAppInboundAt &&
+            !isWithinWhatsApp24HourWindow(lastWhatsAppInboundAt) ? (
+              <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-amber-50/95 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
+                WhatsApp 24-hour free-form window expired — ask buyer to message again or use SMS/Email.
+              </div>
+            ) : (
+              <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-emerald-50/95 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200 text-[10px] inline-flex items-center gap-1.5 font-medium">
+                <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse shrink-0" />
+                <span>
+                  Official WhatsApp Business API — messages &amp; replies sync 2-way inside Carfire
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Two-Way Email Inbound Notice when Email mode is active */}
         {composerChannel === "email" && (
           <div className="flex justify-center">
@@ -1401,7 +1440,9 @@ export function UnifiedLeadChatPanel({
                   : "No phone number available"
                 : composerChannel === "whatsapp"
                 ? phoneReady
-                  ? `Compose WhatsApp message for ${lead.name}... (logs to CRM & opens wa.me)`
+                  ? whatsappCloudConnected
+                    ? `Reply to ${lead.name} on WhatsApp (in-app)... (Enter to send)`
+                    : `Compose WhatsApp message for ${lead.name}... (logs to CRM & opens wa.me)`
                   : "No phone number available"
                 : emailReady
                 ? `Write email to ${lead.email}...`
@@ -1459,7 +1500,7 @@ export function UnifiedLeadChatPanel({
               <>
                 <WhatsAppIcon className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline">Send</span>
-                <ExternalLink className="w-3 h-3 shrink-0" />
+                {!whatsappCloudConnected && <ExternalLink className="w-3 h-3 shrink-0" />}
               </>
             ) : (
               <>

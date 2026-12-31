@@ -16,6 +16,7 @@ import {
 import { buildLeadReplyToAddress } from "@/lib/crm/inbound-email";
 import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
 import { sendMetaDirectMessageReply } from "@/lib/social/service";
+import { sendWhatsAppCloudReply } from "@/lib/whatsapp/service";
 import { broadcastLeadActivity } from "@/lib/realtime/publish";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -364,6 +365,70 @@ export async function logLeadWhatsAppMessageAction(
   }
 
   const attachments = data.attachments || [];
+
+  // Route through Official WhatsApp Business Cloud API when connected for this dealership
+  const senderName =
+    rbac.context?.userName?.trim() ||
+    rbac.context?.dealershipName?.trim() ||
+    "Dealership Team";
+
+  const cloudResult = await sendWhatsAppCloudReply({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    toPhone: data.toPhone,
+    toName: data.toName,
+    body: data.message,
+    attachments,
+    senderName,
+    vehicleTitle: data.vehicleTitle,
+    actorUserId: rbac.context?.userId,
+  });
+
+  if (cloudResult.mode === "cloud_api") {
+    if (!cloudResult.success) {
+      return {
+        success: false,
+        error: cloudResult.error || "Failed to send WhatsApp message via Cloud API.",
+      };
+    }
+
+    const createdAt = cloudResult.createdAt || new Date().toISOString();
+    const persistedId = cloudResult.persistedId || `wa-${Date.now()}`;
+    const details: Record<string, unknown> = {
+      channel: "whatsapp",
+      direction: "outbound",
+      mode: "cloud_api",
+      senderName,
+      phone: data.toPhone,
+      waMessageId: cloudResult.waMessageId,
+      body: data.message,
+      ...(attachments.length > 0 ? { attachments } : {}),
+      note: `WhatsApp sent (${senderName}): ${data.message || `${attachments.length} file(s)`}`,
+    };
+
+    return {
+      success: true,
+      mode: "live",
+      message: {
+        id: persistedId,
+        channel: "whatsapp",
+        direction: "outbound",
+        senderName,
+        body: data.message,
+        ...(attachments.length > 0 ? { attachments } : {}),
+        status: "cloud_api",
+        createdAt,
+        timestampLabel: formatChatTimestamp(createdAt),
+      },
+      activity: {
+        id: persistedId,
+        activityType: "note",
+        details,
+        createdAt,
+      },
+    };
+  }
+
   const attachmentLinksText = attachments.map((a) => `${a.name}: ${a.url}`).join("\n");
   const waText = [data.message, attachmentLinksText].filter(Boolean).join("\n\n");
 

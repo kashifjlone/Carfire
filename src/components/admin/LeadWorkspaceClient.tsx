@@ -116,6 +116,7 @@ interface LeadWorkspaceClientProps {
   initialMobileSection?: "details" | "messages";
   initialChannel?: ComposerChannel;
   metaSocialEnabled?: boolean;
+  whatsappCloudConnected?: boolean;
 }
 
 /**
@@ -136,6 +137,7 @@ export function LeadWorkspaceClient({
   initialMobileSection = "details",
   initialChannel,
   metaSocialEnabled = true,
+  whatsappCloudConnected = false,
 }: LeadWorkspaceClientProps) {
   const router = useRouter();
   const [lead, setLead] = useState<LeadItem>(initialLead);
@@ -1007,6 +1009,7 @@ export function LeadWorkspaceClient({
             activities={activities}
             initialChannel={initialChannel}
             metaSocialEnabled={metaSocialEnabled}
+            whatsappCloudConnected={whatsappCloudConnected}
             onActivityAdded={(newActivity) =>
               setActivities((prev) => [newActivity, ...prev])
             }

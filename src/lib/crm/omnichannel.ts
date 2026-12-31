@@ -253,13 +253,25 @@ export function mapActivitiesToUnifiedTimeline(
     if (act.activityType === "whatsapp_click" || channelHint === "whatsapp") {
       const body = String(details.body || details.note || "Opened WhatsApp chat").trim();
       const attachments = extractChatAttachments(details.attachments);
+      const direction = details.direction === "inbound" ? "inbound" : "outbound";
+      const senderName =
+        typeof details.senderName === "string" && details.senderName.trim()
+          ? details.senderName.trim()
+          : undefined;
+      const status =
+        direction === "inbound"
+          ? "received"
+          : details.mode === "cloud_api"
+          ? "cloud_api"
+          : "opened_whatsapp";
       items.push({
         id: act.id,
         channel: "whatsapp",
-        direction: details.direction === "inbound" ? "inbound" : "outbound",
+        direction,
+        senderName,
         body,
         ...(attachments.length > 0 ? { attachments } : {}),
-        status: "opened_whatsapp",
+        status,
         createdAt: act.createdAt,
         timestampLabel: formatChatTimestamp(act.createdAt),
       });

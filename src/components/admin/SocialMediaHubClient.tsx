@@ -35,6 +35,11 @@ import type { Vehicle } from "@/lib/types/inventory";
 import { formatAud } from "@/lib/utils";
 import { FbMarketplaceModal } from "@/components/admin/FbMarketplaceModal";
 import { SocialPostComposerModal } from "@/components/admin/SocialPostComposerModal";
+import { WhatsAppCloudCard } from "@/components/admin/WhatsAppCloudCard";
+import type {
+  WhatsAppConnectionSummary,
+  WhatsAppConversationSummary,
+} from "@/lib/whatsapp/service";
 import type {
   MetaLeadAdEventItem,
   SocialConnectionSummary,
@@ -80,6 +85,8 @@ interface SocialMediaHubClientProps {
   initialPostLogs: SocialPostLogItem[];
   initialLeadAdEvents: MetaLeadAdEventItem[];
   initialConversations: SocialConversationSummary[];
+  initialWhatsAppConnection?: WhatsAppConnectionSummary | null;
+  initialWhatsAppConversations?: WhatsAppConversationSummary[];
   pendingPages: SafePendingMetaPage[];
   metaAppConfigured: boolean;
   metaWebhookVerifyConfigured: boolean;
@@ -100,6 +107,8 @@ export function SocialMediaHubClient({
   initialPostLogs,
   initialLeadAdEvents,
   initialConversations,
+  initialWhatsAppConnection = null,
+  initialWhatsAppConversations = [],
   pendingPages: initialPendingPages,
   metaAppConfigured,
   metaWebhookVerifyConfigured,
@@ -1409,6 +1418,14 @@ export function SocialMediaHubClient({
           </div>
         </div>
       </div>
+
+      {/* Official WhatsApp Business Cloud API (2-Way In-App Chat) */}
+      <WhatsAppCloudCard
+        initialConnection={initialWhatsAppConnection}
+        initialConversations={initialWhatsAppConversations}
+        webhookUrl={webhookUrl}
+        canManageConnection={canManageConnection}
+      />
 
       {/* Published Stock: 1-Click Publish to Facebook & Instagram + Free Marketplace Copy */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
