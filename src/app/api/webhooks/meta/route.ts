@@ -52,6 +52,7 @@ export async function GET(request: Request) {
 
   // Diagnostic health check when visited without hub.mode
   const creds = getMetaAppCredentials();
+  const whatsappAppSecret = process.env.META_WHATSAPP_APP_SECRET?.trim() || "";
   return NextResponse.json({
     ok: true,
     endpoint: "/api/webhooks/meta",
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
       "whatsapp_business_account:messages",
     ],
     appSecretConfigured: Boolean(creds.appSecret),
+    whatsappAppSecretConfigured: Boolean(whatsappAppSecret),
     verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN?.trim()),
   });
 }
@@ -71,17 +73,20 @@ export async function GET(request: Request) {
  * Central Multi-Tenant Meta Webhook Receiver:
  * - Phase 2: Facebook & Instagram Lead Ads (`page:leadgen`)
  * - Phase 3: Facebook Messenger (`page:messages`) & Instagram DMs (`instagram:messages`)
+ * - WhatsApp Business Cloud API (`whatsapp_business_account:messages`)
  *
  * Security invariants (AGENTS.md Rule 2):
- * - Verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 signature against `META_APP_SECRET`.
- * - Resolves `dealership_id` strictly from `public.social_connections` via `facebook_page_id` or `instagram_account_id`.
+ * - Verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 signature against `META_APP_SECRET`
+ *   (or `META_WHATSAPP_APP_SECRET` when a dedicated WhatsApp Meta App is used).
+ * - Resolves `dealership_id` strictly from `social_connections` / `whatsapp_connections`.
  * - Never trusts client-supplied dealership IDs or unverified payloads.
  */
 export async function POST(request: Request) {
   const rawBody = await request.text();
   const { appSecret } = getMetaAppCredentials();
+  const whatsappAppSecret = process.env.META_WHATSAPP_APP_SECRET?.trim() || "";
 
-  if (!appSecret) {
+  if (!appSecret && !whatsappAppSecret) {
     return NextResponse.json(
       { ok: false, error: "META_APP_SECRET is not configured." },
       { status: 503 }
@@ -89,13 +94,24 @@ export async function POST(request: Request) {
   }
 
   const signature = request.headers.get("x-hub-signature-256");
-  const validSig = verifyMetaWebhookSignature({
-    rawBody,
-    signatureHeader: signature,
-    appSecret,
-  });
+  const validMetaSig = Boolean(
+    appSecret &&
+      verifyMetaWebhookSignature({
+        rawBody,
+        signatureHeader: signature,
+        appSecret,
+      })
+  );
+  const validWhatsAppSig = Boolean(
+    whatsappAppSecret &&
+      verifyMetaWebhookSignature({
+        rawBody,
+        signatureHeader: signature,
+        appSecret: whatsappAppSecret,
+      })
+  );
 
-  if (!validSig) {
+  if (!validMetaSig && !validWhatsAppSig) {
     return NextResponse.json(
       { ok: false, error: "Invalid X-Hub-Signature-256 signature." },
       { status: 401 }
@@ -109,6 +125,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { ok: false, error: "Invalid JSON payload." },
       { status: 400 }
+    );
+  }
+
+  // Enforce strict per-app signature scoping: page/instagram events must match META_APP_SECRET
+  const rootObject =
+    payload && typeof payload === "object"
+      ? (payload as { object?: unknown }).object
+      : undefined;
+  if (rootObject !== "whatsapp_business_account" && !validMetaSig) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid X-Hub-Signature-256 signature for Meta object." },
+      { status: 401 }
     );
   }
 
