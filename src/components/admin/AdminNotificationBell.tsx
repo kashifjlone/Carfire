@@ -16,6 +16,7 @@ import type {
   NotificationLeadItem,
   NotificationTaskItem,
 } from "@/app/api/admin/notifications/route";
+import { useDealerRealtimeEvent } from "@/components/admin/DealerRealtimeProvider";
 
 interface AdminNotificationBellProps {
   initialUnreadCount: number;
@@ -135,11 +136,19 @@ export function AdminNotificationBell({ initialUnreadCount }: AdminNotificationB
     }
   }, []);
 
+  const { connected: realtimeConnected } = useDealerRealtimeEvent(
+    ["new_lead", "lead_activity"],
+    () => {
+      void fetchNotifications();
+    }
+  );
+
   useEffect(() => {
     void fetchNotifications();
+    const intervalMs = realtimeConnected ? 120_000 : 25_000;
     const interval = window.setInterval(() => {
       void fetchNotifications();
-    }, 25_000);
+    }, intervalMs);
 
     const onFocus = () => {
       void fetchNotifications();
@@ -150,7 +159,7 @@ export function AdminNotificationBell({ initialUnreadCount }: AdminNotificationB
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [fetchNotifications]);
+  }, [fetchNotifications, realtimeConnected]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {

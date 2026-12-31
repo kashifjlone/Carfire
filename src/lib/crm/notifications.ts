@@ -1,6 +1,7 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { sendTransactionalEmail } from "@/lib/notifications/email";
 import { fetchTenantTeamMembers } from "@/lib/supabase/queries";
+import { broadcastNewLead } from "@/lib/realtime/publish";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,6 +87,13 @@ export function buildNewLeadEmailPayload(params: {
  */
 export async function notifyOnNewLead(input: NewLeadNotificationInput): Promise<void> {
   if (process.env.NODE_ENV === "test") return;
+
+  // Fire instant WebSocket push alert to connected CRM tabs (zero DB overhead)
+  void broadcastNewLead({
+    dealershipId: input.dealershipId,
+    leadId: input.leadId,
+    source: input.source,
+  });
 
   try {
     const admin = createServiceRoleClient();

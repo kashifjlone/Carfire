@@ -61,6 +61,7 @@ import {
   simulateInboundEmailReplyAction,
 } from "@/lib/crm/omnichannel-actions";
 import { isWithinMeta24HourWindow } from "@/lib/social/messaging";
+import { useDealerRealtimeEvent } from "@/components/admin/DealerRealtimeProvider";
 
 interface UnifiedLeadChatPanelProps {
   lead: LeadItem;
@@ -205,8 +206,22 @@ export function UnifiedLeadChatPanel({
     });
   }, [lead.id, lead.phone, lead.vehicleTitle]);
 
-  // Quietly poll for new inbound Live Chat / Email / SMS replies while Chat tab is open
-  // Uses faster 4s interval for active Live Chat threads, 12s for other channels
+  // Instant Supabase Realtime WebSocket push for this lead's messages (0.1s latency)
+  const { connected: realtimeConnected } = useDealerRealtimeEvent(
+    ["lead_activity"],
+    (payload) => {
+      if (!onActivitiesSynced) return;
+      if (payload.leadId && payload.leadId !== lead.id) return;
+      void getLeadActivitiesAction({ dealershipId, leadId: lead.id }).then((res) => {
+        if (res.success) {
+          onActivitiesSynced(res.activities);
+        }
+      });
+    },
+    Boolean(onActivitiesSynced)
+  );
+
+  // Relaxed safety-net fallback poll when Realtime is connected (60s vs 4s/12s)
   useEffect(() => {
     if (!onActivitiesSynced) return;
     const syncLatest = async () => {
@@ -216,15 +231,18 @@ export function UnifiedLeadChatPanel({
         onActivitiesSynced(res.activities);
       }
     };
-    const intervalMs =
+    const isLiveThread =
       composerChannel === "web_chat" ||
       composerChannel === "messenger" ||
       composerChannel === "instagram" ||
       hasWebChatActivity ||
       hasMessengerActivity ||
-      hasInstagramActivity
-        ? 4_000
-        : 12_000;
+      hasInstagramActivity;
+    const intervalMs = realtimeConnected
+      ? 60_000
+      : isLiveThread
+      ? 4_000
+      : 12_000;
     const timer = setInterval(() => {
       void syncLatest();
     }, intervalMs);
@@ -237,6 +255,7 @@ export function UnifiedLeadChatPanel({
     hasWebChatActivity,
     hasMessengerActivity,
     hasInstagramActivity,
+    realtimeConnected,
   ]);
 
   // Auto-sync timeline right after a CRM Live Voice Call finishes so duration appears immediately

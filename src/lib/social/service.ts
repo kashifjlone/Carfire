@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
+import { broadcastLeadActivity } from "@/lib/realtime/publish";
 import {
   buildDealershipVehicleUrl,
   buildVehicleSocialCaption,
@@ -1556,6 +1557,12 @@ export async function ingestMetaDirectMessage(params: {
         .eq("dealership_id", params.dealershipId)
         .eq("provider", "meta"),
     ]);
+
+    void broadcastLeadActivity({
+      dealershipId: params.dealershipId,
+      leadId,
+      channel: event.platform,
+    });
 
     return { status: "ingested", leadId };
   } catch (err) {

@@ -17,6 +17,8 @@ import { getEffectiveBranchScope } from "@/lib/branches/scope";
 import { buildSubscriptionNotice, type SubscriptionNotice } from "@/lib/billing/subscription-notice";
 import { evaluateSubscriptionLock, type SubscriptionLockResult } from "@/lib/billing/subscription-lock";
 import { resolveMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
+import { deriveDealerRealtimeTopic } from "@/lib/realtime/topics";
+import { DealerRealtimeProvider } from "@/components/admin/DealerRealtimeProvider";
 import { getActivePlatformAnnouncement } from "@/lib/super-admin/announcements";
 import { getMaintenanceState } from "@/lib/super-admin/maintenance";
 import { requirePlatformAdmin } from "@/lib/super-admin/auth";
@@ -116,7 +118,12 @@ export default async function AdminLayout({
     }).enabled;
   }
 
+  const dealerRealtimeTopic = ctx.dealershipId
+    ? deriveDealerRealtimeTopic(ctx.dealershipId)
+    : null;
+
   return (
+    <DealerRealtimeProvider topic={dealerRealtimeTopic}>
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col md:flex-row text-slate-900 dark:text-slate-100">
       {/* Sidebar Navigation */}
       <AdminSidebarShell
@@ -176,5 +183,6 @@ export default async function AdminLayout({
         <AdminLiveVoiceDock isSupportView={ctx.isSupportView} />
       </div>
     </div>
+    </DealerRealtimeProvider>
   );
 }

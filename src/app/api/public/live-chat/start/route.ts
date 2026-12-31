@@ -10,6 +10,8 @@ import { resolveAutoAssigneeForLead } from "@/lib/crm/assignment-actions";
 import { notifyOnNewLead } from "@/lib/crm/notifications";
 import { signLiveChatToken, type LiveChatBubble } from "@/lib/crm/live-chat";
 import { formatChatTimestamp } from "@/lib/crm/omnichannel";
+import { deriveBuyerRealtimeTopic } from "@/lib/realtime/topics";
+import { broadcastLeadActivity } from "@/lib/realtime/publish";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -281,12 +283,19 @@ export async function POST(request: Request) {
     timestampLabel: formatChatTimestamp(createdAt),
   };
 
+  void broadcastLeadActivity({
+    dealershipId,
+    leadId,
+    channel: "web_chat",
+  });
+
   return NextResponse.json({
     success: true,
     token,
     leadId,
     dealershipName,
     buyerName: data.name,
+    realtimeTopic: deriveBuyerRealtimeTopic(dealershipId, leadId),
     messages: [initialMessage],
   });
 }

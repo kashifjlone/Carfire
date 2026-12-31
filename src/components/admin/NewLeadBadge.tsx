@@ -1,28 +1,35 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useDealerRealtimeEvent } from "@/components/admin/DealerRealtimeProvider";
 
 export function NewLeadBadge({ initialCount }: { initialCount: number }) {
   const [count, setCount] = useState<number>(initialCount);
 
-  useEffect(() => {
-    let active = true;
-
-    const refresh = async () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      try {
-        const res = await fetch("/api/admin/leads/summary", { cache: "no-store" });
-        if (!res.ok) return;
-        const json = (await res.json()) as { newLeadsCount?: number };
-        if (active && typeof json.newLeadsCount === "number") {
-          setCount(json.newLeadsCount);
-        }
-      } catch {
-        // Non-blocking background refresh
+  const refresh = useCallback(async () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    try {
+      const res = await fetch("/api/admin/leads/summary", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { newLeadsCount?: number };
+      if (typeof json.newLeadsCount === "number") {
+        setCount(json.newLeadsCount);
       }
-    };
+    } catch {
+      // Non-blocking background refresh
+    }
+  }, []);
 
-    const interval = setInterval(refresh, 20000);
+  const { connected: realtimeConnected } = useDealerRealtimeEvent(
+    ["new_lead"],
+    () => {
+      void refresh();
+    }
+  );
+
+  useEffect(() => {
+    const intervalMs = realtimeConnected ? 120_000 : 20_000;
+    const interval = setInterval(() => void refresh(), intervalMs);
     const onFocus = () => void refresh();
     const onVisibility = () => {
       if (!document.hidden) void refresh();
@@ -32,12 +39,11 @@ export function NewLeadBadge({ initialCount }: { initialCount: number }) {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      active = false;
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [refresh, realtimeConnected]);
 
   if (count <= 0) return null;
 

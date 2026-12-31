@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatVoiceDuration } from "@/lib/crm/live-voice";
 import { useLiveVoiceCall } from "@/lib/crm/useLiveVoiceCall";
+import { useDealerRealtimeContext } from "@/components/admin/DealerRealtimeProvider";
 
 interface AdminLiveVoiceDockProps {
   isSupportView?: boolean;
@@ -29,10 +30,12 @@ interface OutgoingCallMeta {
 
 export function AdminLiveVoiceDock({ isSupportView = false }: AdminLiveVoiceDockProps) {
   const [outgoingMeta, setOutgoingMeta] = useState<OutgoingCallMeta | null>(null);
+  const { dealerTopic } = useDealerRealtimeContext();
 
   const voice = useLiveVoiceCall({
     role: "dealer",
     enabled: !isSupportView,
+    realtimeTopic: dealerTopic,
     onIncomingCall: (call) => {
       if (
         typeof window !== "undefined" &&

@@ -10,6 +10,8 @@ import {
 } from "@/lib/crm/live-chat";
 import { formatChatTimestamp } from "@/lib/crm/omnichannel";
 import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
+import { deriveBuyerRealtimeTopic } from "@/lib/realtime/topics";
+import { broadcastLeadActivity } from "@/lib/realtime/publish";
 
 const SendBuyerMessageSchema = z
   .object({
@@ -91,6 +93,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     success: true,
+    realtimeTopic: deriveBuyerRealtimeTopic(token.dealershipId, token.leadId),
     messages,
   });
 }
@@ -188,6 +191,12 @@ export async function POST(request: Request) {
     createdAt,
     timestampLabel: formatChatTimestamp(createdAt),
   };
+
+  void broadcastLeadActivity({
+    dealershipId: token.dealershipId,
+    leadId: token.leadId,
+    channel: "web_chat",
+  });
 
   return NextResponse.json({
     success: true,

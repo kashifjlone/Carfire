@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedTenantContext } from "@/lib/auth/tenant-context";
 import { requireTenantRole } from "@/lib/auth/rbac";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { broadcastVoiceSignal } from "@/lib/realtime/publish";
 import {
   buildFinalizedVoiceDetails,
   buildVoiceCallNote,
@@ -241,6 +242,14 @@ export async function POST(request: Request) {
       );
     }
 
+    void broadcastVoiceSignal({
+      dealershipId: ctx.dealershipId,
+      leadId: payload.leadId,
+      callId: String(inserted.id),
+      voiceState: "ringing",
+      initiator: "dealer",
+    });
+
     return NextResponse.json({
       success: true,
       call: extractVoiceSnapshot({
@@ -319,6 +328,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Failed to answer call." }, { status: 500 });
     }
 
+    void broadcastVoiceSignal({
+      dealershipId: ctx.dealershipId,
+      leadId: String(existingRow.lead_id),
+      callId: String(existingRow.id),
+      voiceState: "connected",
+      initiator: updatedDetails.initiator,
+    });
+
     return NextResponse.json({
       success: true,
       call: extractVoiceSnapshot({
@@ -354,6 +371,13 @@ export async function POST(request: Request) {
       .eq("id", existingRow.id)
       .eq("dealership_id", ctx.dealershipId);
 
+    void broadcastVoiceSignal({
+      dealershipId: ctx.dealershipId,
+      leadId: String(existingRow.lead_id),
+      callId: String(existingRow.id),
+      voiceState: String(existingDetails.voiceState || "ringing"),
+    });
+
     return NextResponse.json({ success: true });
   }
 
@@ -369,6 +393,13 @@ export async function POST(request: Request) {
     .update({ details: finalized })
     .eq("id", existingRow.id)
     .eq("dealership_id", ctx.dealershipId);
+
+  void broadcastVoiceSignal({
+    dealershipId: ctx.dealershipId,
+    leadId: String(existingRow.lead_id),
+    callId: String(existingRow.id),
+    voiceState: finalized.voiceState,
+  });
 
   return NextResponse.json({
     success: true,

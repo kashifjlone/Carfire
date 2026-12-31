@@ -20,6 +20,7 @@ import {
   waitForIceGathering,
   type MicrophoneErrorCode,
 } from "@/lib/crm/webrtc-client";
+import { useRealtimeSubscription } from "@/lib/realtime/client";
 
 export type VoiceCallPhase = "idle" | "calling" | "incoming" | "connecting" | "connected";
 
@@ -28,6 +29,8 @@ interface UseLiveVoiceCallOptions {
   enabled: boolean;
   /** Required when role === "buyer" */
   authToken?: string | null;
+  /** Optional opaque Supabase Realtime Broadcast topic for instant 0.1s signaling */
+  realtimeTopic?: string | null;
   onIncomingCall?: (call: LiveVoiceCallSnapshot) => void;
   onCallEnded?: (call: LiveVoiceCallSnapshot | null, statusText: string) => void;
 }
@@ -36,6 +39,7 @@ export function useLiveVoiceCall({
   role,
   enabled,
   authToken,
+  realtimeTopic,
   onIncomingCall,
   onCallEnded,
 }: UseLiveVoiceCallOptions) {
@@ -78,6 +82,23 @@ export function useLiveVoiceCall({
 
   const onIncomingCallRef = useRef(onIncomingCall);
   const onCallEndedRef = useRef(onCallEnded);
+  const pollIncomingRef = useRef<(() => Promise<void>) | null>(null);
+  const pollCallStateRef = useRef<(() => Promise<void>) | null>(null);
+
+  const { connected: realtimeConnected } = useRealtimeSubscription({
+    topic: realtimeTopic,
+    events: ["voice_signal"],
+    enabled: Boolean(enabled && realtimeTopic && (role === "dealer" || authToken)),
+    onEvent: (payload) => {
+      if (phaseRef.current === "idle") {
+        void pollIncomingRef.current?.();
+        return;
+      }
+      const currentId = activeCallIdRef.current;
+      if (payload.callId && currentId && payload.callId !== currentId) return;
+      void pollCallStateRef.current?.();
+    },
+  });
   onIncomingCallRef.current = onIncomingCall;
   onCallEndedRef.current = onCallEnded;
 
@@ -820,10 +841,17 @@ export function useLiveVoiceCall({
       }
     };
 
+    pollIncomingRef.current = pollIncoming;
     void pollIncoming();
-    const interval = window.setInterval(pollIncoming, role === "buyer" ? 2800 : 3000);
-    return () => window.clearInterval(interval);
-  }, [enabled, phase, role, authToken, endpoint, buildHeaders, updatePhase]);
+    const intervalMs = realtimeConnected ? 45_000 : role === "buyer" ? 2800 : 3000;
+    const interval = window.setInterval(pollIncoming, intervalMs);
+    return () => {
+      window.clearInterval(interval);
+      if (pollIncomingRef.current === pollIncoming) {
+        pollIncomingRef.current = null;
+      }
+    };
+  }, [enabled, phase, role, authToken, endpoint, buildHeaders, updatePhase, realtimeConnected]);
 
   // Poll active call state (calling / incoming / connected) for answer, trickle ICE & remote hangup
   useEffect(() => {
@@ -913,9 +941,21 @@ export function useLiveVoiceCall({
       }
     };
 
-    const intervalMs = phase === "connected" ? 2500 : 1200;
+    pollCallStateRef.current = pollCallState;
+    const intervalMs = realtimeConnected
+      ? phase === "connected"
+        ? 20_000
+        : 15_000
+      : phase === "connected"
+      ? 2500
+      : 1200;
     const interval = window.setInterval(pollCallState, intervalMs);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      if (pollCallStateRef.current === pollCallState) {
+        pollCallStateRef.current = null;
+      }
+    };
   }, [
     enabled,
     phase,
@@ -930,6 +970,7 @@ export function useLiveVoiceCall({
     attemptPlayRemoteAudio,
     updatePhase,
     finishLocally,
+    realtimeConnected,
   ]);
 
   // Clean up mic & RTCPeerConnection on unmount

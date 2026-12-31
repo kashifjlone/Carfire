@@ -33,6 +33,7 @@ import {
   ChatAttachmentList,
   PendingAttachmentTray,
 } from "@/components/chat/ChatAttachmentList";
+import { useRealtimeSubscription } from "@/lib/realtime/client";
 
 interface StorefrontLiveChatWidgetProps {
   dealershipName: string;
@@ -46,6 +47,7 @@ interface StoredLiveChatSession {
   leadId: string;
   buyerName: string;
   dealershipName: string;
+  realtimeTopic?: string | null;
 }
 
 function getStorageKey(): string {
@@ -88,6 +90,7 @@ export function StorefrontLiveChatWidget({
     role: "buyer",
     enabled: Boolean(session?.token),
     authToken: session?.token,
+    realtimeTopic: session?.realtimeTopic,
     onIncomingCall: () => {
       setIsOpen(true);
     },
@@ -145,8 +148,21 @@ export function StorefrontLiveChatWidget({
         if (!res.ok) return;
         const data = (await res.json()) as {
           success?: boolean;
+          realtimeTopic?: string;
           messages?: LiveChatBubble[];
         };
+        if (data.success && data.realtimeTopic && !activeSession.realtimeTopic) {
+          const upgraded: StoredLiveChatSession = {
+            ...activeSession,
+            realtimeTopic: data.realtimeTopic,
+          };
+          setSession(upgraded);
+          try {
+            window.localStorage.setItem(getStorageKey(), JSON.stringify(upgraded));
+          } catch {
+            // Non-blocking
+          }
+        }
         if (data.success && Array.isArray(data.messages)) {
           setMessages(data.messages);
           const outboundCount = data.messages.filter((m) => m.direction === "outbound").length;
@@ -164,18 +180,29 @@ export function StorefrontLiveChatWidget({
     []
   );
 
-  // Poll messages every 3.5s while a live session exists & tab is visible
+  // Instant Supabase Realtime WebSocket push for buyer replies (0.1s latency)
+  const { connected: realtimeConnected } = useRealtimeSubscription({
+    topic: session?.realtimeTopic,
+    events: ["lead_activity"],
+    enabled: Boolean(session?.realtimeTopic),
+    onEvent: () => {
+      if (session) void fetchMessages(session, isOpen);
+    },
+  });
+
+  // Relaxed safety-net fallback poll when Realtime is connected (60s vs 3.5s/10s)
   useEffect(() => {
     if (!session) return;
     void fetchMessages(session, isOpen);
 
+    const intervalMs = realtimeConnected ? 60_000 : isOpen ? 3_500 : 10_000;
     const interval = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       void fetchMessages(session, isOpen);
-    }, isOpen ? 3_500 : 10_000);
+    }, intervalMs);
 
     return () => clearInterval(interval);
-  }, [session, isOpen, fetchMessages]);
+  }, [session, isOpen, fetchMessages, realtimeConnected]);
 
   useEffect(() => {
     if (isOpen) {
@@ -216,6 +243,7 @@ export function StorefrontLiveChatWidget({
         leadId?: string;
         buyerName?: string;
         dealershipName?: string;
+        realtimeTopic?: string;
         messages?: LiveChatBubble[];
       };
 
@@ -231,6 +259,7 @@ export function StorefrontLiveChatWidget({
         leadId: data.leadId,
         buyerName: data.buyerName || name.trim(),
         dealershipName: data.dealershipName || dealershipName,
+        realtimeTopic: data.realtimeTopic || null,
       };
       try {
         window.localStorage.setItem(getStorageKey(), JSON.stringify(nextSession));

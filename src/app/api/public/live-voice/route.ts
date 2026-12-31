@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { broadcastVoiceSignal } from "@/lib/realtime/publish";
 import { resolvePublicDealershipIdByHost } from "@/lib/website/tenant-public";
 import { verifyLiveChatToken } from "@/lib/crm/live-chat";
 import {
@@ -242,6 +243,14 @@ export async function POST(request: Request) {
       .eq("id", token.leadId)
       .eq("dealership_id", token.dealershipId);
 
+    void broadcastVoiceSignal({
+      dealershipId: token.dealershipId,
+      leadId: token.leadId,
+      callId: String(inserted.id),
+      voiceState: "ringing",
+      initiator: "buyer",
+    });
+
     return NextResponse.json({
       success: true,
       call: extractVoiceSnapshot({
@@ -321,6 +330,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Failed to answer call." }, { status: 500 });
     }
 
+    void broadcastVoiceSignal({
+      dealershipId: token.dealershipId,
+      leadId: token.leadId,
+      callId: String(existingRow.id),
+      voiceState: "connected",
+      initiator: updatedDetails.initiator,
+    });
+
     return NextResponse.json({
       success: true,
       call: extractVoiceSnapshot({
@@ -356,6 +373,13 @@ export async function POST(request: Request) {
       .eq("id", existingRow.id)
       .eq("dealership_id", token.dealershipId);
 
+    void broadcastVoiceSignal({
+      dealershipId: token.dealershipId,
+      leadId: token.leadId,
+      callId: String(existingRow.id),
+      voiceState: String(existingDetails.voiceState || "ringing"),
+    });
+
     return NextResponse.json({ success: true });
   }
 
@@ -371,6 +395,13 @@ export async function POST(request: Request) {
     .update({ details: finalized })
     .eq("id", existingRow.id)
     .eq("dealership_id", token.dealershipId);
+
+  void broadcastVoiceSignal({
+    dealershipId: token.dealershipId,
+    leadId: token.leadId,
+    callId: String(existingRow.id),
+    voiceState: finalized.voiceState,
+  });
 
   return NextResponse.json({
     success: true,

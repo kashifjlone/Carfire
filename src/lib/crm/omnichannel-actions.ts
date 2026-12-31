@@ -16,6 +16,7 @@ import {
 import { buildLeadReplyToAddress } from "@/lib/crm/inbound-email";
 import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
 import { sendMetaDirectMessageReply } from "@/lib/social/service";
+import { broadcastLeadActivity } from "@/lib/realtime/publish";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -206,6 +207,12 @@ export async function sendLeadEmailReplyAction(
     status: "sent",
   });
 
+  void broadcastLeadActivity({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    channel: "email",
+  });
+
   return {
     success: true,
     mode: dispatch.mode,
@@ -306,6 +313,12 @@ export async function sendLeadMetaDmReplyAction(
     ...(attachments.length > 0 ? { attachments } : {}),
     note: `${label} reply (${senderName}): ${data.body || `${attachments.length} attachment(s)`}`,
   };
+
+  void broadcastLeadActivity({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    channel: data.platform,
+  });
 
   return {
     success: true,
@@ -410,6 +423,12 @@ export async function logLeadWhatsAppMessageAction(
     status: "sent",
   });
 
+  void broadcastLeadActivity({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    channel: "whatsapp",
+  });
+
   return {
     success: true,
     waUrl,
@@ -494,6 +513,12 @@ export async function logLeadCallOutcomeAction(
       }
     }
   }
+
+  void broadcastLeadActivity({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    channel: "call",
+  });
 
   return {
     success: true,
@@ -666,6 +691,12 @@ export async function sendLeadLiveChatReplyAction(
         .eq("dealership_id", data.dealershipId);
     }
   }
+
+  void broadcastLeadActivity({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    channel: "web_chat",
+  });
 
   return {
     success: true,
