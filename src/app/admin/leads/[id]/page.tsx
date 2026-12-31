@@ -199,7 +199,9 @@ export default async function AdminLeadDetailPage({
     query.channel === "web_chat" ||
     query.channel === "sms" ||
     query.channel === "whatsapp" ||
-    query.channel === "email"
+    query.channel === "email" ||
+    query.channel === "messenger" ||
+    query.channel === "instagram"
       ? query.channel
       : undefined;
 

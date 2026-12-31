@@ -61,6 +61,7 @@ export async function GET(request: Request) {
 
   const reqUrl = new URL(request.url);
   const includeLeadAds = reqUrl.searchParams.get("include_leads") === "1";
+  const includeMessaging = reqUrl.searchParams.get("include_messaging") === "1";
 
   const redirectUri = `${origin}/api/admin/social/meta/callback`;
   const authorizeUrl = buildMetaOAuthAuthorizeUrl({
@@ -68,6 +69,7 @@ export async function GET(request: Request) {
     redirectUri,
     appId: creds.appId,
     includeLeadAds,
+    includeMessaging,
   });
 
   const response = NextResponse.redirect(authorizeUrl);

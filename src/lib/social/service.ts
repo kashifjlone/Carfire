@@ -15,13 +15,21 @@ import {
   fetchMetaFormRecentLeads,
   fetchMetaLeadgenDetails,
   fetchMetaPageLeadForms,
+  fetchMetaParticipantProfile,
   publishToFacebookPage,
   publishToInstagramAccount,
-  subscribePageToLeadgenWebhook,
-  unsubscribePageFromLeadgenWebhook,
+  sendMetaDirectMessage,
+  syncPageSubscribedWebhookFields,
   type ManagedMetaPage,
   type MetaLeadgenDetailResponse,
 } from "@/lib/social/meta-graph";
+import {
+  buildMetaDmPreview,
+  mapChatAttachmentToMetaPayload,
+  type MetaDmPlatform,
+  type MetaIncomingDmEvent,
+} from "@/lib/social/messaging";
+import type { ChatAttachment } from "@/lib/crm/attachments";
 import {
   buildMetaLeadAdActivityNote,
   matchTenantVehicleForMetaLead,
@@ -49,8 +57,24 @@ export interface SocialConnectionSummary {
   leadAdsEnabled: boolean;
   leadAdsSubscribedAt: string | null;
   leadAdsLastReceivedAt: string | null;
+  messagingEnabled: boolean;
+  messagingSubscribedAt: string | null;
+  messagingLastReceivedAt: string | null;
   connectedAt: string;
   updatedAt: string;
+}
+
+export interface SocialConversationSummary {
+  id: string;
+  platform: MetaDmPlatform;
+  participantId: string;
+  participantName: string | null;
+  participantUsername: string | null;
+  leadId: string;
+  lastMessagePreview: string | null;
+  lastInboundAt: string | null;
+  lastMessageAt: string;
+  status: "open" | "archived";
 }
 
 export interface MetaLeadAdEventItem {
@@ -141,6 +165,15 @@ export function mapConnectionRowToSummary(
       typeof row.lead_ads_last_received_at === "string"
         ? row.lead_ads_last_received_at
         : null,
+    messagingEnabled: Boolean(row.messaging_enabled),
+    messagingSubscribedAt:
+      typeof row.messaging_subscribed_at === "string"
+        ? row.messaging_subscribed_at
+        : null,
+    messagingLastReceivedAt:
+      typeof row.messaging_last_received_at === "string"
+        ? row.messaging_last_received_at
+        : null,
     connectedAt: String(row.connected_at || row.created_at || new Date().toISOString()),
     updatedAt: String(row.updated_at || row.connected_at || new Date().toISOString()),
   };
@@ -160,7 +193,7 @@ export async function getSocialConnectionSummary(
     const { data, error } = await admin
       .from("social_connections")
       .select(
-        "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, lead_ads_enabled, lead_ads_subscribed_at, lead_ads_last_received_at, connected_at, updated_at"
+        "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, lead_ads_enabled, lead_ads_subscribed_at, lead_ads_last_received_at, messaging_enabled, messaging_subscribed_at, messaging_last_received_at, connected_at, updated_at"
       )
       .eq("dealership_id", dealershipId)
       .eq("provider", "meta")
@@ -171,9 +204,22 @@ export async function getSocialConnectionSummary(
       return mapConnectionRowToSummary(data as Record<string, unknown>);
     }
 
-    // Fallback if Phase 2 migration columns have not been applied yet
+    // Fallback if Phase 3 / Phase 2 migration columns have not been applied yet
     if (error) {
-      const fallback = await admin
+      const phase2Fallback = await admin
+        .from("social_connections")
+        .select(
+          "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, lead_ads_enabled, lead_ads_subscribed_at, lead_ads_last_received_at, connected_at, updated_at"
+        )
+        .eq("dealership_id", dealershipId)
+        .eq("provider", "meta")
+        .neq("status", "disconnected")
+        .maybeSingle();
+      if (!phase2Fallback.error && phase2Fallback.data) {
+        return mapConnectionRowToSummary(phase2Fallback.data as Record<string, unknown>);
+      }
+
+      const phase1Fallback = await admin
         .from("social_connections")
         .select(
           "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, connected_at, updated_at"
@@ -182,8 +228,8 @@ export async function getSocialConnectionSummary(
         .eq("provider", "meta")
         .neq("status", "disconnected")
         .maybeSingle();
-      if (!fallback.error && fallback.data) {
-        return mapConnectionRowToSummary(fallback.data as Record<string, unknown>);
+      if (!phase1Fallback.error && phase1Fallback.data) {
+        return mapConnectionRowToSummary(phase1Fallback.data as Record<string, unknown>);
       }
     }
 
@@ -940,7 +986,7 @@ export async function setDealershipLeadAdsSubscription(params: {
 
   const { data: conn } = await admin
     .from("social_connections")
-    .select("id, facebook_page_id, access_token_encrypted")
+    .select("*")
     .eq("dealership_id", params.dealershipId)
     .eq("provider", "meta")
     .eq("status", "connected")
@@ -964,17 +1010,12 @@ export async function setDealershipLeadAdsSubscription(params: {
   }
 
   try {
-    if (params.enabled) {
-      await subscribePageToLeadgenWebhook({
-        pageId: String(conn.facebook_page_id),
-        pageAccessToken,
-      });
-    } else {
-      await unsubscribePageFromLeadgenWebhook({
-        pageId: String(conn.facebook_page_id),
-        pageAccessToken,
-      });
-    }
+    await syncPageSubscribedWebhookFields({
+      pageId: String(conn.facebook_page_id),
+      pageAccessToken,
+      leadAdsEnabled: params.enabled,
+      messagingEnabled: Boolean((conn as Record<string, unknown>).messaging_enabled),
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Meta webhook subscription failed.";
     const needsPerm = /permission|leads_retrieval|pages_manage_metadata|#200|#10/i.test(msg);
@@ -1137,4 +1178,517 @@ export async function syncMissedMetaLeadAdsForDealership(params: {
       needsPermissionUpgrade: needsPerm,
     };
   }
+}
+
+/**
+ * Fetches recent Facebook Messenger & Instagram DM threads for `/admin/marketing/social`.
+ */
+export async function getRecentSocialConversations(
+  dealershipId: string,
+  limit = 15
+): Promise<SocialConversationSummary[]> {
+  const admin = createServiceRoleClient();
+  if (!admin || process.env.NODE_ENV === "test") return [];
+
+  try {
+    const { data, error } = await admin
+      .from("social_conversations")
+      .select(
+        "id, platform, participant_id, participant_name, participant_username, lead_id, last_message_preview, last_inbound_at, last_message_at, status"
+      )
+      .eq("dealership_id", dealershipId)
+      .order("last_message_at", { ascending: false })
+      .limit(limit);
+
+    if (error || !data) return [];
+
+    return data.map((row) => ({
+      id: String(row.id),
+      platform: row.platform === "instagram" ? "instagram" : "messenger",
+      participantId: String(row.participant_id),
+      participantName:
+        typeof row.participant_name === "string" ? row.participant_name : null,
+      participantUsername:
+        typeof row.participant_username === "string" ? row.participant_username : null,
+      leadId: String(row.lead_id),
+      lastMessagePreview:
+        typeof row.last_message_preview === "string" ? row.last_message_preview : null,
+      lastInboundAt:
+        typeof row.last_inbound_at === "string" ? row.last_inbound_at : null,
+      lastMessageAt: String(row.last_message_at),
+      status: row.status === "archived" ? "archived" : "open",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Enables or disables real-time Facebook Messenger & Instagram DM webhook sync
+ * while preserving active Lead Ads subscriptions (`leadgen`).
+ */
+export async function setDealershipMessagingSubscription(params: {
+  dealershipId: string;
+  enabled: boolean;
+  actorUserId?: string | null;
+}): Promise<{ success: boolean; error?: string; needsPermissionUpgrade?: boolean }> {
+  const admin = createServiceRoleClient();
+  if (!admin) {
+    return { success: false, error: "Database service unavailable." };
+  }
+
+  const { data: conn } = await admin
+    .from("social_connections")
+    .select("*")
+    .eq("dealership_id", params.dealershipId)
+    .eq("provider", "meta")
+    .eq("status", "connected")
+    .maybeSingle();
+
+  if (!conn) {
+    return {
+      success: false,
+      error: "Connect your Facebook Page first before enabling Messenger & Instagram DMs.",
+    };
+  }
+
+  const pageAccessToken = decryptSocialToken(
+    typeof conn.access_token_encrypted === "string" ? conn.access_token_encrypted : null
+  );
+  if (!pageAccessToken) {
+    return {
+      success: false,
+      error: "Stored Page token could not be decrypted. Please reconnect your Facebook Page.",
+    };
+  }
+
+  try {
+    await syncPageSubscribedWebhookFields({
+      pageId: String(conn.facebook_page_id),
+      pageAccessToken,
+      leadAdsEnabled: Boolean((conn as Record<string, unknown>).lead_ads_enabled),
+      messagingEnabled: params.enabled,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Meta messaging subscription failed.";
+    const needsPerm = /permission|pages_messaging|instagram_manage_messages|pages_manage_metadata|#200|#10/i.test(
+      msg
+    );
+    return {
+      success: false,
+      error: msg,
+      needsPermissionUpgrade: needsPerm,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error: updateErr } = await admin
+    .from("social_connections")
+    .update({
+      messaging_enabled: params.enabled,
+      messaging_subscribed_at: params.enabled ? nowIso : null,
+      updated_at: nowIso,
+    })
+    .eq("id", conn.id)
+    .eq("dealership_id", params.dealershipId);
+
+  if (updateErr) {
+    return { success: false, error: updateErr.message };
+  }
+
+  try {
+    await admin.from("audit_logs").insert({
+      dealership_id: params.dealershipId,
+      actor_id:
+        params.actorUserId && /^[0-9a-f-]{36}$/i.test(params.actorUserId)
+          ? params.actorUserId
+          : null,
+      action: params.enabled
+        ? "social_messaging_enabled"
+        : "social_messaging_disabled",
+      resource_type: "social_connections",
+      resource_id: String(conn.id),
+      metadata: { facebook_page_id: conn.facebook_page_id },
+    });
+  } catch {
+    // Non-blocking audit log
+  }
+
+  return { success: true };
+}
+
+/**
+ * Idempotently ingests an inbound Facebook Messenger or Instagram DM into the
+ * dealership's Unified CRM Chat Hub (`social_conversations`, `customers`, `leads`, `lead_activities`).
+ */
+export async function ingestMetaDirectMessage(params: {
+  dealershipId: string;
+  facebookPageId: string;
+  instagramAccountId: string | null;
+  pageAccessToken: string;
+  event: MetaIncomingDmEvent;
+}): Promise<{
+  status: "ingested" | "duplicate" | "failed";
+  leadId?: string | null;
+  error?: string;
+}> {
+  const admin = createServiceRoleClient();
+  if (!admin) {
+    return { status: "failed", error: "Database service unavailable." };
+  }
+
+  const { event } = params;
+  const nowIso = new Date(event.timestampMs || Date.now()).toISOString();
+  const preview = buildMetaDmPreview(event.text, event.attachments);
+  const sourceLabel =
+    event.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
+
+  try {
+    // 1. Check for existing conversation thread scoped strictly to (dealership, platform, participant)
+    const { data: existingConv } = await admin
+      .from("social_conversations")
+      .select("id, lead_id, customer_id, participant_name, participant_username")
+      .eq("dealership_id", params.dealershipId)
+      .eq("platform", event.platform)
+      .eq("participant_id", event.participantId)
+      .maybeSingle();
+
+    let leadId = existingConv?.lead_id ? String(existingConv.lead_id) : null;
+    let senderName =
+      typeof existingConv?.participant_name === "string" &&
+      existingConv.participant_name.trim()
+        ? existingConv.participant_name.trim()
+        : null;
+    let senderUsername =
+      typeof existingConv?.participant_username === "string" &&
+      existingConv.participant_username.trim()
+        ? existingConv.participant_username.trim()
+        : null;
+
+    // 2. Deduplicate webhook retries by Meta message ID (`mid`)
+    if (leadId) {
+      const { data: recentActs } = await admin
+        .from("lead_activities")
+        .select("id, details")
+        .eq("dealership_id", params.dealershipId)
+        .eq("lead_id", leadId)
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      const alreadyRecorded = (recentActs || []).some((row) => {
+        const d = row.details as Record<string, unknown> | null;
+        return d?.metaMessageId && String(d.metaMessageId) === event.messageId;
+      });
+      if (alreadyRecorded) {
+        return { status: "duplicate", leadId };
+      }
+    }
+
+    // 3. New conversation -> resolve profile, auto-save CRM contact, assign lead & create mapping
+    if (!leadId) {
+      const profile = await fetchMetaParticipantProfile({
+        platform: event.platform,
+        participantId: event.participantId,
+        pageAccessToken: params.pageAccessToken,
+      });
+
+      senderUsername = profile.username || senderUsername;
+      senderName =
+        profile.name ||
+        (senderUsername ? `@${senderUsername}` : null) ||
+        (event.platform === "instagram"
+          ? `Instagram Buyer (${event.participantId.slice(-4)})`
+          : `Messenger Buyer (${event.participantId.slice(-4)})`);
+
+      const { customerId, error: custErr } = await upsertTenantCustomerContact(admin, {
+        dealershipId: params.dealershipId,
+        name: senderName,
+        email: "",
+        phone: "",
+      });
+
+      if (!customerId) {
+        throw new Error(custErr || "Could not create CRM contact for social DM.");
+      }
+
+      const autoAssign = await resolveAutoAssigneeForLead({
+        dealershipId: params.dealershipId,
+        rawSource: "website_enquiry",
+        stage: "new",
+      });
+
+      const { data: newLead, error: leadErr } = await admin
+        .from("leads")
+        .insert({
+          dealership_id: params.dealershipId,
+          customer_id: customerId,
+          assigned_user_id: autoAssign?.assignedUserId || null,
+          stage: "new",
+        })
+        .select("id")
+        .single();
+
+      if (leadErr || !newLead?.id) {
+        throw new Error(leadErr?.message || "Failed to create CRM lead for DM.");
+      }
+
+      leadId = String(newLead.id);
+
+      await admin.from("social_conversations").upsert(
+        {
+          dealership_id: params.dealershipId,
+          platform: event.platform,
+          participant_id: event.participantId,
+          participant_name: senderName,
+          participant_username: senderUsername,
+          facebook_page_id: params.facebookPageId,
+          instagram_account_id: params.instagramAccountId,
+          lead_id: leadId,
+          customer_id: customerId,
+          last_message_preview: preview,
+          last_inbound_at: nowIso,
+          last_message_at: nowIso,
+          status: "open",
+          updated_at: nowIso,
+        },
+        { onConflict: "dealership_id,platform,participant_id" }
+      );
+
+      void notifyOnNewLead({
+        dealershipId: params.dealershipId,
+        leadId,
+        buyerName: senderName,
+        buyerPhone: "",
+        buyerEmail: "",
+        source: sourceLabel,
+        message: preview,
+        assigneeName: autoAssign?.assigneeName,
+        assigneeEmail: autoAssign?.assigneeEmail,
+        ruleName: autoAssign?.ruleName,
+      });
+    } else {
+      await admin
+        .from("social_conversations")
+        .update({
+          last_message_preview: preview,
+          last_inbound_at: nowIso,
+          last_message_at: nowIso,
+          status: "open",
+          updated_at: nowIso,
+        })
+        .eq("id", existingConv!.id)
+        .eq("dealership_id", params.dealershipId);
+    }
+
+    const displayName =
+      senderName || (event.platform === "instagram" ? "Instagram Buyer" : "Messenger Buyer");
+
+    await admin.from("lead_activities").insert({
+      dealership_id: params.dealershipId,
+      lead_id: leadId,
+      activity_type: "note",
+      details: {
+        channel: event.platform,
+        direction: "inbound",
+        senderName: displayName,
+        senderUsername: senderUsername || undefined,
+        participantId: event.participantId,
+        metaMessageId: event.messageId,
+        body: event.text,
+        ...(event.attachments.length > 0 ? { attachments: event.attachments } : {}),
+        note: `${sourceLabel} from ${displayName}: ${preview}`,
+      },
+    });
+
+    await Promise.all([
+      admin
+        .from("leads")
+        .update({ updated_at: nowIso })
+        .eq("id", leadId)
+        .eq("dealership_id", params.dealershipId),
+      admin
+        .from("social_connections")
+        .update({
+          messaging_last_received_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq("dealership_id", params.dealershipId)
+        .eq("provider", "meta"),
+    ]);
+
+    return { status: "ingested", leadId };
+  } catch (err) {
+    console.error("[Meta DM Ingest] Failed:", err);
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Failed to ingest social DM.",
+    };
+  }
+}
+
+/**
+ * Sends a live outbound Facebook Messenger or Instagram DM reply from Carfire CRM
+ * strictly scoped to `(dealershipId, leadId, platform)`.
+ */
+export async function sendMetaDirectMessageReply(params: {
+  dealershipId: string;
+  leadId: string;
+  platform: MetaDmPlatform;
+  body: string;
+  attachments?: ChatAttachment[];
+  senderName: string;
+  actorUserId?: string | null;
+}): Promise<{
+  success: boolean;
+  metaMessageId?: string;
+  persistedId?: string;
+  createdAt?: string;
+  error?: string;
+}> {
+  const admin = createServiceRoleClient();
+  if (!admin) {
+    return { success: false, error: "Database service unavailable." };
+  }
+
+  const [{ data: conv }, { data: conn }] = await Promise.all([
+    admin
+      .from("social_conversations")
+      .select("id, participant_id, participant_name, last_inbound_at")
+      .eq("dealership_id", params.dealershipId)
+      .eq("lead_id", params.leadId)
+      .eq("platform", params.platform)
+      .order("last_message_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    admin
+      .from("social_connections")
+      .select("facebook_page_id, instagram_account_id, access_token_encrypted")
+      .eq("dealership_id", params.dealershipId)
+      .eq("provider", "meta")
+      .eq("status", "connected")
+      .maybeSingle(),
+  ]);
+
+  if (!conv?.participant_id) {
+    return {
+      success: false,
+      error:
+        params.platform === "instagram"
+          ? "No Instagram DM thread linked to this lead yet."
+          : "No Facebook Messenger thread linked to this lead yet.",
+    };
+  }
+
+  if (!conn?.access_token_encrypted) {
+    return {
+      success: false,
+      error: "Connect your Facebook & Instagram Page in Marketing → Social Media first.",
+    };
+  }
+
+  const pageAccessToken = decryptSocialToken(String(conn.access_token_encrypted));
+  if (!pageAccessToken) {
+    return {
+      success: false,
+      error: "Stored Page token could not be decrypted. Please reconnect your Meta Page.",
+    };
+  }
+
+  const businessAccountId =
+    params.platform === "instagram"
+      ? String(conn.instagram_account_id || conn.facebook_page_id)
+      : String(conn.facebook_page_id);
+
+  let lastMetaMessageId = `meta_${Date.now()}`;
+  const cleanText = params.body.trim();
+  const attachments = params.attachments || [];
+
+  try {
+    if (cleanText) {
+      const sentText = await sendMetaDirectMessage({
+        platform: params.platform,
+        businessAccountId,
+        recipientId: String(conv.participant_id),
+        pageAccessToken,
+        text: cleanText,
+      });
+      lastMetaMessageId = sentText.messageId;
+    }
+
+    for (const att of attachments.slice(0, 5)) {
+      const metaAttachment = mapChatAttachmentToMetaPayload(att);
+      if (!metaAttachment) continue;
+      const sentAtt = await sendMetaDirectMessage({
+        platform: params.platform,
+        businessAccountId,
+        recipientId: String(conv.participant_id),
+        pageAccessToken,
+        attachment: metaAttachment,
+      });
+      lastMetaMessageId = sentAtt.messageId;
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : `Failed to deliver ${params.platform === "instagram" ? "Instagram DM" : "Messenger"} reply.`,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const preview = buildMetaDmPreview(cleanText, attachments);
+  const channelLabel =
+    params.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
+
+  const details: Record<string, unknown> = {
+    channel: params.platform,
+    direction: "outbound",
+    senderName: params.senderName,
+    participantId: String(conv.participant_id),
+    metaMessageId: lastMetaMessageId,
+    body: cleanText,
+    ...(attachments.length > 0 ? { attachments } : {}),
+    note: `${channelLabel} reply (${params.senderName}): ${preview}`,
+  };
+
+  const { data: inserted } = await admin
+    .from("lead_activities")
+    .insert({
+      dealership_id: params.dealershipId,
+      lead_id: params.leadId,
+      user_id:
+        params.actorUserId && /^[0-9a-f-]{36}$/i.test(params.actorUserId)
+          ? params.actorUserId
+          : null,
+      activity_type: "note",
+      details,
+    })
+    .select("id, created_at")
+    .single();
+
+  await Promise.all([
+    admin
+      .from("social_conversations")
+      .update({
+        last_message_preview: preview,
+        last_message_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq("id", conv.id)
+      .eq("dealership_id", params.dealershipId),
+    admin
+      .from("leads")
+      .update({ updated_at: nowIso })
+      .eq("id", params.leadId)
+      .eq("dealership_id", params.dealershipId),
+  ]);
+
+  return {
+    success: true,
+    metaMessageId: lastMetaMessageId,
+    persistedId: inserted?.id ? String(inserted.id) : lastMetaMessageId,
+    createdAt: inserted?.created_at ? String(inserted.created_at) : nowIso,
+  };
 }

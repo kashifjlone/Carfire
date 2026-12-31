@@ -23,6 +23,8 @@ import {
   Info,
   Inbox,
   Users,
+  MessagesSquare,
+  Instagram,
 } from "lucide-react";
 import type { Vehicle } from "@/lib/types/inventory";
 import { formatAud } from "@/lib/utils";
@@ -31,6 +33,7 @@ import { SocialPostComposerModal } from "@/components/admin/SocialPostComposerMo
 import type {
   MetaLeadAdEventItem,
   SocialConnectionSummary,
+  SocialConversationSummary,
   SocialPostLogItem,
 } from "@/lib/social/service";
 import type { SocialPlatform } from "@/lib/social/caption-builder";
@@ -39,6 +42,7 @@ import {
   selectPendingMetaPageAction,
   syncRecentMetaLeadAdsAction,
   toggleMetaLeadAdsSyncAction,
+  toggleMetaMessagingSyncAction,
   updateSocialAutoPostSettingsAction,
   type SafePendingMetaPage,
 } from "@/lib/social/actions";
@@ -68,6 +72,7 @@ interface SocialMediaHubClientProps {
   initialConnection: SocialConnectionSummary | null;
   initialPostLogs: SocialPostLogItem[];
   initialLeadAdEvents: MetaLeadAdEventItem[];
+  initialConversations: SocialConversationSummary[];
   pendingPages: SafePendingMetaPage[];
   metaAppConfigured: boolean;
   metaWebhookVerifyConfigured: boolean;
@@ -86,6 +91,7 @@ export function SocialMediaHubClient({
   initialConnection,
   initialPostLogs,
   initialLeadAdEvents,
+  initialConversations,
   pendingPages: initialPendingPages,
   metaAppConfigured,
   metaWebhookVerifyConfigured,
@@ -117,6 +123,13 @@ export function SocialMediaHubClient({
   const [leadAdsError, setLeadAdsError] = useState<string | null>(null);
   const [leadAdsNeedsUpgrade, setLeadAdsNeedsUpgrade] = useState(false);
   const [showWebhookGuide, setShowWebhookGuide] = useState(!metaWebhookVerifyConfigured);
+
+  // Phase 3: Messenger & Instagram DM Inbox Sync state
+  const [togglingMessaging, setTogglingMessaging] = useState(false);
+  const [messagingMsg, setMessagingMsg] = useState<string | null>(null);
+  const [messagingError, setMessagingError] = useState<string | null>(null);
+  const [messagingNeedsUpgrade, setMessagingNeedsUpgrade] = useState(false);
+  const [showMessagingGuide, setShowMessagingGuide] = useState(false);
 
   // Auto-post settings state
   const [autoPostOnPublish, setAutoPostOnPublish] = useState<boolean>(
@@ -232,6 +245,39 @@ export function SocialMediaHubClient({
       res.ingested > 0
         ? `Synced ${res.ingested} new ${res.ingested === 1 ? "lead" : "leads"} into CRM (checked ${res.formsChecked} ${res.formsChecked === 1 ? "form" : "forms"}, ${res.duplicates} already imported).`
         : `Checked ${res.formsChecked} Lead Ad ${res.formsChecked === 1 ? "form" : "forms"} — CRM is already up to date (${res.duplicates} already synced).`
+    );
+    router.refresh();
+  };
+
+  const handleToggleMessaging = async () => {
+    if (!connection || togglingMessaging) return;
+    const nextEnabled = !connection.messagingEnabled;
+    setTogglingMessaging(true);
+    setMessagingError(null);
+    setMessagingMsg(null);
+    setMessagingNeedsUpgrade(false);
+
+    const res = await toggleMetaMessagingSyncAction(nextEnabled);
+    setTogglingMessaging(false);
+    if (!res.success) {
+      setMessagingError(res.error || "Could not update Messenger & IG DM subscription.");
+      if (res.needsPermissionUpgrade) setMessagingNeedsUpgrade(true);
+      return;
+    }
+
+    setConnection((prev) =>
+      prev
+        ? {
+            ...prev,
+            messagingEnabled: nextEnabled,
+            messagingSubscribedAt: nextEnabled ? new Date().toISOString() : null,
+          }
+        : prev
+    );
+    setMessagingMsg(
+      nextEnabled
+        ? "Live Facebook Messenger & Instagram DMs are now connected to your CRM Inbox!"
+        : "Messenger & Instagram DM webhook sync paused."
     );
     router.refresh();
   };
@@ -986,6 +1032,243 @@ export function SocialMediaHubClient({
                   <li>
                     Add <code className="font-mono">leads_retrieval</code> in Meta App Permissions,
                     then click <strong>Enable Live Lead Sync</strong> above!
+                  </li>
+                </ol>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Phase 3: Facebook Messenger & Instagram DMs -> Unified CRM Chat Hub */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                <MessagesSquare className="w-3 h-3" />
+                <span>Phase 3 • Unified Social Inbox</span>
+              </span>
+              {connection?.messagingEnabled && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0084FF] text-white">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-200 animate-pulse" />
+                  <span>Live DMs Active</span>
+                </span>
+              )}
+            </div>
+            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+              Facebook Messenger &amp; Instagram DMs → Unified CRM Chat
+            </h3>
+            <p className="text-xs text-slate-500">
+              Every Facebook Page message and Instagram DM lands directly in Carfire CRM so your
+              sales team can reply live alongside Live Chat, Email, WhatsApp &amp; SMS.
+            </p>
+          </div>
+
+          {connection && canManageConnection && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={togglingMessaging}
+                onClick={() => void handleToggleMessaging()}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold shadow-xs transition disabled:opacity-50 ${
+                  connection.messagingEnabled
+                    ? "border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                    : "bg-gradient-to-r from-[#0084FF] to-pink-600 hover:opacity-95 text-white"
+                }`}
+              >
+                {togglingMessaging ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <MessagesSquare className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {connection.messagingEnabled ? "Pause DM Sync" : "Enable Live DM Sync"}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="p-5 space-y-4 text-xs">
+          {!connection && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Connect your Facebook Page &amp; Instagram Business account above with messaging
+                access to receive &amp; reply to DMs inside Carfire CRM.
+              </span>
+              {canManageConnection && (
+                <a
+                  href="/api/admin/social/meta/connect?include_leads=1&include_messaging=1"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0084FF] to-pink-600 text-white text-[11px] font-bold shrink-0 transition"
+                >
+                  <MessagesSquare className="w-3.5 h-3.5" />
+                  <span>Connect with DMs</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {messagingMsg && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{messagingMsg}</span>
+            </div>
+          )}
+
+          {messagingError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 space-y-2">
+              <div className="font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{messagingError}</span>
+              </div>
+              {messagingNeedsUpgrade && canManageConnection && (
+                <a
+                  href="/api/admin/social/meta/connect?include_leads=1&include_messaging=1"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Reconnect &amp; Grant Messaging Permissions</span>
+                </a>
+              )}
+            </div>
+          )}
+
+          {connection && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+              <div>
+                <strong>Inbox Status:</strong>{" "}
+                {connection.messagingEnabled ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                    Listening for FB Messenger{connection.instagramAccountId ? " & IG DMs" : ""}
+                  </span>
+                ) : (
+                  <span className="text-amber-600 dark:text-amber-400 font-bold">
+                    Not Subscribed Yet
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {connection.messagingLastReceivedAt && (
+                  <span className="text-slate-400">
+                    Last DM: {new Date(connection.messagingLastReceivedAt).toLocaleString("en-AU")}
+                  </span>
+                )}
+                {canManageConnection && (
+                  <a
+                    href="/api/admin/social/meta/connect?include_leads=1&include_messaging=1"
+                    className="text-sky-600 dark:text-sky-400 font-bold hover:underline"
+                  >
+                    Grant DM Permissions →
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Recent Social DM Conversations */}
+          {initialConversations.length > 0 && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-black text-slate-700 dark:text-slate-200">
+                  Recent Messenger &amp; Instagram DM Threads
+                </span>
+                <span className="text-[10.5px] text-slate-400">
+                  Latest {initialConversations.length}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {initialConversations.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase ${
+                            conv.platform === "instagram"
+                              ? "bg-pink-500/10 text-pink-600 dark:text-pink-400"
+                              : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                          }`}
+                        >
+                          {conv.platform === "instagram" && (
+                            <Instagram className="w-2.5 h-2.5" />
+                          )}
+                          <span>{conv.platform === "instagram" ? "IG DM" : "Messenger"}</span>
+                        </span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {conv.participantName ||
+                            (conv.participantUsername ? `@${conv.participantUsername}` : "Buyer")}
+                        </span>
+                        {conv.participantUsername &&
+                          conv.participantName !== `@${conv.participantUsername}` && (
+                            <span className="text-[10.5px] text-slate-400">
+                              @{conv.participantUsername}
+                            </span>
+                          )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {conv.lastMessagePreview || "Message thread active"} •{" "}
+                        {new Date(conv.lastMessageAt).toLocaleString("en-AU")}
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/admin/leads/${conv.leadId}?tab=messages&channel=${conv.platform}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 transition shrink-0"
+                    >
+                      <span>Reply in CRM</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Phase 3 Webhook Toggle Checklist */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMessagingGuide((prev) => !prev)}
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-200"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-sky-500" />
+                <span>
+                  Meta Dashboard Setup: Subscribe to Page &amp; Instagram Messages (Same Webhook URL)
+                </span>
+              </span>
+              {showMessagingGuide ? (
+                <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {showMessagingGuide && (
+              <div className="p-4 space-y-2 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                <ol className="list-decimal list-inside space-y-1.5">
+                  <li>
+                    In Meta App → <strong>Permissions and features</strong>, add{" "}
+                    <code className="font-mono">pages_messaging</code> and{" "}
+                    <code className="font-mono">instagram_manage_messages</code>.
+                  </li>
+                  <li>
+                    In <strong>Webhooks → Page</strong> (same URL{" "}
+                    <code className="font-mono">{webhookUrl}</code>), subscribe to{" "}
+                    <code className="font-mono">messages</code> and{" "}
+                    <code className="font-mono">messaging_postbacks</code>.
+                  </li>
+                  <li>
+                    In <strong>Webhooks → Instagram</strong> (same Callback URL &amp; Verify
+                    Token), subscribe to <code className="font-mono">messages</code>.
+                  </li>
+                  <li>
+                    Click <strong>Enable Live DM Sync</strong> above — every new Messenger or IG DM
+                    opens automatically inside <strong>Leads &amp; CRM</strong> with live 2-way
+                    replies!
                   </li>
                 </ol>
               </div>

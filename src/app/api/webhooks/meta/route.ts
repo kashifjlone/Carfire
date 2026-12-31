@@ -8,7 +8,11 @@ import {
   verifyMetaWebhookSignature,
   verifyMetaWebhookToken,
 } from "@/lib/social/lead-ads";
-import { ingestMetaLeadAdSubmission } from "@/lib/social/service";
+import { extractMetaMessagingEvents } from "@/lib/social/messaging";
+import {
+  ingestMetaDirectMessage,
+  ingestMetaLeadAdSubmission,
+} from "@/lib/social/service";
 
 function getExpectedVerifyToken(): string {
   return (
@@ -48,7 +52,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     endpoint: "/api/webhooks/meta",
-    supportedObjects: ["page:leadgen"],
+    supportedObjects: ["page:leadgen", "page:messages", "instagram:messages"],
     appSecretConfigured: Boolean(creds.appSecret),
     verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN?.trim()),
   });
@@ -56,11 +60,13 @@ export async function GET(request: Request) {
 
 /**
  * POST /api/webhooks/meta
- * Multi-Tenant Meta Lead Ads Webhook Receiver.
+ * Central Multi-Tenant Meta Webhook Receiver:
+ * - Phase 2: Facebook & Instagram Lead Ads (`page:leadgen`)
+ * - Phase 3: Facebook Messenger (`page:messages`) & Instagram DMs (`instagram:messages`)
  *
  * Security invariants (AGENTS.md Rule 2):
  * - Verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 signature against `META_APP_SECRET`.
- * - Resolves `dealership_id` strictly from `public.social_connections` via `facebook_page_id`.
+ * - Resolves `dealership_id` strictly from `public.social_connections` via `facebook_page_id` or `instagram_account_id`.
  * - Never trusts client-supplied dealership IDs or unverified payloads.
  */
 export async function POST(request: Request) {
@@ -98,10 +104,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const notifications = extractLeadgenNotifications(payload);
-  if (notifications.length === 0) {
-    // Acknowledge non-leadgen Meta webhook events cleanly with 200 OK
-    return NextResponse.json({ ok: true, processed: 0, duplicates: 0, skipped: 0 });
+  const leadNotifications = extractLeadgenNotifications(payload);
+  const dmEvents = extractMetaMessagingEvents(payload);
+
+  if (leadNotifications.length === 0 && dmEvents.length === 0) {
+    // Acknowledge unsupported or echo Meta webhook events cleanly with 200 OK
+    return NextResponse.json({
+      ok: true,
+      processed: 0,
+      messagesProcessed: 0,
+      duplicates: 0,
+      skipped: 0,
+    });
   }
 
   const admin = createServiceRoleClient();
@@ -113,12 +127,13 @@ export async function POST(request: Request) {
   }
 
   let processed = 0;
+  let messagesProcessed = 0;
   let duplicates = 0;
   let skipped = 0;
 
-  for (const notif of notifications) {
+  // 1. Phase 2: Lead Ads ingestion (`page:leadgen`)
+  for (const notif of leadNotifications) {
     try {
-      // Resolve dealership strictly from verified DB connection matching facebook_page_id
       const { data: conn } = await admin
         .from("social_connections")
         .select("dealership_id, facebook_page_id, access_token_encrypted")
@@ -156,7 +171,52 @@ export async function POST(request: Request) {
     }
   }
 
-  if (processed > 0) {
+  // 2. Phase 3: Facebook Messenger & Instagram DM ingestion
+  for (const dmEvent of dmEvents) {
+    try {
+      const lookupColumn =
+        dmEvent.platform === "instagram" ? "instagram_account_id" : "facebook_page_id";
+
+      const { data: conn } = await admin
+        .from("social_connections")
+        .select("dealership_id, facebook_page_id, instagram_account_id, access_token_encrypted")
+        .eq("provider", "meta")
+        .eq("status", "connected")
+        .eq(lookupColumn, dmEvent.businessAccountId)
+        .maybeSingle();
+
+      if (!conn?.dealership_id || !conn.access_token_encrypted) {
+        skipped += 1;
+        continue;
+      }
+
+      const pageAccessToken = decryptSocialToken(String(conn.access_token_encrypted));
+      if (!pageAccessToken) {
+        skipped += 1;
+        continue;
+      }
+
+      const result = await ingestMetaDirectMessage({
+        dealershipId: String(conn.dealership_id),
+        facebookPageId: String(conn.facebook_page_id),
+        instagramAccountId:
+          typeof conn.instagram_account_id === "string"
+            ? conn.instagram_account_id
+            : null,
+        pageAccessToken,
+        event: dmEvent,
+      });
+
+      if (result.status === "ingested") messagesProcessed += 1;
+      else if (result.status === "duplicate") duplicates += 1;
+      else skipped += 1;
+    } catch (err) {
+      console.error("[Meta Webhook] Messaging ingestion error:", err);
+      skipped += 1;
+    }
+  }
+
+  if (processed > 0 || messagesProcessed > 0) {
     try {
       revalidatePath("/admin/leads");
       revalidatePath("/admin/marketing/social");
@@ -168,6 +228,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     processed,
+    messagesProcessed,
     duplicates,
     skipped,
   });

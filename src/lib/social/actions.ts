@@ -15,6 +15,7 @@ import {
   publishVehicleToSocialPlatforms,
   saveMetaSocialConnection,
   setDealershipLeadAdsSubscription,
+  setDealershipMessagingSubscription,
   syncMissedMetaLeadAdsForDealership,
   type PlatformPublishOutcome,
   type SocialConnectionSummary,
@@ -372,6 +373,39 @@ export async function syncRecentMetaLeadAdsAction(): Promise<{
 
   if (res.ingested > 0) {
     revalidatePath("/admin/leads");
+    revalidatePath("/admin/marketing/social");
+  }
+  return res;
+}
+
+export async function toggleMetaMessagingSyncAction(enabled: boolean): Promise<{
+  success: boolean;
+  error?: string;
+  needsPermissionUpgrade?: boolean;
+}> {
+  const ctx = await getAuthenticatedTenantContext();
+  if (!ctx.isAuthenticated || ctx.isSupportView) {
+    return {
+      success: false,
+      error: "Changes are disabled in Read-Only Support View.",
+    };
+  }
+
+  const rbac = await requireTenantRole(["owner", "admin", "manager"], ctx.dealershipId);
+  if (!rbac.authorized) {
+    return {
+      success: false,
+      error: rbac.error || "Only Owners, Admins, or Managers can manage Messenger & IG DMs.",
+    };
+  }
+
+  const res = await setDealershipMessagingSubscription({
+    dealershipId: ctx.dealershipId,
+    enabled: Boolean(enabled),
+    actorUserId: ctx.userId,
+  });
+
+  if (res.success) {
     revalidatePath("/admin/marketing/social");
   }
   return res;

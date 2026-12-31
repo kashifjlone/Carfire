@@ -15,6 +15,7 @@ import {
 import {
   buildMetaOAuthAuthorizeUrl,
   META_LEAD_ADS_EXTRA_SCOPES,
+  META_MESSAGING_EXTRA_SCOPES,
   META_PHASE1_SCOPES,
 } from "@/lib/social/meta-graph";
 import { mapConnectionRowToSummary } from "@/lib/social/service";
@@ -26,6 +27,14 @@ import {
   verifyMetaWebhookSignature,
   verifyMetaWebhookToken,
 } from "@/lib/social/lead-ads";
+import {
+  buildMetaDmPreview,
+  extractMetaMessagingEvents,
+  isWithinMeta24HourWindow,
+  mapChatAttachmentToMetaPayload,
+  META_MESSAGING_WINDOW_MS,
+} from "@/lib/social/messaging";
+import { mapActivitiesToUnifiedTimeline } from "@/lib/crm/omnichannel";
 
 describe("Multi-Tenant Meta (Facebook & Instagram) Publishing — Phase 1", () => {
   it("encrypts and decrypts Meta Page Access Tokens with AES-256-GCM and rejects tampering", () => {
@@ -341,5 +350,190 @@ describe("Multi-Tenant Meta Lead Ads Webhook Ingestion — Phase 2", () => {
     for (const extra of META_LEAD_ADS_EXTRA_SCOPES) {
       expect(leadAdsScopes).toContain(extra);
     }
+  });
+});
+
+describe("Multi-Tenant Meta Messenger & Instagram DM Inbox — Phase 3", () => {
+  it("extracts inbound Messenger and Instagram DM events while ignoring echoes, deleted messages, and duplicate mids", () => {
+    const messengerEvents = extractMetaMessagingEvents({
+      object: "page",
+      entry: [
+        {
+          id: "fb_page_100",
+          messaging: [
+            {
+              sender: { id: "psid_buyer_1" },
+              recipient: { id: "fb_page_100" },
+              timestamp: 1735600000000,
+              message: {
+                mid: "m_1",
+                text: "Is the 2019 Ranger still available?",
+              },
+            },
+            // Duplicate mid must be skipped
+            {
+              sender: { id: "psid_buyer_1" },
+              recipient: { id: "fb_page_100" },
+              timestamp: 1735600001000,
+              message: { mid: "m_1", text: "Is the 2019 Ranger still available?" },
+            },
+            // Outbound echo must be ignored
+            {
+              sender: { id: "fb_page_100" },
+              recipient: { id: "psid_buyer_1" },
+              timestamp: 1735600002000,
+              message: { mid: "m_echo", text: "Auto reply", is_echo: true },
+            },
+            // Deleted message must be ignored
+            {
+              sender: { id: "psid_buyer_1" },
+              recipient: { id: "fb_page_100" },
+              timestamp: 1735600003000,
+              message: { mid: "m_del", text: "oops", is_deleted: true },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(messengerEvents).toHaveLength(1);
+    expect(messengerEvents[0]).toMatchObject({
+      platform: "messenger",
+      businessAccountId: "fb_page_100",
+      participantId: "psid_buyer_1",
+      messageId: "m_1",
+      text: "Is the 2019 Ranger still available?",
+      attachments: [],
+    });
+
+    const igEvents = extractMetaMessagingEvents({
+      object: "instagram",
+      entry: [
+        {
+          id: "ig_biz_200",
+          messaging: [
+            {
+              sender: { id: "igsid_buyer_2" },
+              recipient: { id: "ig_biz_200" },
+              timestamp: 1735600010000,
+              message: {
+                mid: "ig_m_1",
+                attachments: [
+                  {
+                    type: "image",
+                    payload: { url: "https://lookaside.fbsbx.com/photo.jpg" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(igEvents).toHaveLength(1);
+    expect(igEvents[0].platform).toBe("instagram");
+    expect(igEvents[0].attachments).toHaveLength(1);
+    expect(igEvents[0].attachments[0].contentType).toBe("image/jpeg");
+    expect(buildMetaDmPreview("", igEvents[0].attachments)).toBe(
+      "[Attachment: Photo 1.jpg]"
+    );
+  });
+
+  it("enforces Meta 24-hour customer reply window and maps outbound attachments safely", () => {
+    const now = Date.now();
+    const recentIso = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+    const expiredIso = new Date(now - META_MESSAGING_WINDOW_MS - 60_000).toISOString();
+
+    expect(isWithinMeta24HourWindow(recentIso, now)).toBe(true);
+    expect(isWithinMeta24HourWindow(expiredIso, now)).toBe(false);
+    expect(isWithinMeta24HourWindow(null, now)).toBe(false);
+
+    expect(
+      mapChatAttachmentToMetaPayload({
+        url: "https://cdn.carfire.co.uk/dealerships/1/photo.webp",
+        contentType: "image/webp",
+      })
+    ).toEqual({
+      type: "image",
+      payload: {
+        url: "https://cdn.carfire.co.uk/dealerships/1/photo.webp",
+        is_reusable: false,
+      },
+    });
+
+    expect(
+      mapChatAttachmentToMetaPayload({
+        url: "https://cdn.carfire.co.uk/dealerships/1/quote.pdf",
+        contentType: "application/pdf",
+      })
+    ).toEqual({
+      type: "file",
+      payload: {
+        url: "https://cdn.carfire.co.uk/dealerships/1/quote.pdf",
+        is_reusable: false,
+      },
+    });
+
+    expect(
+      mapChatAttachmentToMetaPayload({
+        url: "javascript:alert(1)",
+        contentType: "image/png",
+      })
+    ).toBeNull();
+  });
+
+  it("includes messaging scopes only when requested and projects Messenger & IG DMs into the unified CRM timeline", () => {
+    const dmUrl = new URL(
+      buildMetaOAuthAuthorizeUrl({
+        appId: "123",
+        state: "st",
+        redirectUri: "https://carfire.co.uk/api/admin/social/meta/callback",
+        includeMessaging: true,
+      })
+    );
+    const scopes = (dmUrl.searchParams.get("scope") || "").split(",");
+    for (const extra of META_MESSAGING_EXTRA_SCOPES) {
+      expect(scopes).toContain(extra);
+    }
+
+    const timeline = mapActivitiesToUnifiedTimeline([
+      {
+        id: "act-fb-1",
+        activityType: "note",
+        details: {
+          channel: "messenger",
+          direction: "inbound",
+          senderName: "Liam",
+          body: "Hi, can I inspect the Hilux today?",
+        },
+        createdAt: "2026-12-31T01:00:00.000Z",
+      },
+      {
+        id: "act-ig-1",
+        activityType: "note",
+        details: {
+          channel: "instagram",
+          direction: "outbound",
+          senderName: "Southern Auto Group",
+          body: "Sure! We are open until 5:30pm.",
+        },
+        createdAt: "2026-12-31T01:02:00.000Z",
+      },
+    ]);
+
+    expect(timeline).toHaveLength(2);
+    expect(timeline[0]).toMatchObject({
+      channel: "messenger",
+      direction: "inbound",
+      senderName: "Liam",
+      status: "received",
+    });
+    expect(timeline[1]).toMatchObject({
+      channel: "instagram",
+      direction: "outbound",
+      senderName: "Southern Auto Group",
+      status: "sent",
+    });
   });
 });

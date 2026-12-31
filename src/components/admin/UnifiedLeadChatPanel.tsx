@@ -18,6 +18,7 @@ import {
   RefreshCw,
   MessagesSquare,
   Paperclip,
+  Instagram,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
@@ -55,8 +56,10 @@ import {
   logLeadWhatsAppMessageAction,
   sendLeadEmailReplyAction,
   sendLeadLiveChatReplyAction,
+  sendLeadMetaDmReplyAction,
   simulateInboundEmailReplyAction,
 } from "@/lib/crm/omnichannel-actions";
+import { isWithinMeta24HourWindow } from "@/lib/social/messaging";
 
 interface UnifiedLeadChatPanelProps {
   lead: LeadItem;
@@ -94,11 +97,45 @@ export function UnifiedLeadChatPanel({
     [activities, lead.source]
   );
 
+  const hasMessengerActivity = useMemo(
+    () =>
+      activities.some((a) => a.details?.channel === "messenger") ||
+      lead.source === "Facebook Messenger",
+    [activities, lead.source]
+  );
+
+  const hasInstagramActivity = useMemo(
+    () =>
+      activities.some((a) => a.details?.channel === "instagram") ||
+      lead.source === "Instagram DM",
+    [activities, lead.source]
+  );
+
+  const lastMessengerInboundAt = useMemo(() => {
+    const inbound = activities
+      .filter((a) => a.details?.channel === "messenger" && a.details?.direction === "inbound")
+      .map((a) => a.createdAt)
+      .sort();
+    return inbound.length > 0 ? inbound[inbound.length - 1] : null;
+  }, [activities]);
+
+  const lastInstagramInboundAt = useMemo(() => {
+    const inbound = activities
+      .filter((a) => a.details?.channel === "instagram" && a.details?.direction === "inbound")
+      .map((a) => a.createdAt)
+      .sort();
+    return inbound.length > 0 ? inbound[inbound.length - 1] : null;
+  }, [activities]);
+
   const resolveDefaultChannel = (preferred?: ComposerChannel): ComposerChannel => {
+    if (preferred === "messenger" && hasMessengerActivity) return "messenger";
+    if (preferred === "instagram" && hasInstagramActivity) return "instagram";
     if (preferred === "web_chat") return "web_chat";
     if (preferred === "email" && emailReady) return "email";
     if (preferred === "whatsapp" && phoneReady) return "whatsapp";
     if (preferred === "sms" && phoneReady) return "sms";
+    if (hasMessengerActivity) return "messenger";
+    if (hasInstagramActivity) return "instagram";
     if (hasWebChatActivity) return "web_chat";
     if (phoneReady) return "sms";
     if (emailReady) return "email";
@@ -176,12 +213,28 @@ export function UnifiedLeadChatPanel({
         onActivitiesSynced(res.activities);
       }
     };
-    const intervalMs = composerChannel === "web_chat" || hasWebChatActivity ? 4_000 : 12_000;
+    const intervalMs =
+      composerChannel === "web_chat" ||
+      composerChannel === "messenger" ||
+      composerChannel === "instagram" ||
+      hasWebChatActivity ||
+      hasMessengerActivity ||
+      hasInstagramActivity
+        ? 4_000
+        : 12_000;
     const timer = setInterval(() => {
       void syncLatest();
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [dealershipId, lead.id, onActivitiesSynced, composerChannel, hasWebChatActivity]);
+  }, [
+    dealershipId,
+    lead.id,
+    onActivitiesSynced,
+    composerChannel,
+    hasWebChatActivity,
+    hasMessengerActivity,
+    hasInstagramActivity,
+  ]);
 
   // Auto-sync timeline right after a CRM Live Voice Call finishes so duration appears immediately
   useEffect(() => {
@@ -229,7 +282,16 @@ export function UnifiedLeadChatPanel({
   );
 
   const channelCounts = useMemo(() => {
-    const counts = { all: timeline.length, web_chat: 0, sms: 0, whatsapp: 0, email: 0, call: 0 };
+    const counts = {
+      all: timeline.length,
+      web_chat: 0,
+      sms: 0,
+      whatsapp: 0,
+      email: 0,
+      messenger: 0,
+      instagram: 0,
+      call: 0,
+    };
     for (const m of timeline) {
       counts[m.channel] += 1;
     }
@@ -300,6 +362,39 @@ export function UnifiedLeadChatPanel({
 
     const hasAttachments = pendingAttachments.length > 0;
     const attachmentsPayload = hasAttachments ? pendingAttachments : undefined;
+
+    if (composerChannel === "messenger" || composerChannel === "instagram") {
+      if (!draft.trim() && !hasAttachments) return;
+      setSending(true);
+      const res = await sendLeadMetaDmReplyAction({
+        dealershipId,
+        leadId: lead.id,
+        platform: composerChannel,
+        body: draft.trim(),
+        attachments: attachmentsPayload,
+      });
+      setSending(false);
+
+      if (!res.success) {
+        setError(
+          res.error ||
+            `Failed to send ${composerChannel === "instagram" ? "Instagram DM" : "Messenger"} reply.`
+        );
+        return;
+      }
+
+      if (res.activity) {
+        onActivityAdded(res.activity);
+      }
+      setDraft("");
+      setPendingAttachments([]);
+      showNotice(
+        composerChannel === "instagram"
+          ? "Instagram DM delivered!"
+          : "Facebook Messenger reply delivered!"
+      );
+      return;
+    }
 
     if (composerChannel === "web_chat") {
       if (!draft.trim() && !hasAttachments) return;
@@ -564,7 +659,29 @@ export function UnifiedLeadChatPanel({
     const isOutbound = msg.direction === "outbound";
 
     const channelBadge =
-      msg.channel === "web_chat" ? (
+      msg.channel === "messenger" ? (
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300"
+          }`}
+        >
+          <MessageSquare className="w-2.5 h-2.5 shrink-0" />
+          <span>{isOutbound ? "Messenger" : `Messenger • ${msg.senderName || "Buyer"}`}</span>
+        </span>
+      ) : msg.channel === "instagram" ? (
+        <span
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
+            isOutbound
+              ? "bg-white/20"
+              : "bg-pink-100 dark:bg-pink-950/70 text-pink-800 dark:text-pink-300"
+          }`}
+        >
+          <Instagram className="w-2.5 h-2.5 shrink-0" />
+          <span>{isOutbound ? "Instagram DM" : `IG DM • ${msg.senderName || "Buyer"}`}</span>
+        </span>
+      ) : msg.channel === "web_chat" ? (
         <span
           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold uppercase tracking-wide ${
             isOutbound
@@ -612,6 +729,10 @@ export function UnifiedLeadChatPanel({
 
     const bubbleClass = !isOutbound
       ? "bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-2xl rounded-tl-xs"
+      : msg.channel === "messenger"
+      ? "bg-gradient-to-br from-[#0084FF] to-indigo-600 text-white rounded-2xl rounded-tr-xs"
+      : msg.channel === "instagram"
+      ? "bg-gradient-to-br from-amber-500 via-pink-600 to-purple-600 text-white rounded-2xl rounded-tr-xs"
       : msg.channel === "web_chat"
       ? "bg-gradient-to-br from-cyan-600 to-blue-600 text-white rounded-2xl rounded-tr-xs"
       : msg.channel === "whatsapp"
@@ -622,6 +743,10 @@ export function UnifiedLeadChatPanel({
 
     const metaTextClass = !isOutbound
       ? "text-slate-400"
+      : msg.channel === "messenger"
+      ? "text-sky-100/90"
+      : msg.channel === "instagram"
+      ? "text-pink-100/90"
       : msg.channel === "web_chat"
       ? "text-cyan-100/85"
       : msg.channel === "whatsapp"
@@ -685,9 +810,18 @@ export function UnifiedLeadChatPanel({
     !uploadingFile &&
     (Boolean(draft.trim()) || pendingAttachments.length > 0) &&
     (composerChannel === "web_chat" ||
+      composerChannel === "messenger" ||
+      composerChannel === "instagram" ||
       (composerChannel === "sms" && phoneReady && !smsOptedOut) ||
       (composerChannel === "whatsapp" && phoneReady) ||
       (composerChannel === "email" && emailReady && Boolean(emailSubject.trim())));
+
+  const switcherColsClass =
+    hasMessengerActivity && hasInstagramActivity
+      ? "grid-cols-6"
+      : hasMessengerActivity || hasInstagramActivity
+      ? "grid-cols-5"
+      : "grid-cols-4";
 
   return (
     <div
@@ -697,11 +831,11 @@ export function UnifiedLeadChatPanel({
     >
       {/* Top Unified Channel Switcher & Quick Utility Strip */}
       <div className="px-2.5 sm:px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
-        {/* Sleek Channel Switcher Pill (Live | SMS | WhatsApp | Email) */}
+        {/* Sleek Channel Switcher Pill (Live | Email | WhatsApp | SMS [+ FB / IG when active]) */}
         <div
           role="radiogroup"
           aria-label="Active chat channel"
-          className="grid grid-cols-4 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex-1 min-w-0"
+          className={`grid ${switcherColsClass} p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex-1 min-w-0`}
         >
           <button
             type="button"
@@ -822,6 +956,68 @@ export function UnifiedLeadChatPanel({
               </span>
             )}
           </button>
+
+          {hasMessengerActivity && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "messenger"}
+              onClick={() => {
+                setComposerChannel("messenger");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap ${
+                composerChannel === "messenger"
+                  ? "bg-[#0084FF] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <MessageSquare className="w-3 h-3 shrink-0" />
+              <span>FB</span>
+              {channelCounts.messenger > 0 && (
+                <span
+                  className={`px-1 rounded text-[9.5px] leading-4 ${
+                    composerChannel === "messenger"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {channelCounts.messenger}
+                </span>
+              )}
+            </button>
+          )}
+
+          {hasInstagramActivity && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={composerChannel === "instagram"}
+              onClick={() => {
+                setComposerChannel("instagram");
+                setError(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[10.5px] font-bold transition whitespace-nowrap ${
+                composerChannel === "instagram"
+                  ? "bg-gradient-to-r from-amber-500 via-pink-600 to-purple-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Instagram className="w-3 h-3 shrink-0" />
+              <span>IG</span>
+              {channelCounts.instagram > 0 && (
+                <span
+                  className={`px-1 rounded text-[9.5px] leading-4 ${
+                    composerChannel === "instagram"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {channelCounts.instagram}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -870,6 +1066,36 @@ export function UnifiedLeadChatPanel({
           backgroundSize: "18px 18px",
         }}
       >
+        {/* Facebook Messenger / Instagram DM Live Sync & 24h Window Pill */}
+        {(composerChannel === "messenger" || composerChannel === "instagram") && (
+          <div className="flex justify-center">
+            {isWithinMeta24HourWindow(
+              composerChannel === "instagram"
+                ? lastInstagramInboundAt
+                : lastMessengerInboundAt
+            ) ? (
+              <div
+                className={`max-w-[96%] px-2.5 py-1 rounded-xl border text-[10px] inline-flex items-center gap-1.5 font-medium ${
+                  composerChannel === "instagram"
+                    ? "bg-pink-50/95 dark:bg-pink-950/40 border-pink-200/80 dark:border-pink-800/70 text-pink-800 dark:text-pink-200"
+                    : "bg-sky-50/95 dark:bg-sky-950/40 border-sky-200/80 dark:border-sky-800/70 text-sky-800 dark:text-sky-200"
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span>
+                  {composerChannel === "instagram"
+                    ? "Instagram Direct — replies deliver live to buyer's IG inbox (24h window open)"
+                    : "Facebook Messenger — replies deliver live to buyer's Messenger (24h window open)"}
+                </span>
+              </div>
+            ) : (
+              <div className="max-w-[96%] px-2.5 py-1 rounded-xl bg-amber-50/95 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
+                Meta 24-hour standard reply window has expired — wait for buyer to message again or reply via Email/SMS/WhatsApp.
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Storefront Live Chat status pill */}
         {composerChannel === "web_chat" && (
           <div className="flex justify-center">
@@ -1113,7 +1339,11 @@ export function UnifiedLeadChatPanel({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              composerChannel === "web_chat"
+              composerChannel === "messenger"
+                ? `Reply to ${lead.name} on Facebook Messenger... (Enter to send)`
+                : composerChannel === "instagram"
+                ? `Reply to ${lead.name} on Instagram Direct... (Enter to send)`
+                : composerChannel === "web_chat"
                 ? `Reply to ${lead.name} in Storefront Live Chat... (Enter to send)`
                 : composerChannel === "sms"
                 ? smsOptedOut
@@ -1136,7 +1366,11 @@ export function UnifiedLeadChatPanel({
             type="submit"
             disabled={!canSendCurrent}
             title={
-              composerChannel === "web_chat"
+              composerChannel === "messenger"
+                ? "Send Facebook Messenger Reply"
+                : composerChannel === "instagram"
+                ? "Send Instagram DM Reply"
+                : composerChannel === "web_chat"
                 ? "Send Live Chat Reply"
                 : composerChannel === "whatsapp"
                 ? "Log & Open WhatsApp"
@@ -1145,7 +1379,11 @@ export function UnifiedLeadChatPanel({
                 : "Send SMS"
             }
             aria-label={
-              composerChannel === "web_chat"
+              composerChannel === "messenger"
+                ? "Send Facebook Messenger reply"
+                : composerChannel === "instagram"
+                ? "Send Instagram DM reply"
+                : composerChannel === "web_chat"
                 ? "Send live chat reply"
                 : composerChannel === "whatsapp"
                 ? "Log and open WhatsApp"
@@ -1154,7 +1392,11 @@ export function UnifiedLeadChatPanel({
                 : "Send SMS"
             }
             className={`h-10 px-3 sm:px-3.5 rounded-2xl text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 ${
-              composerChannel === "web_chat"
+              composerChannel === "messenger"
+                ? "bg-[#0084FF] hover:bg-[#0073e6]"
+                : composerChannel === "instagram"
+                ? "bg-gradient-to-br from-amber-500 via-pink-600 to-purple-600 hover:opacity-95"
+                : composerChannel === "web_chat"
                 ? "bg-gradient-to-br from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700"
                 : composerChannel === "whatsapp"
                 ? "bg-[#25D366] hover:bg-[#1ebe5d]"
@@ -1175,7 +1417,11 @@ export function UnifiedLeadChatPanel({
               <>
                 <Send className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">
-                  {composerChannel === "web_chat"
+                  {composerChannel === "messenger"
+                    ? "FB"
+                    : composerChannel === "instagram"
+                    ? "IG"
+                    : composerChannel === "web_chat"
                     ? "Send"
                     : composerChannel === "email"
                     ? "Email"

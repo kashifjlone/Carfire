@@ -15,6 +15,7 @@ import {
 } from "@/lib/crm/omnichannel";
 import { buildLeadReplyToAddress } from "@/lib/crm/inbound-email";
 import { ChatAttachmentsArraySchema } from "@/lib/crm/attachments";
+import { sendMetaDirectMessageReply } from "@/lib/social/service";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -224,6 +225,106 @@ export async function sendLeadEmailReplyAction(
       activityType: "email_sent",
       details,
       createdAt: persistedAt,
+    },
+  };
+}
+
+const SendMetaDmReplySchema = z
+  .object({
+    dealershipId: z.string().min(1),
+    leadId: z.string().min(1),
+    platform: z.enum(["messenger", "instagram"]),
+    body: z.string().trim().max(2000).default(""),
+    attachments: ChatAttachmentsArraySchema.optional(),
+    senderName: z.string().trim().max(100).optional(),
+  })
+  .refine((d) => d.body.length >= 1 || (d.attachments && d.attachments.length > 0), {
+    message: "Reply text or file attachment is required.",
+  });
+
+/**
+ * Server Action: Send a live outbound Facebook Messenger or Instagram DM reply
+ * directly from Carfire's Unified CRM Chat Hub via Meta Send API.
+ */
+export async function sendLeadMetaDmReplyAction(
+  rawInput: unknown
+): Promise<OmnichannelActionResult> {
+  const parsed = SendMetaDmReplySchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Invalid social DM reply.",
+    };
+  }
+
+  const data = parsed.data;
+  const rbac = await requireTenantRole(["owner", "admin", "manager", "sales"], data.dealershipId);
+  if (!rbac.authorized) {
+    return { success: false, error: rbac.error || "Forbidden" };
+  }
+  if (rbac.context?.isSupportView) {
+    return {
+      success: false,
+      error: "Sending social DMs is disabled in Read-Only Support View.",
+    };
+  }
+
+  const senderName =
+    data.senderName?.trim() ||
+    rbac.context?.userName?.trim() ||
+    rbac.context?.dealershipName?.trim() ||
+    "Dealership Team";
+
+  const attachments = data.attachments || [];
+  const res = await sendMetaDirectMessageReply({
+    dealershipId: data.dealershipId,
+    leadId: data.leadId,
+    platform: data.platform,
+    body: data.body,
+    attachments,
+    senderName,
+    actorUserId: rbac.context?.userId,
+  });
+
+  if (!res.success) {
+    return {
+      success: false,
+      error: res.error || "Failed to send social DM reply.",
+    };
+  }
+
+  const createdAt = res.createdAt || new Date().toISOString();
+  const persistedId = res.persistedId || res.metaMessageId || `${data.platform}-${Date.now()}`;
+  const label = data.platform === "instagram" ? "Instagram DM" : "Facebook Messenger";
+
+  const details: Record<string, unknown> = {
+    channel: data.platform,
+    direction: "outbound",
+    senderName,
+    metaMessageId: res.metaMessageId,
+    body: data.body,
+    ...(attachments.length > 0 ? { attachments } : {}),
+    note: `${label} reply (${senderName}): ${data.body || `${attachments.length} attachment(s)`}`,
+  };
+
+  return {
+    success: true,
+    message: {
+      id: persistedId,
+      channel: data.platform,
+      direction: "outbound",
+      senderName,
+      body: data.body,
+      ...(attachments.length > 0 ? { attachments } : {}),
+      status: "sent",
+      createdAt,
+      timestampLabel: formatChatTimestamp(createdAt),
+    },
+    activity: {
+      id: persistedId,
+      activityType: "note",
+      details,
+      createdAt,
     },
   };
 }

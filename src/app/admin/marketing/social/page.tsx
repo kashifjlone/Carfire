@@ -4,6 +4,7 @@ import { fetchTenantVehicles } from "@/lib/supabase/queries";
 import { getStorefrontBrandingAction } from "@/lib/branding/actions";
 import {
   getRecentMetaLeadAdEvents,
+  getRecentSocialConversations,
   getRecentSocialPostLogs,
   getSocialConnectionSummary,
 } from "@/lib/social/service";
@@ -23,17 +24,25 @@ export default async function AdminSocialMediaPage({
     searchParams,
   ]);
 
-  const [{ vehicles }, branding, connection, postLogs, leadAdEvents, pendingPages] =
-    await Promise.all([
-      fetchTenantVehicles(ctx.dealershipId),
-      getStorefrontBrandingAction(ctx.dealershipId),
-      getSocialConnectionSummary(ctx.dealershipId),
-      getRecentSocialPostLogs(ctx.dealershipId, 15),
-      getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
-      resolvedParams.select_page === "1"
-        ? getPendingMetaPagesAction()
-        : Promise.resolve([]),
-    ]);
+  const [
+    { vehicles },
+    branding,
+    connection,
+    postLogs,
+    leadAdEvents,
+    socialConversations,
+    pendingPages,
+  ] = await Promise.all([
+    fetchTenantVehicles(ctx.dealershipId),
+    getStorefrontBrandingAction(ctx.dealershipId),
+    getSocialConnectionSummary(ctx.dealershipId),
+    getRecentSocialPostLogs(ctx.dealershipId, 15),
+    getRecentMetaLeadAdEvents(ctx.dealershipId, 15),
+    getRecentSocialConversations(ctx.dealershipId, 15),
+    resolvedParams.select_page === "1"
+      ? getPendingMetaPagesAction()
+      : Promise.resolve([]),
+  ]);
 
   const publishedVehicles = vehicles.filter(
     (v) => v.publication_status === "published"
@@ -74,6 +83,7 @@ export default async function AdminSocialMediaPage({
         initialConnection={connection}
         initialPostLogs={postLogs}
         initialLeadAdEvents={leadAdEvents}
+        initialConversations={socialConversations}
         pendingPages={pendingPages}
         metaAppConfigured={metaCreds.configured}
         metaWebhookVerifyConfigured={metaWebhookVerifyConfigured}

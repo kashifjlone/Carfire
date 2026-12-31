@@ -137,6 +137,10 @@ export async function fetchTenantLeads(
           firstNoteObj.details?.platform === "instagram"
             ? "Instagram Lead Ad"
             : "Facebook Lead Ad";
+      } else if (firstNoteObj?.details?.channel === "messenger") {
+        derivedSource = "Facebook Messenger";
+      } else if (firstNoteObj?.details?.channel === "instagram") {
+        derivedSource = "Instagram DM";
       } else if (/^Live Chat from/i.test(rawNote)) {
         derivedSource = "Live Chat";
       } else if (/^Inbound email from/i.test(rawNote)) {

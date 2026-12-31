@@ -20,6 +20,16 @@ export const META_LEAD_ADS_EXTRA_SCOPES = [
   "leads_retrieval",
 ] as const;
 
+export const META_MESSAGING_EXTRA_SCOPES = [
+  "pages_messaging",
+  "instagram_manage_messages",
+] as const;
+
+export interface MetaParticipantProfile {
+  name: string | null;
+  username: string | null;
+}
+
 export interface MetaLeadgenDetailResponse {
   id: string;
   created_time?: string;
@@ -75,17 +85,22 @@ export function buildMetaOAuthAuthorizeUrl(params: {
   redirectUri: string;
   appId?: string;
   includeLeadAds?: boolean;
+  includeMessaging?: boolean;
 }): string {
   const appId = params.appId || getMetaAppCredentials().appId;
-  const scopes = params.includeLeadAds
-    ? [...META_PHASE1_SCOPES, ...META_LEAD_ADS_EXTRA_SCOPES]
-    : [...META_PHASE1_SCOPES];
+  const scopeSet = new Set<string>(META_PHASE1_SCOPES);
+  if (params.includeLeadAds) {
+    META_LEAD_ADS_EXTRA_SCOPES.forEach((s) => scopeSet.add(s));
+  }
+  if (params.includeMessaging) {
+    META_MESSAGING_EXTRA_SCOPES.forEach((s) => scopeSet.add(s));
+  }
   const url = new URL(META_OAUTH_DIALOG_BASE);
   url.searchParams.set("client_id", appId);
   url.searchParams.set("redirect_uri", params.redirectUri);
   url.searchParams.set("state", params.state);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", scopes.join(","));
+  url.searchParams.set("scope", Array.from(scopeSet).join(","));
   // Prompt dealer to select which Facebook Pages & IG accounts to grant
   url.searchParams.set("auth_type", "rerequest");
   return url.toString();
@@ -503,6 +518,130 @@ export async function fetchMetaPageLeadForms(params: {
     status: f.status,
     leadsCount: typeof f.leads_count === "number" ? f.leads_count : 0,
   }));
+}
+
+/**
+ * Updates a dealership's connected Facebook Page webhook subscriptions cleanly,
+ * preserving active fields (`leadgen` and/or `messages`) so enabling one never removes the other.
+ */
+export async function syncPageSubscribedWebhookFields(params: {
+  pageId: string;
+  pageAccessToken: string;
+  leadAdsEnabled: boolean;
+  messagingEnabled: boolean;
+}): Promise<{ success: boolean }> {
+  const fields: string[] = [];
+  if (params.leadAdsEnabled) fields.push("leadgen");
+  if (params.messagingEnabled) {
+    fields.push("messages", "messaging_postbacks");
+  }
+
+  if (fields.length === 0) {
+    const url = new URL(
+      `${META_GRAPH_BASE}/${encodeURIComponent(params.pageId)}/subscribed_apps`
+    );
+    url.searchParams.set("access_token", params.pageAccessToken);
+    await metaGraphJson<{ success?: boolean }>(url.toString(), { method: "DELETE" });
+    return { success: true };
+  }
+
+  const body = new URLSearchParams({
+    subscribed_fields: fields.join(","),
+    access_token: params.pageAccessToken,
+  });
+
+  await metaGraphJson<{ success?: boolean }>(
+    `${META_GRAPH_BASE}/${encodeURIComponent(params.pageId)}/subscribed_apps`,
+    { method: "POST", body }
+  );
+  return { success: true };
+}
+
+/**
+ * Best-effort profile lookup for a Messenger PSID or Instagram IGSID so new CRM leads
+ * show the buyer's real name and Instagram handle instead of a raw numeric ID.
+ */
+export async function fetchMetaParticipantProfile(params: {
+  platform: "messenger" | "instagram";
+  participantId: string;
+  pageAccessToken: string;
+}): Promise<MetaParticipantProfile> {
+  try {
+    const url = new URL(
+      `${META_GRAPH_BASE}/${encodeURIComponent(params.participantId)}`
+    );
+    url.searchParams.set(
+      "fields",
+      params.platform === "instagram" ? "name,username" : "first_name,last_name,name"
+    );
+    url.searchParams.set("access_token", params.pageAccessToken);
+
+    const data = await metaGraphJson<{
+      name?: string;
+      first_name?: string;
+      last_name?: string;
+      username?: string;
+    }>(url.toString());
+
+    const fullName =
+      (typeof data.name === "string" && data.name.trim()) ||
+      [data.first_name, data.last_name].filter(Boolean).join(" ").trim() ||
+      null;
+    const username =
+      typeof data.username === "string" && data.username.trim()
+        ? data.username.trim()
+        : null;
+
+    return { name: fullName, username };
+  } catch {
+    return { name: null, username: null };
+  }
+}
+
+/**
+ * Sends a direct message reply via Meta Send API (Facebook Messenger or Instagram Direct).
+ */
+export async function sendMetaDirectMessage(params: {
+  platform: "messenger" | "instagram";
+  businessAccountId: string;
+  recipientId: string;
+  pageAccessToken: string;
+  text?: string;
+  attachment?: { type: "image" | "file"; payload: { url: string; is_reusable: boolean } } | null;
+}): Promise<{ messageId: string }> {
+  const endpointId =
+    params.platform === "instagram" ? params.businessAccountId : params.businessAccountId;
+
+  const messagePayload: Record<string, unknown> = {};
+  if (params.attachment) {
+    messagePayload.attachment = params.attachment;
+  } else if (params.text?.trim()) {
+    messagePayload.text = params.text.trim();
+  } else {
+    throw new Error("Message text or attachment is required.");
+  }
+
+  const body: Record<string, unknown> = {
+    recipient: { id: params.recipientId },
+    message: messagePayload,
+  };
+  if (params.platform === "messenger") {
+    body.messaging_type = "RESPONSE";
+  }
+
+  const url = new URL(`${META_GRAPH_BASE}/${encodeURIComponent(endpointId)}/messages`);
+  url.searchParams.set("access_token", params.pageAccessToken);
+
+  const data = await metaGraphJson<{ message_id?: string; recipient_id?: string }>(
+    url.toString(),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }
+  );
+
+  return { messageId: String(data.message_id || `meta_${Date.now()}`) };
 }
 
 /**
