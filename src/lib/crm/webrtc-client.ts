@@ -43,7 +43,8 @@ export class MicrophoneAccessError extends Error {
 
 /**
  * Returns WebRTC ICE server configuration using free public STUN servers,
- * plus optional TURN relay credentials when configured in env vars.
+ * plus optional self-hosted TURN relay credentials (supports a single URL or
+ * comma-separated UDP/TCP/TLS URLs for strict 4G/5G/firewall traversal).
  */
 export function buildRtcConfiguration(): RTCConfiguration {
   const iceServers: RTCIceServer[] = [
@@ -52,14 +53,23 @@ export function buildRtcConfiguration(): RTCConfiguration {
     { urls: "stun:stun.cloudflare.com:3478" },
   ];
 
-  const turnUrl = process.env.NEXT_PUBLIC_WEBRTC_TURN_URL?.trim();
-  if (turnUrl) {
-    const turnServer: RTCIceServer = { urls: turnUrl };
-    const username = process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME?.trim();
-    const credential = process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL?.trim();
-    if (username) turnServer.username = username;
-    if (credential) turnServer.credential = credential;
-    iceServers.push(turnServer);
+  const rawTurnUrl = process.env.NEXT_PUBLIC_WEBRTC_TURN_URL?.trim();
+  if (rawTurnUrl) {
+    const turnUrls = rawTurnUrl
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean);
+
+    if (turnUrls.length > 0) {
+      const turnServer: RTCIceServer = {
+        urls: turnUrls.length === 1 ? turnUrls[0] : turnUrls,
+      };
+      const username = process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME?.trim();
+      const credential = process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL?.trim();
+      if (username) turnServer.username = username;
+      if (credential) turnServer.credential = credential;
+      iceServers.push(turnServer);
+    }
   }
 
   return {

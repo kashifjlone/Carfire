@@ -1,0 +1,61 @@
+# ==============================================================================
+# Carfire OCI Production Caddyfile (Automatic Let's Encrypt HTTPS)
+# ==============================================================================
+{
+	email {$LETSENCRYPT_EMAIL}
+	admin 127.0.0.1:2019
+}
+
+# ------------------------------------------------------------------------------
+# 1. Self-Hosted Supabase API Gateway (Auth, PostgREST, Realtime WebSocket/REST)
+# ------------------------------------------------------------------------------
+{$SUPABASE_PUBLIC_HOST} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Allow only public Supabase API namespaces through Kong
+	@supabase_api path /auth/v1/* /rest/v1/* /realtime/v1/*
+	handle @supabase_api {
+		reverse_proxy kong:8000 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Simple health check for uptime monitors & verify-stack.sh
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 2. Optional Full Self-Hosted Next.js Frontend (used with `--profile app`)
+#    Safe to leave disabled when frontend stays on Vercel (Option A Hybrid).
+#    Set APP_DOMAIN=carfire.co.uk in .env.oci to activate.
+# ------------------------------------------------------------------------------
+# {$APP_DOMAIN} {
+# 	encode gzip zstd
+#
+# 	header {
+# 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+# 		X-Content-Type-Options "nosniff"
+# 		X-Frame-Options "SAMEORIGIN"
+# 		Referrer-Policy "strict-origin-when-cross-origin"
+# 		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+# 		-Server
+# 	}
+#
+# 	reverse_proxy {$APP_UPSTREAM:app:3000} {
+# 		header_up X-Real-IP {remote_host}
+# 	}
+# }

@@ -1,0 +1,333 @@
+# ==============================================================================
+# Carfire SaaS — Oracle Cloud (OCI) Self-Hosted Supabase + coturn Stack
+# ==============================================================================
+# Target Hardware: OCI Always Free Ampere A1 (VM.Standard.A1.Flex, ARM64)
+#   - Recommended: 4 OCPU / 24 GB RAM / 100 GB Block Volume (Ubuntu 24.04)
+#   - Idle RAM footprint (without optional Next.js `app` profile): ~1.8 GB
+#
+# Quick Start:
+#   1. cp .env.oci.example .env.oci
+#   2. ./scripts/generate-secrets.sh --write .env.oci   (fills random secrets)
+#   3. Edit domain/IP/external API keys inside .env.oci
+#   4. ./scripts/init-oci.sh                            (renders kong.yml & turnserver.conf)
+#   5. docker compose --env-file .env.oci up -d
+#
+# Full Next.js self-host (Option B instead of Vercel):
+#   docker compose --env-file .env.oci --profile app up -d --build
+# ==============================================================================
+
+name: carfire-oci
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Caddy — Automatic Let's Encrypt HTTPS Reverse Proxy
+  # ----------------------------------------------------------------------------
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: carfire-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL}
+      SUPABASE_PUBLIC_HOST: ${SUPABASE_PUBLIC_HOST}
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+      APP_UPSTREAM: ${APP_UPSTREAM:-app:3000}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      kong:
+        condition: service_healthy
+    networks:
+      - carfire_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ----------------------------------------------------------------------------
+  # 2. PostgreSQL 15 (Supabase Official Multi-Arch Image: amd64 + arm64)
+  # ----------------------------------------------------------------------------
+  db:
+    image: supabase/postgres:15.8.1.085
+    container_name: carfire-supabase-db
+    restart: unless-stopped
+    # Never expose 5432 to the public internet! Bind to loopback only if needed
+    # for SSH-tunneled admin access or pg_dump from host.
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXP: ${JWT_EXPIRY:-3600}
+      # Disable Vault/extra overhead unless explicitly required
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_connections=150
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    networks:
+      - carfire_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ----------------------------------------------------------------------------
+  # 3. GoTrue — Supabase Auth Server
+  # ----------------------------------------------------------------------------
+  auth:
+    image: supabase/gotrue:v2.170.0
+    container_name: carfire-supabase-auth
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${SUPABASE_PUBLIC_HOST}
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-postgres}
+
+      GOTRUE_SITE_URL: ${NEXT_PUBLIC_APP_URL}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS:-}
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
+
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-false}
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+
+      # SMTP Relay via Brevo (OCI blocks outbound port 25 by default — use 587!)
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-noreply@carfire.co.uk}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-smtp-relay.brevo.com}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-Carfire}
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+    networks:
+      - carfire_internal
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # 4. PostgREST — Auto-Generated RLS-Protected REST & RPC API
+  # ----------------------------------------------------------------------------
+  rest:
+    image: postgrest/postgrest:v12.2.8
+    container_name: carfire-supabase-rest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-postgres}
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+      PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
+    command: ["postgrest"]
+    networks:
+      - carfire_internal
+
+  # ----------------------------------------------------------------------------
+  # 5. Supabase Realtime — WebSocket & HTTP Broadcast Push (powers CRM-13)
+  # ----------------------------------------------------------------------------
+  # Container name prefix `realtime-dev` matches SEED_SELF_HOST tenant slug.
+  realtime:
+    image: supabase/realtime:v2.34.47
+    container_name: realtime-dev.supabase-realtime
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB:-postgres}
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: ${DB_ENC_KEY}
+      API_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      REPLICATION_MODE: RLS
+      REPLICATION_POLL_INTERVAL: 100
+      SECURE_CHANNELS: "true"
+      SLOT_NAME: supabase_realtime_rls
+      TEMPORARY_SLOT: "true"
+    networks:
+      - carfire_internal
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sSfL --head -o /dev/null -H 'Authorization: Bearer ${ANON_KEY}' http://127.0.0.1:4000/api/tenants/realtime-dev/health || wget -q --spider --header='Authorization: Bearer ${ANON_KEY}' http://127.0.0.1:4000/api/tenants/realtime-dev/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ----------------------------------------------------------------------------
+  # 6. Kong — Declarative Internal API Gateway (routes /auth, /rest, /realtime)
+  # ----------------------------------------------------------------------------
+  kong:
+    image: kong:2.8.1
+    container_name: carfire-supabase-kong
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_started
+      realtime:
+        condition: service_started
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /var/lib/kong/kong.yml
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth
+      KONG_NGINX_PROXY_PROXY_BUFFER_SIZE: 160k
+      KONG_NGINX_PROXY_PROXY_BUFFERS: 64 160k
+    volumes:
+      - ./kong.yml:/var/lib/kong/kong.yml:ro
+    networks:
+      - carfire_internal
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # 7. coturn — Self-Hosted Free TURN/STUN Relay for WebRTC Live Voice Calls
+  # ----------------------------------------------------------------------------
+  # Uses host networking so UDP relay ports 49152-49200 map cleanly without
+  # Docker NAT overhead. Secured via `turnserver.conf` (denied-peer-ip blocks
+  # RFC1918, loopback, link-local, and OCI metadata 169.254.169.254).
+  coturn:
+    image: coturn/coturn:4.6.3-alpine
+    container_name: carfire-coturn
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ----------------------------------------------------------------------------
+  # 8. Optional Full Self-Hosted Next.js 15 App (enable with `--profile app`)
+  # ----------------------------------------------------------------------------
+  # Skip this service if keeping Vercel for frontend (Option A Hybrid).
+  app:
+    profiles: ["app"]
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_PLATFORM_DOMAIN: ${NEXT_PUBLIC_PLATFORM_DOMAIN}
+        NEXT_PUBLIC_SUPABASE_URL: https://${SUPABASE_PUBLIC_HOST}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+        NEXT_PUBLIC_R2_PUBLIC_URL: ${NEXT_PUBLIC_R2_PUBLIC_URL:-}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        NEXT_PUBLIC_WEBRTC_TURN_URL: ${NEXT_PUBLIC_WEBRTC_TURN_URL:-}
+        NEXT_PUBLIC_WEBRTC_TURN_USERNAME: ${NEXT_PUBLIC_WEBRTC_TURN_USERNAME:-}
+        NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL: ${NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL:-}
+        NEXT_PUBLIC_SUPPORT_WHATSAPP: ${NEXT_PUBLIC_SUPPORT_WHATSAPP:-}
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+        NEXT_PUBLIC_META_PIXEL_ID: ${NEXT_PUBLIC_META_PIXEL_ID:-}
+        NEXT_PUBLIC_ENABLE_DEMO_LOGIN: ${NEXT_PUBLIC_ENABLE_DEMO_LOGIN:-false}
+    container_name: carfire-web
+    restart: unless-stopped
+    env_file:
+      - .env.oci
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_SUPABASE_URL: https://${SUPABASE_PUBLIC_HOST}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+    depends_on:
+      kong:
+        condition: service_healthy
+    networks:
+      - carfire_internal
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/manifest.webmanifest"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  carfire_internal:
+    driver: bridge

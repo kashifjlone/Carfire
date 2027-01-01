@@ -12,6 +12,7 @@ import {
 
 import {
   attachRemoteStreamToAudioElement,
+  buildRtcConfiguration,
   classifyMicrophoneError,
   collectUnsentCandidates,
   detectMobilePlatform,
@@ -294,5 +295,55 @@ describe("CRM In-App Live Voice Call Helpers (WebRTC)", () => {
       sent
     );
     expect(batch.map((c) => c.candidate)).toEqual(["cand-2", "cand-3"]);
+  });
+
+  it("builds ICE configuration with optional single or comma-separated TURN relay URLs", () => {
+    const prevUrl = process.env.NEXT_PUBLIC_WEBRTC_TURN_URL;
+    const prevUser = process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME;
+    const prevCred = process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL;
+
+    try {
+      delete process.env.NEXT_PUBLIC_WEBRTC_TURN_URL;
+      delete process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME;
+      delete process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL;
+
+      const stunOnly = buildRtcConfiguration();
+      expect(stunOnly.iceServers).toHaveLength(3);
+
+      process.env.NEXT_PUBLIC_WEBRTC_TURN_URL =
+        "turn:turn.carfire.co.uk:3478?transport=udp";
+      process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME = "carfire";
+      process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL = "test-secret";
+
+      const singleTurn = buildRtcConfiguration();
+      expect(singleTurn.iceServers).toHaveLength(4);
+      expect(singleTurn.iceServers?.[3]).toEqual({
+        urls: "turn:turn.carfire.co.uk:3478?transport=udp",
+        username: "carfire",
+        credential: "test-secret",
+      });
+
+      process.env.NEXT_PUBLIC_WEBRTC_TURN_URL =
+        " turn:turn.carfire.co.uk:3478?transport=udp , turn:turn.carfire.co.uk:3478?transport=tcp , turns:turn.carfire.co.uk:5349?transport=tcp ";
+
+      const multiTurn = buildRtcConfiguration();
+      expect(multiTurn.iceServers).toHaveLength(4);
+      expect(multiTurn.iceServers?.[3]).toEqual({
+        urls: [
+          "turn:turn.carfire.co.uk:3478?transport=udp",
+          "turn:turn.carfire.co.uk:3478?transport=tcp",
+          "turns:turn.carfire.co.uk:5349?transport=tcp",
+        ],
+        username: "carfire",
+        credential: "test-secret",
+      });
+    } finally {
+      if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_WEBRTC_TURN_URL;
+      else process.env.NEXT_PUBLIC_WEBRTC_TURN_URL = prevUrl;
+      if (prevUser === undefined) delete process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME;
+      else process.env.NEXT_PUBLIC_WEBRTC_TURN_USERNAME = prevUser;
+      if (prevCred === undefined) delete process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL;
+      else process.env.NEXT_PUBLIC_WEBRTC_TURN_CREDENTIAL = prevCred;
+    }
   });
 });

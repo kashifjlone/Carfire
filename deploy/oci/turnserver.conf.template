@@ -1,0 +1,59 @@
+# ==============================================================================
+# Hardened coturn TURN/STUN Server Template — Rendered by ./scripts/init-oci.sh
+# Do NOT commit the rendered `turnserver.conf` (contains credentials).
+# ==============================================================================
+
+# Standard TURN/STUN ports (UDP + TCP for corporate/4G/5G firewall traversal)
+listening-port=3478
+tls-listening-port=5349
+
+# OCI VMs sit behind 1:1 NAT — map public IP explicitly so relay candidates work!
+external-ip=__OCI_PUBLIC_IP__
+
+# Match UDP relay port range opened in OCI VCN Security List & Ubuntu iptables
+min-port=49152
+max-port=49200
+
+# Realm & long-term credential auth matching NEXT_PUBLIC_WEBRTC_TURN_* in app
+realm=__TURN_REALM__
+fingerprint
+lt-cred-mech
+user=__TURN_USERNAME__:__TURN_PASSWORD__
+
+# Optional TURNS (TLS on 5349): uncomment after provisioning Let's Encrypt cert
+# cert=/etc/coturn/certs/fullchain.pem
+# pkey=/etc/coturn/certs/privkey.pem
+# no-tlsv1
+# no-tlsv1_1
+
+# Resource & abuse protection (sized for voice calls ~40-64 kbps each)
+total-quota=100
+bps-capacity=0
+max-bps=256000
+stale-nonce=600
+no-cli
+
+# Strict SSRF / Private-Network Relay Hardening (MANDATORY)
+no-multicast-peers
+no-loopback-peers
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=192.0.2.0-192.0.2.255
+denied-peer-ip=192.88.99.0-192.88.99.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=198.51.100.0-198.51.100.255
+denied-peer-ip=203.0.113.0-203.0.113.255
+denied-peer-ip=224.0.0.0-255.255.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+# Clean logging to stdout for `docker logs carfire-coturn`
+log-file=stdout
+simple-log

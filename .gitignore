@@ -29,6 +29,10 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+deploy/oci/.env.oci
+deploy/oci/kong.yml
+deploy/oci/turnserver.conf
+deploy/oci/backups/
 *.pem
 
 # Vercel
