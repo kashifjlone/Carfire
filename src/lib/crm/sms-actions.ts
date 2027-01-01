@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { sendTransactionalSms } from "@/lib/notifications/sms";
+import { isRecipientOptedOut, recordMarketingOptOut } from "@/lib/marketing/store";
 import {
   appendSmsMessage,
   appendSpamActFooter,
@@ -132,7 +134,26 @@ export async function sendLeadSmsAction(rawInput: unknown): Promise<SmsActionRes
     };
   }
 
-  if (isPhoneOptedOut(phoneE164)) {
+  let optedOut = isPhoneOptedOut(phoneE164);
+  if (!optedOut && UUID_REGEX.test(leadId) && process.env.NODE_ENV !== "test") {
+    const admin = createServiceRoleClient();
+    if (admin) {
+      try {
+        const { data: lead } = await admin
+          .from("leads")
+          .select("dealership_id")
+          .eq("id", leadId)
+          .maybeSingle();
+        if (lead?.dealership_id) {
+          optedOut = await isRecipientOptedOut(String(lead.dealership_id), "sms", phoneE164);
+        }
+      } catch {
+        // Non-blocking fallback to in-memory opt-out set
+      }
+    }
+  }
+
+  if (optedOut) {
     return {
       success: false,
       optedOut: true,
@@ -144,35 +165,10 @@ export async function sendLeadSmsAction(rawInput: unknown): Promise<SmsActionRes
   const compliantBody = appendSpamActFooter(message);
 
   // Live Twilio AU REST dispatch when credentials are configured
-  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
-  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
-  const twilioFrom = process.env.TWILIO_FROM_NUMBER;
-
-  if (
-    twilioSid &&
-    twilioToken &&
-    twilioFrom &&
-    !twilioSid.includes("mock") &&
-    !twilioSid.includes("your_")
-  ) {
-    try {
-      const form = new URLSearchParams({
-        To: phoneE164,
-        From: twilioFrom,
-        Body: compliantBody,
-      });
-      await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${Buffer.from(`${twilioSid}:${twilioToken}`).toString("base64")}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: form.toString(),
-      });
-    } catch {
-      // Preserve thread recording even if network call fails
-    }
-  }
+  await sendTransactionalSms({
+    toE164: phoneE164,
+    body: compliantBody,
+  });
 
   appendSmsMessage({
     id: `sms-out-${Date.now()}`,
@@ -226,6 +222,29 @@ export async function simulateInboundSmsReplyAction(params: {
   const isStop = isSmsOptOutKeyword(trimmed);
   if (isStop) {
     markPhoneOptedOut(phoneE164);
+    if (UUID_REGEX.test(params.leadId) && process.env.NODE_ENV !== "test") {
+      const admin = createServiceRoleClient();
+      if (admin) {
+        try {
+          const { data: lead } = await admin
+            .from("leads")
+            .select("dealership_id")
+            .eq("id", params.leadId)
+            .maybeSingle();
+          if (lead?.dealership_id) {
+            await recordMarketingOptOut({
+              dealershipId: String(lead.dealership_id),
+              channel: "sms",
+              recipient: phoneE164,
+              source: "stop_keyword",
+              reason: `Inbound SMS reply: "${trimmed.slice(0, 60)}"`,
+            });
+          }
+        } catch {
+          // Non-blocking DB opt-out persistence
+        }
+      }
+    }
   }
 
   await persistSmsActivityToDb({

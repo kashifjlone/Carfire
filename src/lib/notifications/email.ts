@@ -14,6 +14,8 @@ export async function sendTransactionalEmail(params: {
   toName: string;
   subject: string;
   textContent: string;
+  htmlContent?: string;
+  headers?: Record<string, string>;
   senderName?: string;
   replyTo?: { email: string; name?: string };
   attachments?: Array<{ url: string; name: string }>;
@@ -37,6 +39,14 @@ export async function sendTransactionalEmail(params: {
       subject: params.subject,
       textContent: params.textContent,
     };
+
+    if (params.htmlContent) {
+      payload.htmlContent = params.htmlContent;
+    }
+
+    if (params.headers && Object.keys(params.headers).length > 0) {
+      payload.headers = params.headers;
+    }
 
     if (params.replyTo?.email) {
       payload.replyTo = {
