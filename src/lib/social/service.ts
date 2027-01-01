@@ -321,6 +321,7 @@ export async function getRecentSocialPostLogs(
 export async function saveMetaSocialConnection(params: {
   dealershipId: string;
   userId?: string | null;
+  metaUserId?: string | null;
   page: ManagedMetaPage;
   tokenExpiresAtIso?: string | null;
 }): Promise<{ success: boolean; connection?: SocialConnectionSummary; error?: string }> {
@@ -343,42 +344,59 @@ export async function saveMetaSocialConnection(params: {
     .eq("provider", "meta")
     .maybeSingle();
 
-  const { data, error } = await admin
+  const basePayload: Record<string, unknown> = {
+    dealership_id: params.dealershipId,
+    provider: "meta",
+    status: "connected",
+    facebook_page_id: params.page.facebookPageId,
+    facebook_page_name: params.page.facebookPageName,
+    facebook_page_picture_url: params.page.facebookPagePictureUrl,
+    instagram_account_id: params.page.instagramAccountId,
+    instagram_username: params.page.instagramUsername,
+    instagram_profile_picture_url: params.page.instagramProfilePictureUrl,
+    access_token_encrypted: encryptedToken,
+    token_expires_at: params.tokenExpiresAtIso || null,
+    auto_post_on_publish: existing ? Boolean(existing.auto_post_on_publish) : false,
+    auto_post_targets: existing
+      ? normalizeTargets(existing.auto_post_targets)
+      : defaultTargets,
+    default_hashtags:
+      existing && typeof existing.default_hashtags === "string"
+        ? existing.default_hashtags
+        : DEFAULT_SOCIAL_HASHTAGS,
+    connected_by:
+      params.userId && /^[0-9a-f-]{36}$/i.test(params.userId)
+        ? params.userId
+        : null,
+    connected_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  let { data, error } = await admin
     .from("social_connections")
     .upsert(
-      {
-        dealership_id: params.dealershipId,
-        provider: "meta",
-        status: "connected",
-        facebook_page_id: params.page.facebookPageId,
-        facebook_page_name: params.page.facebookPageName,
-        facebook_page_picture_url: params.page.facebookPagePictureUrl,
-        instagram_account_id: params.page.instagramAccountId,
-        instagram_username: params.page.instagramUsername,
-        instagram_profile_picture_url: params.page.instagramProfilePictureUrl,
-        access_token_encrypted: encryptedToken,
-        token_expires_at: params.tokenExpiresAtIso || null,
-        auto_post_on_publish: existing ? Boolean(existing.auto_post_on_publish) : false,
-        auto_post_targets: existing
-          ? normalizeTargets(existing.auto_post_targets)
-          : defaultTargets,
-        default_hashtags:
-          existing && typeof existing.default_hashtags === "string"
-            ? existing.default_hashtags
-            : DEFAULT_SOCIAL_HASHTAGS,
-        connected_by:
-          params.userId && /^[0-9a-f-]{36}$/i.test(params.userId)
-            ? params.userId
-            : null,
-        connected_at: nowIso,
-        updated_at: nowIso,
-      },
+      params.metaUserId
+        ? { ...basePayload, meta_user_id: params.metaUserId }
+        : basePayload,
       { onConflict: "dealership_id,provider" }
     )
     .select(
       "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, connected_at, updated_at"
     )
     .single();
+
+  // Graceful fallback if migration 20270101000002 (meta_user_id column) is not yet applied
+  if (error && params.metaUserId && /meta_user_id/i.test(error.message || "")) {
+    const retry = await admin
+      .from("social_connections")
+      .upsert(basePayload, { onConflict: "dealership_id,provider" })
+      .select(
+        "id, dealership_id, provider, status, facebook_page_id, facebook_page_name, facebook_page_picture_url, instagram_account_id, instagram_username, instagram_profile_picture_url, auto_post_on_publish, auto_post_targets, default_hashtags, connected_at, updated_at"
+      )
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error || !data) {
     return {

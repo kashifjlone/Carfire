@@ -6,6 +6,7 @@ import { getMetaSocialSuiteAccess } from "@/lib/billing/entitlements";
 import {
   exchangeCodeForLongLivedUserToken,
   fetchManagedMetaPages,
+  fetchMetaAuthorizedUserId,
 } from "@/lib/social/meta-graph";
 import {
   encryptSocialToken,
@@ -93,7 +94,10 @@ export async function GET(request: Request) {
   try {
     const redirectUri = `${origin}/api/admin/social/meta/callback`;
     const tokenRes = await exchangeCodeForLongLivedUserToken({ code, redirectUri });
-    const pages = await fetchManagedMetaPages(tokenRes.accessToken);
+    const [pages, metaUserId] = await Promise.all([
+      fetchManagedMetaPages(tokenRes.accessToken),
+      fetchMetaAuthorizedUserId(tokenRes.accessToken),
+    ]);
 
     if (pages.length === 0) {
       socialPageUrl.searchParams.set("meta_error", "no_pages");
@@ -107,6 +111,7 @@ export async function GET(request: Request) {
       const saved = await saveMetaSocialConnection({
         dealershipId: ctx.dealershipId,
         userId: ctx.userId,
+        metaUserId,
         page: pages[0],
         tokenExpiresAtIso: tokenRes.expiresAtIso,
       });
@@ -127,6 +132,7 @@ export async function GET(request: Request) {
     const pendingPayload = JSON.stringify({
       dealershipId: ctx.dealershipId,
       exp: Date.now() + 10 * 60 * 1000,
+      metaUserId,
       tokenExpiresAtIso: tokenRes.expiresAtIso,
       pages: pages.slice(0, 15),
     });

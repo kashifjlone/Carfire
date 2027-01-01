@@ -68,6 +68,32 @@ export default function PrivacyPolicyPage() {
               <em>Spam Act 2003 (Cth)</em> and honour immediate <strong>STOP</strong> / unsubscribe requests.
             </p>
           </section>
+
+          <section className="space-y-2 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              4. Meta (Facebook, Instagram &amp; WhatsApp) Data Deletion
+            </h2>
+            <p>
+              Dealerships connecting Facebook Pages, Instagram Business accounts, Lead Ads,
+              Messenger, or WhatsApp Business Cloud API store encrypted OAuth credentials strictly
+              scoped to their own tenant. You can disconnect anytime in your CRM or remove Carfire
+              from Facebook Business Integrations — our verified callback immediately revokes
+              tokens and provides a status tracking code on our{" "}
+              <Link href="/data-deletion" className="text-blue-600 dark:text-blue-400 underline font-semibold">
+                User Data Deletion page
+              </Link>
+              .
+            </p>
+          </section>
+
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-5 flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-500">
+            <Link href="/data-deletion" className="hover:text-slate-900 dark:hover:text-white underline">
+              User Data Deletion &amp; Status
+            </Link>
+            <Link href="/terms" className="hover:text-slate-900 dark:hover:text-white underline">
+              Terms of Service
+            </Link>
+          </div>
         </div>
       </div>
     </div>

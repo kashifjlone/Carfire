@@ -36,6 +36,7 @@ export interface SafePendingMetaPage {
 interface DecryptedPendingCookie {
   dealershipId: string;
   exp: number;
+  metaUserId?: string | null;
   tokenExpiresAtIso?: string | null;
   pages: ManagedMetaPage[];
 }
@@ -126,6 +127,7 @@ export async function selectPendingMetaPageAction(
   const saved = await saveMetaSocialConnection({
     dealershipId: ctx.dealershipId,
     userId: ctx.userId,
+    metaUserId: pending.metaUserId ?? null,
     page: chosen,
     tokenExpiresAtIso: pending.tokenExpiresAtIso,
   });

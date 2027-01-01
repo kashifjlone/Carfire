@@ -68,6 +68,12 @@ export function StorefrontFooter({
             <Link href="/privacy" className="hover:text-white transition col-span-2">
               Privacy Policy &amp; APP 8 Notice
             </Link>
+            <Link href="/terms" className="hover:text-white transition">
+              Terms of Service
+            </Link>
+            <Link href="/data-deletion" className="hover:text-white transition">
+              Data Deletion
+            </Link>
           </div>
         </div>
       </div>

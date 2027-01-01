@@ -185,6 +185,25 @@ export async function exchangeCodeForLongLivedUserToken(params: {
 }
 
 /**
+ * Best-effort lookup of the authorizing Meta user's ID (`/me?fields=id`) so
+ * Meta's Data Deletion & Deauthorize callbacks can revoke the exact connection(s).
+ */
+export async function fetchMetaAuthorizedUserId(
+  userAccessToken: string
+): Promise<string | null> {
+  try {
+    const url = new URL(`${META_GRAPH_BASE}/me`);
+    url.searchParams.set("fields", "id");
+    url.searchParams.set("access_token", userAccessToken);
+    const data = await metaGraphJson<{ id?: string }>(url.toString());
+    const id = typeof data.id === "string" ? data.id.trim() : "";
+    return id && /^[A-Za-z0-9_-]{3,64}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetches all Facebook Pages managed by the authenticated dealer along with any
  * linked Instagram Business/Creator accounts.
  */
